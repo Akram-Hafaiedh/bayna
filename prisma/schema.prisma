@@ -682,15 +682,17 @@ model ActivityLog {
 //   neither         = a platform role for Bayna staff (scope PLATFORM)
 // Never both. Names are unique per owner (checked in code, lib/access/role-seed.ts).
 model AccessRole {
-  id          String      @id @default(cuid())
-  name        String
-  description String?
-  scope       AccessScope // follows the owner, kept for easy queries
-  businessId  String?
-  business    Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  shopId      String?
-  shop        Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  permissions String[]
+  id           String      @id @default(cuid())
+  // What links and API calls show instead of `id` (16 random hex characters, made by the database)
+  publicRoleId String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  name         String
+  description  String?
+  scope        AccessScope // follows the owner, kept for easy queries
+  businessId   String?
+  business     Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  shopId       String?
+  shop         Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  permissions  String[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -710,17 +712,19 @@ model AccessRole {
 // denies). A business role may be given for one shop of its business (scope SHOP); a shop role only
 // for its own shop.
 model AccessAssignment {
-  id         String           @id @default(cuid())
-  userId     String
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  roleId     String
-  role       AccessRole       @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  scope      AccessScope
-  shopId     String? // the shop, for SHOP scope; null otherwise
-  shop       Shop?            @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  businessId String? // the business, for BUSINESS scope; null otherwise
-  business   Business?        @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  status     AssignmentStatus @default(ACTIVE)
+  id                 String           @id @default(cuid())
+  // What links and API calls show instead of `id` (16 random hex characters, made by the database)
+  publicAssignmentId String           @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  userId             String
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId             String
+  role               AccessRole       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  scope              AccessScope
+  shopId             String? // the shop, for SHOP scope; null otherwise
+  shop               Shop?            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  businessId         String? // the business, for BUSINESS scope; null otherwise
+  business           Business?        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status             AssignmentStatus @default(ACTIVE)
 
   expiresAt DateTime? // time-boxed access
 
@@ -742,14 +746,16 @@ model AccessAssignment {
 // Bound to one email address: whoever opens the link must be signed in with that address.
 // Whether it is still usable is worked out from status + expiresAt (lib/access/invite-token.ts).
 model AccessInvite {
-  id         String      @id @default(cuid())
-  scope      AccessScope // SHOP or BUSINESS (never PLATFORM)
-  shopId     String? // the shop, for SHOP scope
-  shop       Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  businessId String? // the business, for BUSINESS scope
-  business   Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  roleId     String
-  role       AccessRole  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  id             String      @id @default(cuid())
+  // What links and API calls show instead of `id` (16 random hex characters, made by the database)
+  publicInviteId String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  scope          AccessScope // SHOP or BUSINESS (never PLATFORM)
+  shopId         String? // the shop, for SHOP scope
+  shop           Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  businessId     String? // the business, for BUSINESS scope
+  business       Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  roleId         String
+  role           AccessRole  @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
   email     String // normalised (trimmed, lowercase)
   tokenHash String       @unique // sha256 of the token in the link
@@ -790,9 +796,11 @@ model RateLimit {
 // transaction as the event it reports. The event itself is already in ActivityLog, so this table is
 // stamped (audit columns) but does not write log rows (see the notifications migration).
 model Notification {
-  id     String @id @default(cuid())
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String @id @default(cuid())
+  // What links and API calls show instead of `id` (16 random hex characters, made by the database)
+  publicNotificationId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  userId               String
+  user                 User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   type   String // for example "shop.application.approved"; a string so new kinds need no migration
   title  String

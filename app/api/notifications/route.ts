@@ -19,12 +19,12 @@ export async function GET(req: Request) {
                 where: { userId },
                 orderBy: { createdAt: "desc" },
                 take: limit,
-                select: { id: true, type: true, title: true, body: true, href: true, readAt: true, createdAt: true },
+                select: { publicNotificationId: true, type: true, title: true, body: true, href: true, readAt: true, createdAt: true },
             }),
             prisma.notification.count({ where: { userId, readAt: null } }),
         ])
 
-        return NextResponse.json({ items, unreadCount })
+        return NextResponse.json({ items: items.map(({ publicNotificationId, ...n }) => ({ id: publicNotificationId, ...n })), unreadCount })
     } catch (error) {
         console.error("List notifications error:", error)
         return NextResponse.json({ error: "Something went wrong" }, { status: 500 })

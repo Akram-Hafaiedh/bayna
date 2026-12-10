@@ -10,6 +10,8 @@ import { withAudit, logActivity } from "@/lib/audit/run"
 import { guardTeam, targetLabel, TeamError } from "@/lib/access/team-actions"
 import { hashInviteToken, inviteExpiry, newInviteToken } from "@/lib/access/invite-token"
 import { holdsSeat, limitBlock } from "@/lib/plans/plan-limits"
+import { isPublicId } from "@/lib/shared/public-id"
+import { ownerIdOf } from "@/lib/shared/resolve-public"
 import { checkInvitee, missingKeys, parseInviteInput, roleUsableAt } from "@/lib/access/team-rules"
 
 export async function POST(req: Request) {
@@ -21,17 +23,20 @@ export async function POST(req: Request) {
 
         // A named shop or business (the Business area invites into any of its shops); otherwise the one
         // the person is working in. Either way they must really work there and hold the permission.
+        // The shop or business is named by its public id
+        const ownerId = targetId ? await ownerIdOf(scope, targetId) : null
+        if (targetId && !ownerId) return NextResponse.json({ error: "Unknown shop or business" }, { status: 404 })
         const guard = await guardTeam(
             scope,
             "invite",
             req,
-            scope === "SHOP" ? { shopId: targetId } : { businessId: targetId }
+            scope === "SHOP" ? { shopId: ownerId } : { businessId: ownerId }
         )
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
         // The role must belong to this business, or to this shop (or its business, for a shop)
-        const role = await prisma.accessRole.findUnique({
-            where: { id: roleId },
+        const role = !isPublicId(roleId) ? null : await prisma.accessRole.findUnique({
+            where: { publicRoleId: roleId },
             select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
         })
         const usable =
@@ -107,7 +112,7 @@ export async function POST(req: Request) {
                     expiresAt,
                     invitedById: guard.userId,
                 },
-                select: { id: true },
+                select: { id: true, publicInviteId: true },
             })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessInvite",
@@ -120,7 +125,7 @@ export async function POST(req: Request) {
             return created
         })
 
-        return NextResponse.json({ invite: { id: invite.id, email, roleName: role.name, expiresAt }, token }, { status: 201 })
+        return NextResponse.json({ invite: { id: invite.publicInviteId, email, roleName: role.name, expiresAt }, token }, { status: 201 })
     } catch (error) {
         if (error instanceof TeamError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Create invite error:", error)

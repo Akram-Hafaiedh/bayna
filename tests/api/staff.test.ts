@@ -3,8 +3,8 @@
 // Run: npm run test:api
 import { afterAll, afterEach, describe, expect, test } from "vitest"
 import { POST as invite } from "@/app/api/admin/staff/invites/route"
-import { DELETE as cancelInvite } from "@/app/api/admin/staff/invites/[id]/route"
-import { PATCH as change, DELETE as remove } from "@/app/api/admin/staff/[id]/route"
+import { DELETE as cancelInvite } from "@/app/api/admin/staff/invites/[publicInviteId]/route"
+import { PATCH as change, DELETE as remove } from "@/app/api/admin/staff/[publicAssignmentId]/route"
 import { POST as accept } from "@/app/api/invites/accept/route"
 import { hashInviteToken, newInviteToken } from "@/lib/access/invite-token"
 import {
@@ -53,8 +53,8 @@ describe("inviting staff", () => {
 
     test("only platform roles can be given: a shop role is refused", async () => {
         await signInAs(demo("admin"))
-        const shopRole = await prisma.accessRole.findFirstOrThrow({ where: { scope: "SHOP", name: "Manager" }, select: { id: true } })
-        const res = await call(invite, inviteBody(freshEmail(), shopRole.id))
+        const shopRole = await prisma.accessRole.findFirstOrThrow({ where: { scope: "SHOP", name: "Manager" }, select: { publicRoleId: true } })
+        const res = await call(invite, inviteBody(freshEmail(), shopRole.publicRoleId))
         expect(res.status).toBe(400)
     })
 
@@ -86,7 +86,7 @@ describe("inviting staff", () => {
         expect(String(res.json?.error)).toMatch(/more access/)
         // ...but may hand out a role that is within what they hold
         const small = await createPlatformRole("small", ["access.assignment.view"])
-        expect((await call(invite, inviteBody(freshEmail(), small.id))).status).toBe(201)
+        expect((await call(invite, inviteBody(freshEmail(), small.publicRoleId))).status).toBe(201)
     })
 
     test("an invitation can be cancelled, and then it cannot be used", async () => {
@@ -95,12 +95,12 @@ describe("inviting staff", () => {
         const created = await call(invite, inviteBody(email, await platformRoleId("Support agent")))
         const id = String((created.json?.invite as { id: string }).id)
 
-        expect((await call(cancelInvite, { method: "DELETE", params: { id } })).status).toBe(200)
-        expect((await prisma.accessInvite.findUniqueOrThrow({ where: { id } })).status).toBe("REVOKED")
-        expect((await call(cancelInvite, { method: "DELETE", params: { id } })).status).toBe(400)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: id } })).status).toBe(200)
+        expect((await prisma.accessInvite.findUniqueOrThrow({ where: { publicInviteId: id } })).status).toBe("REVOKED")
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: id } })).status).toBe(400)
 
         await signInAs(demo("support"))
-        expect((await call(cancelInvite, { method: "DELETE", params: { id } })).status).toBe(403)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: id } })).status).toBe(403)
     })
 })
 
@@ -172,7 +172,7 @@ describe("accepting a staff invitation", () => {
 })
 
 describe("changing and removing staff", () => {
-    const path = (id: string) => ({ params: { id } })
+    const path = (publicAssignmentId: string) => ({ params: { publicAssignmentId } })
 
     test("a super admin changes a role, suspends, reinstates and removes; every change needs the permission", async () => {
         const person = await createStaff("Support agent", "member")
@@ -180,20 +180,20 @@ describe("changing and removing staff", () => {
 
         // a support agent may not change staff
         await signInAs(demo("support"))
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "suspend" } })).status).toBe(403)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "suspend" } })).status).toBe(403)
 
         await signInAs(demo("admin"))
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "set_role", roleId: moderator } })).status).toBe(200)
-        expect((await prisma.accessAssignment.findUniqueOrThrow({ where: { id: person.assignmentId } })).roleId).toBe(moderator)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "set_role", roleId: moderator } })).status).toBe(200)
+        expect((await prisma.accessAssignment.findUniqueOrThrow({ where: { id: person.assignmentId }, include: { role: true } })).role.publicRoleId).toBe(moderator)
 
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "suspend" } })).status).toBe(200)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "suspend" } })).status).toBe(200)
         expect((await prisma.accessAssignment.findUniqueOrThrow({ where: { id: person.assignmentId } })).status).toBe("SUSPENDED")
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "suspend" } })).status).toBe(400)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "suspend" } })).status).toBe(400)
 
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "reinstate" } })).status).toBe(200)
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "reinstate" } })).status).toBe(400)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "reinstate" } })).status).toBe(200)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "reinstate" } })).status).toBe(400)
 
-        expect((await call(remove, { method: "DELETE", ...path(person.assignmentId) })).status).toBe(200)
+        expect((await call(remove, { method: "DELETE", ...path(person.publicAssignmentId) })).status).toBe(200)
         expect(await prisma.accessAssignment.count({ where: { id: person.assignmentId } })).toBe(0)
         // the account goes back to a plain client
         expect((await prisma.user.findUniqueOrThrow({ where: { id: person.id } })).role).toBe("CLIENT")
@@ -202,9 +202,9 @@ describe("changing and removing staff", () => {
     test("a shop role cannot be given to staff, and a made-up action is refused", async () => {
         const person = await createStaff("Support agent", "member")
         await signInAs(demo("admin"))
-        const shopRole = await prisma.accessRole.findFirstOrThrow({ where: { scope: "SHOP", name: "Manager" }, select: { id: true } })
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "set_role", roleId: shopRole.id } })).status).toBe(400)
-        expect((await call(change, { method: "PATCH", ...path(person.assignmentId), body: { action: "explode" } })).status).toBe(400)
+        const shopRole = await prisma.accessRole.findFirstOrThrow({ where: { scope: "SHOP", name: "Manager" }, select: { publicRoleId: true } })
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "set_role", roleId: shopRole.publicRoleId } })).status).toBe(400)
+        expect((await call(change, { method: "PATCH", ...path(person.publicAssignmentId), body: { action: "explode" } })).status).toBe(400)
         expect((await call(change, { method: "PATCH", ...path("no-such-assignment"), body: { action: "suspend" } })).status).toBe(404)
     })
 
@@ -216,8 +216,8 @@ describe("changing and removing staff", () => {
         const actor = await createStaffWithRole(granter.id, "self-changer")
         await signInAs(actor.email)
         const moderator = await platformRoleId("Moderator")
-        expect((await call(change, { method: "PATCH", ...path(actor.assignmentId), body: { action: "set_role", roleId: moderator } })).status).toBe(403)
-        expect((await call(change, { method: "PATCH", ...path(actor.assignmentId), body: { action: "suspend" } })).status).toBe(403)
+        expect((await call(change, { method: "PATCH", ...path(actor.publicAssignmentId), body: { action: "set_role", roleId: moderator } })).status).toBe(403)
+        expect((await call(change, { method: "PATCH", ...path(actor.publicAssignmentId), body: { action: "suspend" } })).status).toBe(403)
     })
 
     test("nobody touches someone with more access than they hold, or gives a bigger role", async () => {
@@ -226,12 +226,12 @@ describe("changing and removing staff", () => {
         const target = await createStaff("Moderator", "bigger")
         await signInAs(actor.email)
         // the moderator holds keys the actor does not
-        expect((await call(change, { method: "PATCH", ...path(target.assignmentId), body: { action: "suspend" } })).status).toBe(403)
-        expect((await call(remove, { method: "DELETE", ...path(target.assignmentId) })).status).toBe(403)
+        expect((await call(change, { method: "PATCH", ...path(target.publicAssignmentId), body: { action: "suspend" } })).status).toBe(403)
+        expect((await call(remove, { method: "DELETE", ...path(target.publicAssignmentId) })).status).toBe(403)
         // a colleague with a small role may be given a role the actor holds in full, but not a bigger one
-        const colleague = await createStaffWithRole(await platformRoleId("Support agent"), "colleague")
+        const colleague = await createStaff("Support agent", "colleague")
         const bigger = await platformRoleId("Super admin")
-        expect((await call(change, { method: "PATCH", ...path(colleague.assignmentId), body: { action: "set_role", roleId: bigger } })).status).toBe(403)
+        expect((await call(change, { method: "PATCH", ...path(colleague.publicAssignmentId), body: { action: "set_role", roleId: bigger } })).status).toBe(403)
     })
 
     test("the last owner cannot remove themselves, and the platform keeps an owner", async () => {
@@ -249,8 +249,8 @@ describe("changing and removing staff", () => {
         await prisma.user.updateMany({ where: { id: { in: owners.map((o) => o.id) } }, data: { status: "SUSPENDED" } })
         try {
             const me = await signInAs(demo("admin"))
-            const mine = await prisma.accessAssignment.findFirstOrThrow({ where: { userId: me.id, scope: "PLATFORM" }, select: { id: true } })
-            const res = await call(remove, { method: "DELETE", ...path(mine.id) })
+            const mine = await prisma.accessAssignment.findFirstOrThrow({ where: { userId: me.id, scope: "PLATFORM" }, select: { id: true, publicAssignmentId: true } })
+            const res = await call(remove, { method: "DELETE", ...path(mine.publicAssignmentId) })
             expect(res.status).toBe(409)
             expect(String(res.json?.error)).toMatch(/owner/i)
             expect(await prisma.accessAssignment.count({ where: { id: mine.id } })).toBe(1)

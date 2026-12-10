@@ -33,38 +33,38 @@ export async function loadStaffPage(actorId: string): Promise<{ members: StaffMe
             where: { scope: "PLATFORM" },
             orderBy: { createdAt: "asc" },
             select: {
-                id: true, userId: true, status: true, createdAt: true,
-                role: { select: { id: true, name: true, permissions: true } },
+                publicAssignmentId: true, userId: true, status: true, createdAt: true,
+                role: { select: { publicRoleId: true, name: true, permissions: true } },
                 user: { select: { name: true, email: true, status: true } },
             },
         }),
         prisma.accessInvite.findMany({
             where: { scope: "PLATFORM", status: "PENDING", expiresAt: { gt: new Date() } },
             orderBy: { createdAt: "desc" },
-            select: { id: true, email: true, expiresAt: true, role: { select: { name: true } } },
+            select: { publicInviteId: true, email: true, expiresAt: true, role: { select: { name: true } } },
         }),
         prisma.accessRole.findMany({
             where: { scope: "PLATFORM" },
             orderBy: { name: "asc" },
-            select: { id: true, name: true, description: true, permissions: true },
+            select: { publicRoleId: true, name: true, description: true, permissions: true },
         }),
     ])
 
     return {
         members: rows.map((r) => ({
-            assignmentId: r.id,
+            assignmentId: r.publicAssignmentId,
             userId: r.userId,
             name: r.user.name,
             email: r.user.email,
-            roleId: r.role.id,
+            roleId: r.role.publicRoleId,
             roleName: r.role.name,
             status: r.status,
             accountStatus: r.user.status,
             since: r.createdAt.toISOString(),
             canTouch: r.userId !== actorId && missingKeys(r.role.permissions, can).length === 0,
         })),
-        invites: invites.map((i) => ({ id: i.id, email: i.email, roleName: i.role.name, expiresAt: i.expiresAt.toISOString() })),
+        invites: invites.map((i) => ({ id: i.publicInviteId, email: i.email, roleName: i.role.name, expiresAt: i.expiresAt.toISOString() })),
         // Only roles whose every permission the person holds themselves: nobody hands out more than they have
-        roles: roles.filter((r) => missingKeys(r.permissions, can).length === 0).map(({ id, name, description }) => ({ id, name, description })),
+        roles: roles.filter((r) => missingKeys(r.permissions, can).length === 0).map(({ publicRoleId, name, description }) => ({ id: publicRoleId, name, description })),
     }
 }

@@ -43,7 +43,7 @@ async function TeamContent() {
     const shops = await prisma.shop.findMany({
         where: { businessId: business.id, deletedAt: null, status: "ACTIVE" },
         orderBy: [{ name: "asc" }, { id: "asc" }],
-        select: { id: true, name: true, city: true },
+        select: { id: true, publicShopId: true, name: true, city: true },
     })
 
     const [bizRoles, bizMembers, bizInvites] = await Promise.all([
@@ -79,7 +79,7 @@ async function TeamContent() {
         ...perShop.flatMap((s) =>
             s.members.map((m) => ({
                 userId: m.userId, name: m.name, email: m.email, roleName: m.roleName,
-                shop: { id: s.shop.id, name: s.shop.name }, suspended: m.status === "SUSPENDED", accountClosed: m.accountClosed,
+                shop: { id: s.shop.publicShopId, name: s.shop.name }, suspended: m.status === "SUSPENDED", accountClosed: m.accountClosed,
             }))
         ),
     ]
@@ -89,12 +89,12 @@ async function TeamContent() {
     const bizRoleChoices = toRoleChoices(bizRoles, canBiz, "BUSINESS")
     const inviteTargets: InviteTarget[] = [
         ...(canBiz(teamPermission("BUSINESS", "invite")) && bizRoleChoices.length > 0
-            ? [{ id: business.id, scope: "BUSINESS" as const, label: "The whole business", roles: bizRoleChoices }]
+            ? [{ id: business.publicBusinessId, scope: "BUSINESS" as const, label: "The whole business", roles: bizRoleChoices }]
             : []),
         ...perShop.flatMap((s) => {
             const roles = toRoleChoices(s.roles, s.can, "SHOP")
             return s.visible && s.can(teamPermission("SHOP", "invite")) && roles.length > 0
-                ? [{ id: s.shop.id, scope: "SHOP" as const, label: s.shop.name, roles }]
+                ? [{ id: s.shop.publicShopId, scope: "SHOP" as const, label: s.shop.name, roles }]
                 : []
         }),
     ]
@@ -112,7 +112,7 @@ async function TeamContent() {
                 <div className="min-w-0 space-y-6">
                     <TeamSection
                         scope="BUSINESS"
-                        targetId={business.id}
+                        targetId={business.publicBusinessId}
                         hideInviteForm
                         title="Business team"
                         subtitle="People who work in every shop of this business, such as owners and accountants."
@@ -146,7 +146,7 @@ async function TeamContent() {
                             <div className="border-t border-zinc-100 p-2">
                                 <TeamSection
                                     scope="SHOP"
-                                    targetId={s.shop.id}
+                                    targetId={s.shop.publicShopId}
                                     hideInviteForm
                                     title={`Team of ${s.shop.name}`}
                                     subtitle="People who work in this shop only."

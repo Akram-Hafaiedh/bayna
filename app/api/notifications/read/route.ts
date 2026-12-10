@@ -7,6 +7,7 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
+import { publicIds } from "@/lib/shared/public-id"
 
 export async function POST(req: Request) {
     try {
@@ -16,12 +17,12 @@ export async function POST(req: Request) {
 
         const body = (await req.json().catch(() => null)) as { ids?: unknown; all?: unknown } | null
         const all = body?.all === true
-        const ids = Array.isArray(body?.ids) ? body.ids.filter((x): x is string => typeof x === "string").slice(0, 100) : []
+        const ids = publicIds(body?.ids).slice(0, 100)
         if (!all && ids.length === 0) return NextResponse.json({ error: "Send ids or all: true" }, { status: 400 })
 
         const count = await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
             const r = await tx.notification.updateMany({
-                where: { userId, readAt: null, ...(all ? {} : { id: { in: ids } }) },
+                where: { userId, readAt: null, ...(all ? {} : { publicNotificationId: { in: ids } }) },
                 data: { readAt: new Date() },
             })
             return r.count

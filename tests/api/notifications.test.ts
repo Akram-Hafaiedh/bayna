@@ -67,11 +67,11 @@ describe("marking as read", () => {
     test("marks the ids sent, and only the person's own", async () => {
         const me = await personWith(3)
         const other = await personWith(1)
-        const mine = await prisma.notification.findMany({ where: { userId: me.id }, select: { id: true } })
-        const theirs = await prisma.notification.findFirstOrThrow({ where: { userId: other.id }, select: { id: true } })
+        const mine = await prisma.notification.findMany({ where: { userId: me.id }, select: { id: true, publicNotificationId: true } })
+        const theirs = await prisma.notification.findFirstOrThrow({ where: { userId: other.id }, select: { id: true, publicNotificationId: true } })
 
         await signInAs(me.email)
-        const res = await call(markRead, { body: { ids: [mine[0].id, theirs.id] } })
+        const res = await call(markRead, { body: { ids: [mine[0].publicNotificationId, theirs.publicNotificationId] } })
         expect(res.status).toBe(200)
         expect(res.json).toMatchObject({ marked: 1, unreadCount: 2 })
         expect((await prisma.notification.findUniqueOrThrow({ where: { id: theirs.id } })).readAt).toBeNull()

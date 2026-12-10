@@ -9,7 +9,7 @@ import { pickActiveShop } from "./active-shop"
 import { readActiveShopHint } from "./active-cookie"
 import { reachableBusinessIds, reachableShopIds } from "./reach"
 
-export type MyBusiness = { id: string; name: string; /** shops it has, so two businesses are never just two identical names */ shopCount: number }
+export type MyBusiness = { id: string; /** what addresses and requests name the business by */ publicBusinessId: string; name: string; /** shops it has, so two businesses are never just two identical names */ shopCount: number }
 
 export type MyBusinesses = {
     access: Access
@@ -27,10 +27,10 @@ export async function loadMyBusinesses(userId: string, now: Date = new Date()): 
 
     const rows = await prisma.business.findMany({
         where: { id: { in: reachable }, deletedAt: null },
-        select: { id: true, name: true, _count: { select: { shops: { where: { deletedAt: null } } } } },
+        select: { id: true, publicBusinessId: true, name: true, _count: { select: { shops: { where: { deletedAt: null } } } } },
     })
     const businesses: MyBusiness[] = rows
-        .map((r) => ({ id: r.id, name: r.name, shopCount: r._count.shops }))
+        .map((r) => ({ id: r.id, publicBusinessId: r.publicBusinessId, name: r.name, shopCount: r._count.shops }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     if (businesses.length === 0) return null
 

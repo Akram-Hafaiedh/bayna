@@ -6,12 +6,13 @@ import { prisma } from "@/lib/prisma"
 import { withAudit, logActivity } from "@/lib/audit/run"
 import { guardTeam, targetLabel } from "@/lib/access/team-actions"
 import { missingKeys } from "@/lib/access/team-rules"
+import { isPublicId } from "@/lib/shared/public-id"
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id } = await params
-        const invite = await prisma.accessInvite.findUnique({
-            where: { id },
+        const invite = !isPublicId(id) ? null : await prisma.accessInvite.findUnique({
+            where: { publicInviteId: id },
             select: {
                 id: true, scope: true, shopId: true, businessId: true, status: true, email: true,
                 role: { select: { name: true, permissions: true } },
@@ -31,10 +32,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
         const label = await targetLabel(prisma, invite.scope, (invite.shopId ?? invite.businessId)!)
         await withAudit(guard.actor, async (tx) => {
-            await tx.accessInvite.update({ where: { id }, data: { status: "REVOKED", revokedAt: new Date() } })
+            await tx.accessInvite.update({ where: { id: invite.id }, data: { status: "REVOKED", revokedAt: new Date() } })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessInvite",
-                entityId: id,
+                entityId: invite.id,
                 shopId: invite.shopId,
                 action: "TEAM_INVITE_CANCELLED",
                 changes: [{ field: "invite", from: `${invite.email} as ${invite.role.name} in ${label}`, to: null }],

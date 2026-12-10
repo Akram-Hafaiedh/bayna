@@ -10,6 +10,7 @@ import { hashInviteToken, inviteExpiry, newInviteToken } from "@/lib/access/invi
 import { missingKeys } from "@/lib/access/team-rules"
 import { checkStaffAccount, checkStaffInvitee, isPlatformRole, parseStaffInvite, staffPermission } from "@/lib/access/staff-rules"
 import { STAFF_PLACE, worksInShopOrBusiness } from "@/lib/access/staff-actions"
+import { isPublicId } from "@/lib/shared/public-id"
 
 export async function POST(req: Request) {
     try {
@@ -20,8 +21,8 @@ export async function POST(req: Request) {
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
         const { email, roleId } = parsed.value
 
-        const role = await prisma.accessRole.findUnique({
-            where: { id: roleId },
+        const role = !isPublicId(roleId) ? null : await prisma.accessRole.findUnique({
+            where: { publicRoleId: roleId },
             select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
         })
         if (!role || !isPlatformRole(role)) return NextResponse.json({ error: "Unknown role" }, { status: 400 })
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
             })
             const created = await tx.accessInvite.create({
                 data: { scope: "PLATFORM", roleId: role.id, email, tokenHash: hashInviteToken(token), expiresAt, invitedById: guard.userId },
-                select: { id: true },
+                select: { id: true, publicInviteId: true },
             })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessInvite",
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
             return created
         })
 
-        return NextResponse.json({ invite: { id: invite.id, email, roleName: role.name, expiresAt }, token }, { status: 201 })
+        return NextResponse.json({ invite: { id: invite.publicInviteId, email, roleName: role.name, expiresAt }, token }, { status: 201 })
     } catch (error) {
         console.error("Create staff invite error:", error)
         return NextResponse.json({ error: "Something went wrong" }, { status: 500 })

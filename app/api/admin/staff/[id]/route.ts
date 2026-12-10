@@ -1,5 +1,5 @@
 // app/api/admin/staff/[id]/route.ts
-// The people who work for Bayna. [id] is the assignment id.
+// The people who work for Bayna. [id] is the public assignment id.
 //   PATCH { action: "set_role", roleId } | { action: "suspend" } | { action: "reinstate" }
 //   DELETE   take the person off the staff
 // Rules, in order: the permission (access.assignment.grant to change a role, .revoke for the rest); you cannot
@@ -13,6 +13,7 @@ import { checkMemberAction, describeAction, nextStatus, parseMemberAction, type 
 import { isPlatformRole, staffPermission } from "@/lib/access/staff-rules"
 import { STAFF_PLACE, assertStaffKeepsOwner, demoteIfNoLongerStaff } from "@/lib/access/staff-actions"
 import { notifications, notify } from "@/lib/notifications"
+import { isPublicId } from "@/lib/shared/public-id"
 
 class StaffError extends Error {
     constructor(message: string, public status: 400 | 403 | 409) {
@@ -23,12 +24,12 @@ class StaffError extends Error {
 type Ctx = { params: Promise<{ id: string }> }
 const toAdmin = <T extends { href?: string | null }>(n: T): T => ({ ...n, href: "/admin/dashboard" })
 
-async function run(req: Request, id: string, action: MemberAction) {
+async function run(req: Request, publicAssignmentId: string, action: MemberAction) {
     const guard = await requirePlatform(staffPermission(action.type), req)
     if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
-    const member = await prisma.accessAssignment.findUnique({
-        where: { id },
+    const member = !isPublicId(publicAssignmentId) ? null : await prisma.accessAssignment.findUnique({
+        where: { publicAssignmentId },
         select: {
             id: true, userId: true, scope: true, status: true,
             role: { select: { id: true, name: true, permissions: true } },
@@ -39,8 +40,8 @@ async function run(req: Request, id: string, action: MemberAction) {
 
     const newRole =
         action.type === "set_role"
-            ? await prisma.accessRole.findUnique({
-                where: { id: action.roleId },
+            ? !isPublicId(action.roleId) ? null : await prisma.accessRole.findUnique({
+                where: { publicRoleId: action.roleId },
                 select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
             })
             : null
@@ -60,7 +61,7 @@ async function run(req: Request, id: string, action: MemberAction) {
     if (action.type === "suspend" && member.status === "SUSPENDED") return NextResponse.json({ error: "That person is already suspended" }, { status: 400 })
 
     const who = member.user.name || member.user.email
-    const entry = { entityType: "AccessAssignment", entityId: id } as const
+    const entry = { entityType: "AccessAssignment", entityId: member.id } as const
     const verb = describeAction(action.type)
 
     await withAudit(guard.actor, async (tx) => {
@@ -69,14 +70,14 @@ async function run(req: Request, id: string, action: MemberAction) {
             const owner = await assertStaffKeepsOwner(
                 tx,
                 action.type === "set_role"
-                    ? { type: "set_role", assignmentId: id, newPermissions: newRole?.permissions ?? [] }
-                    : { type: action.type, assignmentId: id }
+                    ? { type: "set_role", assignmentId: member.id, newPermissions: newRole?.permissions ?? [] }
+                    : { type: action.type, assignmentId: member.id }
             )
             if (!owner.ok) throw new StaffError(owner.error, 409)
         }
 
         if (action.type === "set_role" && newRole) {
-            await tx.accessAssignment.update({ where: { id }, data: { roleId: newRole.id } })
+            await tx.accessAssignment.update({ where: { id: member.id }, data: { roleId: newRole.id } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: "STAFF_ROLE_CHANGED",
@@ -86,7 +87,7 @@ async function run(req: Request, id: string, action: MemberAction) {
             await notify(tx, member.userId, toAdmin(notifications.teamRoleChanged({ where: STAFF_PLACE, role: newRole.name })))
         } else if (action.type === "suspend" || action.type === "reinstate") {
             const status = nextStatus(action.type)!
-            await tx.accessAssignment.update({ where: { id }, data: { status } })
+            await tx.accessAssignment.update({ where: { id: member.id }, data: { status } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: action.type === "suspend" ? "STAFF_SUSPENDED" : "STAFF_REINSTATED",
@@ -99,7 +100,7 @@ async function run(req: Request, id: string, action: MemberAction) {
                 toAdmin(action.type === "suspend" ? notifications.teamSuspended({ where: STAFF_PLACE }) : notifications.teamReinstated({ where: STAFF_PLACE }))
             )
         } else if (action.type === "remove") {
-            await tx.accessAssignment.delete({ where: { id } })
+            await tx.accessAssignment.delete({ where: { id: member.id } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: "STAFF_REMOVED",

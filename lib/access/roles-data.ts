@@ -15,13 +15,17 @@ export type RoleRow = {
     editable: boolean
 }
 
-export type RolesOwner = { scope: "BUSINESS"; businessId: string } | { scope: "SHOP"; shopId: string }
+/** The owner is named by its public id (what the screens know it by) */
+export type RolesOwner = { scope: "BUSINESS"; publicBusinessId: string } | { scope: "SHOP"; publicShopId: string }
 
 export async function loadRoleRows(owner: RolesOwner, can: (key: string) => boolean, canManage: boolean): Promise<RoleRow[]> {
-    const where = owner.scope === "BUSINESS" ? { scope: "BUSINESS" as const, businessId: owner.businessId } : { scope: "SHOP" as const, shopId: owner.shopId }
+    const where =
+        owner.scope === "BUSINESS"
+            ? { scope: "BUSINESS" as const, business: { publicBusinessId: owner.publicBusinessId } }
+            : { scope: "SHOP" as const, shop: { publicShopId: owner.publicShopId } }
     const roles = await prisma.accessRole.findMany({
         where,
-        select: { id: true, name: true, description: true, permissions: true },
+        select: { id: true, publicRoleId: true, name: true, description: true, permissions: true },
     })
     const ids = roles.map((r) => r.id)
     const [members, invites] = ids.length
@@ -33,10 +37,11 @@ export async function loadRoleRows(owner: RolesOwner, can: (key: string) => bool
     const memberCount = new Map(members.map((m) => [m.roleId, m._count._all]))
     const inviteCount = new Map(invites.map((m) => [m.roleId, m._count._all]))
     return roles
-        .map((r) => ({
+        .map(({ id, publicRoleId, ...r }) => ({
             ...r,
-            members: memberCount.get(r.id) ?? 0,
-            invites: inviteCount.get(r.id) ?? 0,
+            id: publicRoleId,
+            members: memberCount.get(id) ?? 0,
+            invites: inviteCount.get(id) ?? 0,
             editable: canManage && missingKeys(r.permissions, can).length === 0,
         }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))

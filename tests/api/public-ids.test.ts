@@ -13,6 +13,11 @@ import { PATCH as updateWarehouse } from "@/app/api/shop/warehouses/[id]/route"
 import { GET as listTaxes, POST as createTax } from "@/app/api/shop/taxes/route"
 import { PATCH as updateTax } from "@/app/api/shop/taxes/[id]/route"
 import { POST as moveStock } from "@/app/api/shop/stock/route"
+import { POST as createRole } from "@/app/api/roles/route"
+import { PATCH as updateRole } from "@/app/api/roles/[id]/route"
+import { POST as invite } from "@/app/api/team/invites/route"
+import { DELETE as cancelInvite } from "@/app/api/team/invites/[id]/route"
+import { GET as listNotifications } from "@/app/api/notifications/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
 import { PUBLIC_ID_RE } from "@/lib/shared/public-id"
@@ -30,6 +35,8 @@ afterEach(async () => {
     await purgeTestWarehouses({ shopId: marsa.id, name: { startsWith: "api-test-" } })
 })
 afterAll(async () => {
+    await prisma.accessInvite.deleteMany({ where: { email: { startsWith: "api-test-" } } })
+    await prisma.accessRole.deleteMany({ where: { name: { startsWith: "api-test-" } } })
     await purgeTestProducts()
     await cleanUp()
 })
@@ -125,5 +132,48 @@ describe("taxes", () => {
         expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(row.id), body: { value: 8 } })).status).toBe(404)
         const list = await call(listTaxes, { method: "GET", headers: asMarsa() })
         for (const x of list.json?.taxes as { id: string }[]) expect(x.id).toMatch(PUBLIC_ID_RE)
+    })
+})
+
+describe("team, roles and notifications", () => {
+    const roleBody = () => ({ scope: "SHOP", targetId: marsa.publicShopId, name: uniq(), permissions: ["product.listing.view"] })
+
+    test("a role has a public id, and the database id is a 404", async () => {
+        await signInAs(OWNER)
+        const res = await call(createRole, { body: roleBody() })
+        expect(res.status).toBe(201)
+        const role = res.json?.role as Record<string, unknown>
+        expect(String(role.id)).toMatch(PUBLIC_ID_RE)
+        const row = await prisma.accessRole.findUniqueOrThrow({ where: { publicRoleId: String(role.id) } })
+        const body = { name: uniq(), permissions: ["product.listing.view"] }
+        expect((await call(updateRole, { method: "PATCH", params: { id: row.id }, body })).status).toBe(404)
+        expect((await call(updateRole, { method: "PATCH", params: { id: String(role.id) }, body })).status).toBe(200)
+    })
+
+    test("the shop in a request is named by its public id, not its database id", async () => {
+        await signInAs(OWNER)
+        expect((await call(createRole, { body: { ...roleBody(), targetId: marsa.id } })).status).toBe(404)
+    })
+
+    test("an invitation and the role it offers are named by public ids", async () => {
+        await signInAs(OWNER)
+        const viewer = await prisma.accessRole.findFirstOrThrow({ where: { shopId: marsa.id, name: "Viewer" }, select: { id: true, publicRoleId: true } })
+        const email = `api-test-${randomUUID().slice(0, 8)}@example.test`
+        const bad = await call(invite, { body: { scope: "SHOP", email, roleId: viewer.id, targetId: marsa.publicShopId } })
+        expect(bad.status).toBe(400)
+        const res = await call(invite, { body: { scope: "SHOP", email, roleId: viewer.publicRoleId, targetId: marsa.publicShopId } })
+        expect(res.status).toBe(201)
+        const made = res.json?.invite as { id: string }
+        expect(made.id).toMatch(PUBLIC_ID_RE)
+        const row = await prisma.accessInvite.findUniqueOrThrow({ where: { publicInviteId: made.id } })
+        expect((await call(cancelInvite, { method: "DELETE", params: { id: row.id } })).status).toBe(404)
+        expect((await call(cancelInvite, { method: "DELETE", params: { id: made.id } })).status).toBe(200)
+    })
+
+    test("notifications come with public ids", async () => {
+        await signInAs(OWNER)
+        const res = await call(listNotifications, { method: "GET" })
+        expect(res.status).toBe(200)
+        for (const n of res.json?.items as { id: string }[]) expect(n.id).toMatch(PUBLIC_ID_RE)
     })
 })

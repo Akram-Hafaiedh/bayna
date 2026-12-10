@@ -87,7 +87,7 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
 
             <TeamSection
                 scope="SHOP"
-                targetId={shop.id}
+                targetId={shop.publicShopId}
                 title={`Team of ${found?.name ?? "this shop"}`}
                 subtitle="People who work in this shop only. Pick the shop in the menu at the top left to see another one."
                 members={members.map((m) => toMemberView(m, can, access.userId))}

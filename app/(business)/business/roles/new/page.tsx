@@ -23,7 +23,7 @@ async function NewRoleContent({ searchParams }: { searchParams: Promise<{ clone?
             access={access}
             owners={owners}
             cloneId={typeof clone === "string" ? clone : undefined}
-            preferOwnerId={typeof forOwner === "string" ? forOwner : business.id}
+            preferOwnerId={typeof forOwner === "string" ? forOwner : business.publicBusinessId}
             backHref="/business/roles"
             teamHref="/business/team"
         />

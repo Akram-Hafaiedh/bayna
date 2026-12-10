@@ -1,5 +1,5 @@
 // app/api/team/members/[id]/route.ts
-// The people in a shop or business. [id] is the assignment id.
+// The people in a shop or business. [id] is the public assignment id.
 //   PATCH { action: "set_role", roleId } | { action: "suspend" } | { action: "reinstate" }
 //   DELETE   remove the person
 // Rules, in order: you need the permission for that action at that level; you cannot change yourself
@@ -12,12 +12,13 @@ import { withAudit, logActivity } from "@/lib/audit/run"
 import { assertTeamKeepsOwner, demoteIfNoLongerWorking, guardTeam, targetLabel, TeamError } from "@/lib/access/team-actions"
 import { checkMemberAction, describeAction, nextStatus, parseMemberAction, roleUsableAt, type MemberAction } from "@/lib/access/team-rules"
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
+import { isPublicId } from "@/lib/shared/public-id"
 
 type Ctx = { params: Promise<{ id: string }> }
 
-async function run(req: Request, id: string, action: MemberAction) {
-    const member = await prisma.accessAssignment.findUnique({
-        where: { id },
+async function run(req: Request, publicAssignmentId: string, action: MemberAction) {
+    const member = !isPublicId(publicAssignmentId) ? null : await prisma.accessAssignment.findUnique({
+        where: { publicAssignmentId },
         select: {
             id: true, userId: true, scope: true, shopId: true, businessId: true, status: true,
             role: { select: { id: true, name: true, permissions: true } },
@@ -32,8 +33,8 @@ async function run(req: Request, id: string, action: MemberAction) {
 
     const roleRow =
         action.type === "set_role"
-            ? await prisma.accessRole.findUnique({
-                where: { id: action.roleId },
+            ? !isPublicId(action.roleId) ? null : await prisma.accessRole.findUnique({
+                where: { publicRoleId: action.roleId },
                 select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
             })
             : null
@@ -82,18 +83,18 @@ async function run(req: Request, id: string, action: MemberAction) {
                 tx,
                 ownerTarget,
                 action.type === "set_role"
-                    ? { type: "set_role", assignmentId: id, newPermissions: newRole?.permissions ?? [] }
-                    : { type: action.type, assignmentId: id }
+                    ? { type: "set_role", assignmentId: member.id, newPermissions: newRole?.permissions ?? [] }
+                    : { type: action.type, assignmentId: member.id }
             )
             if (!owner.ok) throw new TeamError(owner.error, 409)
         }
 
         const shop = member.shopId ? (await shopPublicIds(tx, [member.shopId])).get(member.shopId) ?? null : null
-        const entry = { entityType: "AccessAssignment", entityId: id, shopId: member.shopId } as const
+        const entry = { entityType: "AccessAssignment", entityId: member.id, shopId: member.shopId } as const
         const verb = describeAction(action.type)
 
         if (action.type === "set_role" && newRole) {
-            await tx.accessAssignment.update({ where: { id }, data: { roleId: newRole.id } })
+            await tx.accessAssignment.update({ where: { id: member.id }, data: { roleId: newRole.id } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: "TEAM_ROLE_CHANGED",
@@ -103,7 +104,7 @@ async function run(req: Request, id: string, action: MemberAction) {
             await notify(tx, member.userId, notifications.teamRoleChanged({ where: label, role: newRole.name, shop }))
         } else if (action.type === "suspend" || action.type === "reinstate") {
             const status = nextStatus(action.type)!
-            await tx.accessAssignment.update({ where: { id }, data: { status } })
+            await tx.accessAssignment.update({ where: { id: member.id }, data: { status } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: action.type === "suspend" ? "TEAM_SUSPENDED" : "TEAM_REINSTATED",
@@ -116,7 +117,7 @@ async function run(req: Request, id: string, action: MemberAction) {
                 action.type === "suspend" ? notifications.teamSuspended({ where: label }) : notifications.teamReinstated({ where: label, shop })
             )
         } else if (action.type === "remove") {
-            await tx.accessAssignment.delete({ where: { id } })
+            await tx.accessAssignment.delete({ where: { id: member.id } })
             await logActivity(tx, guard.actor, {
                 ...entry,
                 action: "TEAM_REMOVED",

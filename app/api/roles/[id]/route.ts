@@ -11,12 +11,14 @@ import { assertRoleEditKeepsOwner, guardRoles, roleUsage, targetOfRole } from "@
 import { roleNameFree } from "@/lib/access/role-seed"
 import { checkRoleChange, checkRoleDelete, parseRoleInput, roleInUseMessage } from "@/lib/access/role-rules"
 import { TeamError } from "@/lib/access/team-actions"
+import { isPublicId } from "@/lib/shared/public-id"
 
 type Ctx = { params: Promise<{ id: string }> }
 
-async function loadRole(id: string) {
+async function loadRole(publicRoleId: string) {
+    if (!isPublicId(publicRoleId)) return null
     const role = await prisma.accessRole.findUnique({
-        where: { id },
+        where: { publicRoleId },
         select: { id: true, name: true, description: true, permissions: true, scope: true, businessId: true, shopId: true },
     })
     const target = role ? targetOfRole(role) : null
@@ -46,7 +48,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
             const keeps = await assertRoleEditKeepsOwner(tx, role, next.permissions)
             if (!keeps.ok) throw new TeamError(keeps.error, 409)
 
-            await tx.accessRole.update({ where: { id }, data: { name: next.name, description: next.description, permissions: next.permissions } })
+            await tx.accessRole.update({ where: { id: role.id }, data: { name: next.name, description: next.description, permissions: next.permissions } })
 
             const added = next.permissions.filter((k) => !role.permissions.includes(k))
             const removed = role.permissions.filter((k) => !next.permissions.includes(k))
@@ -57,7 +59,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
             if (changes.length > 0) {
                 await logActivity(tx, guard.actor, {
                     entityType: "AccessRole",
-                    entityId: id,
+                    entityId: role.id,
                     shopId: role.shopId,
                     action: "TEAM_ROLE_UPDATED",
                     changes,
@@ -88,12 +90,12 @@ export async function DELETE(req: Request, { params }: Ctx) {
 
         await withAudit(guard.actor, async (tx) => {
             // Checked inside the transaction so a person added a moment ago still counts
-            const inUse = roleInUseMessage(await roleUsage(tx, id))
+            const inUse = roleInUseMessage(await roleUsage(tx, role.id))
             if (inUse) throw new TeamError(inUse, 409)
-            await tx.accessRole.delete({ where: { id } })
+            await tx.accessRole.delete({ where: { id: role.id } })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessRole",
-                entityId: id,
+                entityId: role.id,
                 shopId: role.shopId,
                 action: "TEAM_ROLE_DELETED",
                 changes: [{ field: "role", from: role.name, to: null }],

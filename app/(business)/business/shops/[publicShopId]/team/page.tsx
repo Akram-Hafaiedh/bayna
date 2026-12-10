@@ -30,7 +30,7 @@ async function ShopTeamContent({ params }: { params: Promise<{ publicShopId: str
 
     const shop = await prisma.shop.findFirst({
         where: { publicShopId, businessId: business.id, deletedAt: null },
-        select: { id: true, name: true, status: true },
+        select: { id: true, publicShopId: true, name: true, status: true },
     })
     if (!shop) notFound()
 
@@ -71,7 +71,7 @@ async function ShopTeamContent({ params }: { params: Promise<{ publicShopId: str
         <>
             <TeamSection
                 scope="SHOP"
-                targetId={shop.id}
+                targetId={shop.publicShopId}
                 title={`Team of ${shop.name}`}
                 subtitle="People who work in this shop only. Invitations are links you send yourself."
                 members={members.map((m) => toMemberView(m, can, userId))}

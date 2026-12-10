@@ -60,21 +60,21 @@ export async function loadMembers(target: TeamTarget): Promise<TeamMember[]> {
     const rows = await prisma.accessAssignment.findMany({
         where: where(target),
         select: {
-            id: true,
+            publicAssignmentId: true,
             userId: true,
             status: true,
             createdAt: true,
-            role: { select: { id: true, name: true, permissions: true } },
+            role: { select: { publicRoleId: true, name: true, permissions: true } },
             user: { select: { name: true, email: true, status: true, deletedAt: true } },
         },
     })
     return rows
         .map((r) => ({
-            id: r.id,
+            id: r.publicAssignmentId,
             userId: r.userId,
             name: r.user.name,
             email: r.user.email,
-            roleId: r.role.id,
+            roleId: r.role.publicRoleId,
             roleName: r.role.name,
             rolePermissions: r.role.permissions,
             isOwner: holdsKey(r.role.permissions, ownerKey),
@@ -90,22 +90,22 @@ export async function loadInvites(target: TeamTarget, now: Date = new Date()): P
         where: { ...where(target), status: "PENDING" },
         orderBy: { createdAt: "desc" },
         select: {
-            id: true,
+            publicInviteId: true,
             email: true,
             status: true,
             expiresAt: true,
             createdAt: true,
             invitedById: true,
-            role: { select: { id: true, name: true } },
+            role: { select: { publicRoleId: true, name: true } },
         },
     })
     const ids = [...new Set(rows.flatMap((r) => (r.invitedById ? [r.invitedById] : [])))]
     const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }) : []
     const nameOf = new Map(people.map((p) => [p.id, p.name || p.email]))
     return rows.map((r) => ({
-        id: r.id,
+        id: r.publicInviteId,
         email: r.email,
-        roleId: r.role.id,
+        roleId: r.role.publicRoleId,
         roleName: r.role.name,
         state: inviteState(r, now),
         expiresAt: r.expiresAt,
@@ -130,13 +130,13 @@ export async function loadRoleOptions(target: RoleTarget): Promise<RoleOption[]>
             }
     const rows = await prisma.accessRole.findMany({
         where,
-        select: { id: true, name: true, description: true, permissions: true, scope: true },
+        select: { publicRoleId: true, name: true, description: true, permissions: true, scope: true },
     })
     const ownerKey = OWNERSHIP_KEY[target.scope]
     const options: RoleOption[] = rows.map((r) => {
         const ownedBy = r.scope === "BUSINESS" ? ("business" as const) : ("shop" as const)
         return {
-            id: r.id,
+            id: r.publicRoleId,
             name: r.name,
             label: target.scope === "SHOP" && ownedBy === "business" ? `${r.name} (business role)` : r.name,
             description: r.description,

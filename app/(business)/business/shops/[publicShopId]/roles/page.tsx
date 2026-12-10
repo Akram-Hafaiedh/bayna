@@ -27,7 +27,7 @@ async function ShopRolesContent({ params }: { params: Promise<{ publicShopId: st
 
     const shop = await prisma.shop.findFirst({
         where: { publicShopId, businessId: business.id, deletedAt: null },
-        select: { id: true, name: true, status: true },
+        select: { id: true, publicShopId: true, name: true, status: true },
     })
     if (!shop) notFound()
 
@@ -46,7 +46,7 @@ async function ShopRolesContent({ params }: { params: Promise<{ publicShopId: st
                 What each role in {shop.name} can do. Roles are given from the Team tab. Roles of the whole business are on the{" "}
                 <Link href="/business/roles" className="underline underline-offset-2 hover:text-zinc-900">Business roles page</Link>.
             </p>
-            <RolesList items={items} basePath="/business/roles" canCreate={owner.canManage} newPath={`/business/roles/new?for=${shop.id}`} />
+            <RolesList items={items} basePath="/business/roles" canCreate={owner.canManage} newPath={`/business/roles/new?for=${shop.publicShopId}`} />
         </>
     )
 }

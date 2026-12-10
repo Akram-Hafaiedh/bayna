@@ -65,7 +65,7 @@ export async function createTarget(label = "target") {
 export async function createPlatformRole(name: string, permissions: string[]) {
     return prisma.accessRole.create({
         data: { name: `api-test-${name}-${randomUUID().slice(0, 6)}`, scope: "PLATFORM", permissions },
-        select: { id: true, name: true },
+        select: { id: true, publicRoleId: true, name: true },
     })
 }
 
@@ -82,14 +82,15 @@ export async function createStaffWithRole(roleId: string, label = "staff") {
     })
     const assignment = await prisma.accessAssignment.create({
         data: { userId: user.id, roleId, scope: "PLATFORM", status: "ACTIVE" },
-        select: { id: true },
+        select: { id: true, publicAssignmentId: true },
     })
-    return { ...user, assignmentId: assignment.id }
+    // `assignmentId` is the database id; routes take `publicAssignmentId`
+    return { ...user, assignmentId: assignment.id, publicAssignmentId: assignment.publicAssignmentId }
 }
 
-/** The id of a platform role by name. */
+/** The public id of a platform role by name: what requests name a role by. */
 export async function platformRoleId(name: string) {
-    return (await prisma.accessRole.findFirstOrThrow({ where: { scope: "PLATFORM", name }, select: { id: true } })).id
+    return (await prisma.accessRole.findFirstOrThrow({ where: { scope: "PLATFORM", name }, select: { publicRoleId: true } })).publicRoleId
 }
 
 /**

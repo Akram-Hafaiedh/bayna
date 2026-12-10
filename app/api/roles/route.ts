@@ -8,6 +8,7 @@ import { guardRoles } from "@/lib/access/role-actions"
 import { roleNameFree } from "@/lib/access/role-seed"
 import { checkRoleChange, parseRoleInput } from "@/lib/access/role-rules"
 import { TeamError } from "@/lib/access/team-actions"
+import { ownerIdOf } from "@/lib/shared/resolve-public"
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -20,11 +21,15 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Say which business or shop the role is for" }, { status: 400 })
         }
 
+        // The shop or business is named by its public id
+        const ownerId = await ownerIdOf(scope, targetId)
+        if (!ownerId) return NextResponse.json({ error: "Say which business or shop the role is for" }, { status: 404 })
+
         const parsed = parseRoleInput(body, scope)
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
         const { name, description, permissions } = parsed.value
 
-        const guard = await guardRoles(scope === "BUSINESS" ? { scope, businessId: targetId } : { scope, shopId: targetId }, "manage", req)
+        const guard = await guardRoles(scope === "BUSINESS" ? { scope, businessId: ownerId } : { scope, shopId: ownerId }, "manage", req)
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
         const check = checkRoleChange({ can: guard.can, existing: null, next: permissions })
@@ -42,7 +47,7 @@ export async function POST(req: Request) {
                     businessId: scope === "BUSINESS" ? guard.businessId : null,
                     shopId: scope === "SHOP" ? guard.shopId : null,
                 },
-                select: { id: true, name: true },
+                select: { id: true, publicRoleId: true, name: true },
             })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessRole",
@@ -54,7 +59,7 @@ export async function POST(req: Request) {
             })
             return created
         })
-        return NextResponse.json({ role }, { status: 201 })
+        return NextResponse.json({ role: { id: role.publicRoleId, name: role.name } }, { status: 201 })
     } catch (error) {
         if (error instanceof TeamError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Create role error:", error)

@@ -8,6 +8,7 @@ import { withAudit, logActivity } from "@/lib/audit/run"
 import { missingKeys } from "@/lib/access/team-rules"
 import { staffPermission } from "@/lib/access/staff-rules"
 import { STAFF_PLACE } from "@/lib/access/staff-actions"
+import { isPublicId } from "@/lib/shared/public-id"
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
@@ -15,8 +16,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
         const { id } = await params
-        const invite = await prisma.accessInvite.findUnique({
-            where: { id },
+        const invite = !isPublicId(id) ? null : await prisma.accessInvite.findUnique({
+            where: { publicInviteId: id },
             select: { id: true, scope: true, status: true, email: true, role: { select: { name: true, permissions: true } } },
         })
         if (!invite || invite.scope !== "PLATFORM") return NextResponse.json({ error: "Invitation not found" }, { status: 404 })
@@ -26,10 +27,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         }
 
         await withAudit(guard.actor, async (tx) => {
-            await tx.accessInvite.update({ where: { id }, data: { status: "REVOKED", revokedAt: new Date() } })
+            await tx.accessInvite.update({ where: { id: invite.id }, data: { status: "REVOKED", revokedAt: new Date() } })
             await logActivity(tx, guard.actor, {
                 entityType: "AccessInvite",
-                entityId: id,
+                entityId: invite.id,
                 action: "STAFF_INVITE_CANCELLED",
                 changes: [{ field: "invite", from: `${invite.email} as ${invite.role.name} in ${STAFF_PLACE}`, to: null }],
                 note: `Cancelled the staff invitation for ${invite.email}`,

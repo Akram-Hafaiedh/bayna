@@ -17,7 +17,7 @@ import type { RoleListItem } from "./role-list"
 /** One place that owns roles (a business or a shop), as this person can use it. */
 export type OwnerOption = {
     scope: "BUSINESS" | "SHOP"
-    /** the business id or the shop id */
+    /** the public business id or the public shop id: what screens and requests name the owner by */
     id: string
     label: string
     canView: boolean
@@ -32,14 +32,14 @@ export type OwnerOption = {
 /** The shop a person is working in: its roles can hand out the roles of its business, so they may look at those. */
 export type ViaShop = { id: string; businessId: string | null }
 
-export function businessOwner(access: Access, business: { id: string; name: string }, via?: ViaShop | null): OwnerOption {
+export function businessOwner(access: Access, business: { id: string; publicBusinessId: string; name: string }, via?: ViaShop | null): OwnerOption {
     const eff = effective(access.assignments, { businessId: business.id })
     const keys = [...ALL_BUSINESS_KEYS]
     const viaShop =
         !!via && via.businessId === business.id && has(effective(access.assignments, { shopId: via.id, businessId: business.id }), "team.role.view")
     return {
         scope: "BUSINESS",
-        id: business.id,
+        id: business.publicBusinessId,
         label: business.name,
         canView: has(eff, "business.role.view") || viaShop,
         canManage: has(eff, "business.role.manage"),
@@ -49,12 +49,12 @@ export function businessOwner(access: Access, business: { id: string; name: stri
     }
 }
 
-export function shopOwner(access: Access, shop: { id: string; name: string }, businessId: string | null): OwnerOption {
+export function shopOwner(access: Access, shop: { id: string; publicShopId: string; name: string }, businessId: string | null): OwnerOption {
     const eff = effective(access.assignments, { shopId: shop.id, businessId })
     const keys = [...ALL_SHOP_KEYS]
     return {
         scope: "SHOP",
-        id: shop.id,
+        id: shop.publicShopId,
         label: shop.name,
         canView: has(eff, "team.role.view"),
         canManage: has(eff, "team.role.manage"),
@@ -71,7 +71,7 @@ export async function loadRoleItems(owners: readonly OwnerOption[]): Promise<Rol
             .filter((o) => o.canView)
             .map(async (o) => {
                 const rows = await loadRoleRows(
-                    o.scope === "BUSINESS" ? { scope: "BUSINESS", businessId: o.id } : { scope: "SHOP", shopId: o.id },
+                    o.scope === "BUSINESS" ? { scope: "BUSINESS", publicBusinessId: o.id } : { scope: "SHOP", publicShopId: o.id },
                     (k) => o.canEverything || o.grantable.includes(k),
                     o.canManage
                 )
@@ -97,8 +97,8 @@ export type EditorRole = {
 export async function loadEditorRole(access: Access, roleId: string, via?: ViaShop | null): Promise<EditorRole | null> {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(roleId)) return null
     const role = await prisma.accessRole.findUnique({
-        where: { id: roleId },
-        select: { id: true, name: true, description: true, permissions: true, businessId: true, shopId: true },
+        where: { publicRoleId: roleId },
+        select: { id: true, publicRoleId: true, name: true, description: true, permissions: true, businessId: true, shopId: true },
     })
     if (!role) return null
     const target = targetOfRole(role)
@@ -106,23 +106,23 @@ export async function loadEditorRole(access: Access, roleId: string, via?: ViaSh
 
     let owner: OwnerOption
     if (target.scope === "BUSINESS") {
-        const b = await prisma.business.findFirst({ where: { id: target.businessId, deletedAt: null }, select: { id: true, name: true } })
+        const b = await prisma.business.findFirst({ where: { id: target.businessId, deletedAt: null }, select: { id: true, publicBusinessId: true, name: true } })
         if (!b) return null
         owner = businessOwner(access, b, via)
     } else {
-        const s = await prisma.shop.findFirst({ where: { id: target.shopId, deletedAt: null }, select: { id: true, name: true, businessId: true } })
+        const s = await prisma.shop.findFirst({ where: { id: target.shopId, deletedAt: null }, select: { id: true, publicShopId: true, name: true, businessId: true } })
         if (!s) return null
         owner = shopOwner(access, s, s.businessId)
     }
     if (!owner.canView) return null
 
     const [members, invites] = await Promise.all([
-        prisma.accessAssignment.count({ where: { roleId } }),
-        prisma.accessInvite.count({ where: { roleId, status: "PENDING" } }),
+        prisma.accessAssignment.count({ where: { roleId: role.id } }),
+        prisma.accessInvite.count({ where: { roleId: role.id, status: "PENDING" } }),
     ])
     const holdsAll = role.permissions.every((k) => owner.canEverything || owner.grantable.includes(k))
     return {
-        id: role.id,
+        id: role.publicRoleId,
         name: role.name,
         description: role.description,
         permissions: role.permissions,
@@ -138,7 +138,7 @@ export type ShopRolesContext =
     | {
         ready: true
         access: Access
-        shop: { id: string; name: string; /** the shop's address, "/shop/<publicShopId>" */ base: string }
+        shop: { id: string; publicShopId: string; name: string; /** the shop's address, "/shop/<publicShopId>" */ base: string }
         /** the shop's own roles first, then (when this person may look at them) the business's */
         owners: OwnerOption[]
         via: ViaShop
@@ -153,27 +153,27 @@ export async function loadShopRolesContext(publicShopId: string): Promise<ShopRo
 
     const found = await prisma.shop.findUnique({
         where: { id: shop.id },
-        select: { name: true, businessId: true, business: { select: { id: true, name: true, deletedAt: true } } },
+        select: { name: true, businessId: true, business: { select: { id: true, publicBusinessId: true, name: true, deletedAt: true } } },
     })
     const business = found?.business && !found.business.deletedAt ? found.business : null
     const via: ViaShop = { id: shop.id, businessId: business?.id ?? null }
-    const shopOpt = shopOwner(access, { id: shop.id, name: found?.name ?? shop.name }, business?.id ?? null)
+    const shopOpt = shopOwner(access, { id: shop.id, publicShopId: shop.publicShopId, name: found?.name ?? shop.name }, business?.id ?? null)
     const owners = [shopOpt, ...(business ? [businessOwner(access, business, via)] : [])]
     if (!owners.some((o) => o.canView)) return { ready: false, reason: "no-access" }
-    return { ready: true, access, shop: { id: shop.id, name: found?.name ?? shop.name, base: shopPath(shop.publicShopId, "") }, owners, via }
+    return { ready: true, access, shop: { id: shop.id, publicShopId: shop.publicShopId, name: found?.name ?? shop.name, base: shopPath(shop.publicShopId, "") }, owners, via }
 }
 
 /** Everything the Business-area role pages need: the business, who this is, and the business plus each of its shops as owners. */
-export async function loadBusinessRolesContext(): Promise<{ access: Access; business: { id: string; name: string }; owners: OwnerOption[] }> {
+export async function loadBusinessRolesContext(): Promise<{ access: Access; business: { id: string; publicBusinessId: string; name: string }; owners: OwnerOption[] }> {
     const { business, access } = await requireBusinessArea()
     const shops = await prisma.shop.findMany({
         where: { businessId: business.id, deletedAt: null, status: "ACTIVE" },
         orderBy: [{ name: "asc" }, { id: "asc" }],
-        select: { id: true, name: true },
+        select: { id: true, publicShopId: true, name: true },
     })
     return {
         access,
-        business: { id: business.id, name: business.name },
+        business: { id: business.id, publicBusinessId: business.publicBusinessId, name: business.name },
         owners: [businessOwner(access, business), ...shops.map((s) => shopOwner(access, s, business.id))],
     }
 }
