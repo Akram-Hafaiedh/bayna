@@ -32,7 +32,6 @@ afterAll(async () => {
 
 const asMarsa = () => ({ [SHOP_HEADER]: marsa.publicShopId })
 const uniq = () => `api-test-${randomUUID().slice(0, 8)}`
-const params = (id: string) => ({ params: { id } })
 
 async function aTax(over: Record<string, unknown> = {}) {
     await signInAs(OWNER)
@@ -94,8 +93,8 @@ describe("the taxes routes", () => {
         const foreign = await prisma.taxRate.create({ data: { shopId: other.id, name: uniq(), kind: "PERCENTAGE", value: 5 } })
         try {
             await signInAs(OWNER)
-            expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(foreign.publicTaxId), body: { name: uniq() } })).status).toBe(404)
-            expect((await call(deleteTax, { method: "DELETE", headers: asMarsa(), ...params(foreign.publicTaxId) })).status).toBe(404)
+            expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: foreign.publicTaxId }, body: { name: uniq() } })).status).toBe(404)
+            expect((await call(deleteTax, { method: "DELETE", headers: asMarsa(), params: { publicTaxId: foreign.publicTaxId } })).status).toBe(404)
         } finally {
             await prisma.taxRate.delete({ where: { id: foreign.id } })
         }
@@ -143,17 +142,17 @@ describe("the price with tax follows the taxes", () => {
         const f = await aTax({ kind: "FIXED", value: "0.500" })
         const p = await aProduct(100, { taxIds: [t, f] })
         expect(await ttc(p)).toBe("110.500")
-        const res = await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(t), body: { value: 20 } })
+        const res = await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: t }, body: { value: 20 } })
         expect(res.status).toBe(200)
         expect(await ttc(p)).toBe("120.500")
-        await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(f), body: { isActive: false } })
+        await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: f }, body: { isActive: false } })
         expect(await ttc(p)).toBe("120.000")
     })
 
     test("deleting a tax prices its products again without it", async () => {
         const t = await aTax({ value: 10 })
         const p = await aProduct(100, { taxIds: [t] })
-        const res = await call(deleteTax, { method: "DELETE", headers: asMarsa(), ...params(t) })
+        const res = await call(deleteTax, { method: "DELETE", headers: asMarsa(), params: { publicTaxId: t } })
         expect(res.status).toBe(200)
         expect(res.json?.productsChanged).toBe(1)
         expect(await ttc(p)).toBe("100.000")
@@ -162,7 +161,7 @@ describe("the price with tax follows the taxes", () => {
     test("a new price prices it again", async () => {
         const t = await aTax({ value: 10 })
         const p = await aProduct(100, { taxIds: [t] })
-        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { price: 200 } })
+        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { price: 200 } })
         expect(res.status).toBe(200)
         expect(await ttc(p)).toBe("220.000")
     })
@@ -170,14 +169,14 @@ describe("the price with tax follows the taxes", () => {
     test("a product is taxed or exempt, never both; exempt clears its taxes", async () => {
         const t = await aTax({ value: 10 })
         const p = await aProduct(100, { taxIds: [t] })
-        const both = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxIds: [t], taxExempt: true } })
+        const both = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [t], taxExempt: true } })
         expect(both.status).toBe(400)
-        const ex = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxExempt: true } })
+        const ex = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxExempt: true } })
         expect(ex.status).toBe(200)
         expect(await prisma.productTax.count({ where: { product: { publicProductId: p } } })).toBe(0)
         expect(await ttc(p)).toBe("100.000")
         // choosing a tax again lifts the exemption
-        await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxIds: [t] } })
+        await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [t] } })
         expect((await prisma.product.findUniqueOrThrow({ where: { publicProductId: p } })).taxExempt).toBe(false)
         expect(await ttc(p)).toBe("110.000")
     })
@@ -187,7 +186,7 @@ describe("the price with tax follows the taxes", () => {
         const foreign = await prisma.taxRate.create({ data: { shopId: other.id, name: uniq(), kind: "PERCENTAGE", value: 5 } })
         try {
             const p = await aProduct(10)
-            const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxIds: [foreign.publicTaxId] } })
+            const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [foreign.publicTaxId] } })
             expect(res.status).toBe(404)
             expect(await ttc(p)).toBe("10.000")
         } finally {
@@ -199,7 +198,7 @@ describe("the price with tax follows the taxes", () => {
         const t = await aTax()
         const p = await aProduct(10)
         await signInAs(demo("viewer"))
-        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxIds: [t] } })
+        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [t] } })
         expect([403, 404]).toContain(res.status)
     })
 })
@@ -226,7 +225,7 @@ describe("tax to set", () => {
         const p = await aProduct(10, { taxIds: [t] })
         const before = (await getProductStats(marsa.id)).taxToSet
         expect(await unset()).not.toContain(p)
-        await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(t), body: { isActive: false } })
+        await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: t }, body: { isActive: false } })
         expect(await unset()).toContain(p)
         expect((await getProductStats(marsa.id)).taxToSet).toBe(before + 1)
     })
@@ -234,7 +233,7 @@ describe("tax to set", () => {
     test("leaving exempt with no tax makes it to set; the form sends both fields to do that", async () => {
         const p = await aProduct(10, { taxExempt: true })
         expect(await unset()).not.toContain(p)
-        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(p), body: { taxIds: [], taxExempt: false } })
+        const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [], taxExempt: false } })
         expect(res.status).toBe(200)
         expect(await unset()).toContain(p)
     })

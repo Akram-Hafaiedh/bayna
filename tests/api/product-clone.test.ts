@@ -31,7 +31,6 @@ afterAll(async () => {
 
 const asMarsa = () => ({ [SHOP_HEADER]: marsa.publicShopId })
 const uniq = () => `api-test-${randomUUID().slice(0, 8)}`
-const params = (id: string) => ({ params: { id } })
 
 async function aProduct(extra: Record<string, unknown> = {}) {
     await signInAs(OWNER)
@@ -41,7 +40,7 @@ async function aProduct(extra: Record<string, unknown> = {}) {
 }
 async function copyOf(id: string) {
     await signInAs(OWNER)
-    const res = await call(cloneProduct, { headers: asMarsa(), ...params(id) })
+    const res = await call(cloneProduct, { headers: asMarsa(), params: { publicProductId: id } })
     expect(res.status).toBe(201)
     const copy = res.json?.product as { id: string; name: string }
     toPurge.push(copy.id)
@@ -104,7 +103,7 @@ describe("make a copy", () => {
     test("the copy can be edited and copied again", async () => {
         const source = await aProduct()
         const copy = await copyOf(source)
-        const renamed = await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(copy.id), body: { name: uniq(), status: "ACTIVE" } })
+        const renamed = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: copy.id }, body: { name: uniq(), status: "ACTIVE" } })
         expect(renamed.status).toBe(200)
         const again = await copyOf(copy.id)
         expect(again.id).not.toBe(copy.id)
@@ -115,7 +114,7 @@ describe("who can copy", () => {
     test("a viewer cannot", async () => {
         const source = await aProduct()
         await signInAs(demo("viewer"))
-        expect((await call(cloneProduct, { headers: asMarsa(), ...params(source) })).status).toBe(403)
+        expect((await call(cloneProduct, { headers: asMarsa(), params: { publicProductId: source } })).status).toBe(403)
     })
 
     test("someone who cannot set prices cannot copy a priced product", async () => {
@@ -125,7 +124,7 @@ describe("who can copy", () => {
         if (!priced) return
         await signInAs(demo("inventory"))
         const before = await prisma.product.count({ where: { shopId: tunis.id } })
-        expect((await call(cloneProduct, { headers: { [SHOP_HEADER]: tunis.publicShopId }, ...params(priced.publicProductId) })).status).toBe(403)
+        expect((await call(cloneProduct, { headers: { [SHOP_HEADER]: tunis.publicShopId }, params: { publicProductId: priced.publicProductId } })).status).toBe(403)
         expect(await prisma.product.count({ where: { shopId: tunis.id } })).toBe(before)
     })
 
@@ -133,8 +132,8 @@ describe("who can copy", () => {
         const source = await aProduct()
         const other = await prisma.shop.findFirstOrThrow({ where: { name: SHOP_NAMES.tunis }, select: { publicShopId: true } })
         await signInAs(OWNER)
-        expect((await call(cloneProduct, { headers: { [SHOP_HEADER]: other.publicShopId }, ...params(source) })).status).toBe(404)
+        expect((await call(cloneProduct, { headers: { [SHOP_HEADER]: other.publicShopId }, params: { publicProductId: source } })).status).toBe(404)
         await prisma.product.update({ where: { publicProductId: source }, data: { deletedAt: new Date() } })
-        expect((await call(cloneProduct, { headers: asMarsa(), ...params(source) })).status).toBe(404)
+        expect((await call(cloneProduct, { headers: asMarsa(), params: { publicProductId: source } })).status).toBe(404)
     })
 })

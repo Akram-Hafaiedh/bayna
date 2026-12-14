@@ -30,7 +30,6 @@ afterAll(async () => {
 
 const asMarsa = () => ({ [SHOP_HEADER]: marsa.publicShopId })
 const uniq = () => `api-test-${randomUUID().slice(0, 8)}`
-const params = (id: string) => ({ params: { id } })
 
 async function aTax(value = 10) {
     await signInAs(OWNER)
@@ -44,7 +43,7 @@ async function aProduct(price: number, extra: Record<string, unknown> = {}) {
     expect(res.status).toBe(201)
     return (res.json?.product as { id: string }).id
 }
-const patch = (id: string, body: Record<string, unknown>) => call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(id), body })
+const patch = (id: string, body: Record<string, unknown>) => call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: id }, body })
 const rows = async (productId: string) =>
     (await prisma.priceHistory.findMany({ where: { product: { publicProductId: productId } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })).map((r) => ({
         price: r.price.toFixed(3), ttc: r.priceTtc.toFixed(3), reason: r.reason,
@@ -99,7 +98,7 @@ describe("what is recorded", () => {
         const carrier = await aProduct(100, { taxIds: [t] })
         const other = await aProduct(100)
         await signInAs(OWNER)
-        expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(t), body: { value: 20 } })).status).toBe(200)
+        expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: t }, body: { value: 20 } })).status).toBe(200)
         expect(await rows(carrier)).toEqual([
             { price: "100.000", ttc: "110.000", reason: "INITIAL" },
             { price: "100.000", ttc: "120.000", reason: "TAX" },
@@ -136,7 +135,7 @@ describe("the history route", () => {
         const p = await aProduct(100)
         await patch(p, { price: 150 })
         await signInAs(OWNER)
-        const res = await call(getHistory, { method: "GET", headers: asMarsa(), ...params(p) })
+        const res = await call(getHistory, { method: "GET", headers: asMarsa(), params: { publicProductId: p } })
         expect(res.status).toBe(200)
         const list = res.json?.rows as { price: string; reason: string; change: { direction: string; amount: string } }[]
         expect(list.map((r) => r.price)).toEqual(["150.000", "100.000"])
@@ -148,9 +147,9 @@ describe("the history route", () => {
     test("a viewer can read it; a product of another shop is a 404", async () => {
         const p = await aProduct(100)
         await signInAs(demo("viewer"))
-        expect((await call(getHistory, { method: "GET", headers: asMarsa(), ...params(p) })).status).toBe(200)
+        expect((await call(getHistory, { method: "GET", headers: asMarsa(), params: { publicProductId: p } })).status).toBe(200)
         const other = await prisma.shop.findFirstOrThrow({ where: { id: { not: marsa.id }, name: SHOP_NAMES.tunis }, select: { publicShopId: true } })
         await signInAs(OWNER)
-        expect((await call(getHistory, { method: "GET", headers: { [SHOP_HEADER]: other.publicShopId }, ...params(p) })).status).toBe(404)
+        expect((await call(getHistory, { method: "GET", headers: { [SHOP_HEADER]: other.publicShopId }, params: { publicProductId: p } })).status).toBe(404)
     })
 })

@@ -43,7 +43,6 @@ afterAll(async () => {
 
 const asMarsa = () => ({ [SHOP_HEADER]: marsa.publicShopId })
 const uniq = () => `api-test-${randomUUID().slice(0, 8)}`
-const params = (id: string) => ({ params: { id } })
 const INTERNAL_KEYS = ["shopId", "createdById", "updatedById", "deletedById", "publicProductId", "publicWarehouseId", "publicTaxId"]
 
 describe("products", () => {
@@ -63,11 +62,11 @@ describe("products", () => {
         const made = await call(createProduct, { headers: asMarsa(), body: { name: uniq(), price: 5 } })
         const publicProductId = String((made.json?.product as { id: string }).id)
         const row = await prisma.product.findUniqueOrThrow({ where: { publicProductId } })
-        expect((await call(getProduct, { method: "GET", headers: asMarsa(), ...params(row.id) })).status).toBe(404)
-        expect((await call(updateProduct, { method: "PATCH", headers: asMarsa(), ...params(row.id), body: { price: 6 } })).status).toBe(404)
-        expect((await call(cloneProduct, { headers: asMarsa(), ...params(row.id) })).status).toBe(404)
-        expect((await call(getHistory, { method: "GET", headers: asMarsa(), ...params(row.id) })).status).toBe(404)
-        expect((await call(getProduct, { method: "GET", headers: asMarsa(), ...params(publicProductId) })).status).toBe(200)
+        expect((await call(getProduct, { method: "GET", headers: asMarsa(), params: { publicProductId: row.id } })).status).toBe(404)
+        expect((await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: row.id }, body: { price: 6 } })).status).toBe(404)
+        expect((await call(cloneProduct, { headers: asMarsa(), params: { publicProductId: row.id } })).status).toBe(404)
+        expect((await call(getHistory, { method: "GET", headers: asMarsa(), params: { publicProductId: row.id } })).status).toBe(404)
+        expect((await call(getProduct, { method: "GET", headers: asMarsa(), params: { publicProductId: publicProductId } })).status).toBe(200)
     })
 
     test("the list and the copy show public ids too", async () => {
@@ -76,7 +75,7 @@ describe("products", () => {
         const id = String((made.json?.product as { id: string }).id)
         const list = await call(listProducts, { method: "GET", headers: asMarsa(), url: "http://localhost/api/shop/products?pageSize=100" })
         for (const p of list.json?.products as { id: string }[]) expect(p.id).toMatch(PUBLIC_ID_RE)
-        const copy = await call(cloneProduct, { headers: asMarsa(), ...params(id) })
+        const copy = await call(cloneProduct, { headers: asMarsa(), params: { publicProductId: id } })
         expect(String((copy.json?.product as { id: string }).id)).toMatch(PUBLIC_ID_RE)
     })
 
@@ -102,7 +101,7 @@ describe("warehouses", () => {
         expect(String(w.id)).toMatch(PUBLIC_ID_RE)
         for (const k of INTERNAL_KEYS) expect(w, k).not.toHaveProperty(k)
         const row = await prisma.warehouse.findUniqueOrThrow({ where: { publicWarehouseId: String(w.id) } })
-        expect((await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), ...params(row.id), body: { name: uniq() } })).status).toBe(404)
+        expect((await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), params: { publicWarehouseId: row.id }, body: { name: uniq() } })).status).toBe(404)
         const list = await call(listWarehouses, { method: "GET", headers: asMarsa() })
         for (const x of list.json?.warehouses as { id: string }[]) expect(x.id).toMatch(PUBLIC_ID_RE)
     })
@@ -129,7 +128,7 @@ describe("taxes", () => {
         expect(String(tax.id)).toMatch(PUBLIC_ID_RE)
         for (const k of INTERNAL_KEYS) expect(tax, k).not.toHaveProperty(k)
         const row = await prisma.taxRate.findUniqueOrThrow({ where: { publicTaxId: String(tax.id) } })
-        expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), ...params(row.id), body: { value: 8 } })).status).toBe(404)
+        expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: row.id }, body: { value: 8 } })).status).toBe(404)
         const list = await call(listTaxes, { method: "GET", headers: asMarsa() })
         for (const x of list.json?.taxes as { id: string }[]) expect(x.id).toMatch(PUBLIC_ID_RE)
     })
@@ -146,8 +145,8 @@ describe("team, roles and notifications", () => {
         expect(String(role.id)).toMatch(PUBLIC_ID_RE)
         const row = await prisma.accessRole.findUniqueOrThrow({ where: { publicRoleId: String(role.id) } })
         const body = { name: uniq(), permissions: ["product.listing.view"] }
-        expect((await call(updateRole, { method: "PATCH", params: { id: row.id }, body })).status).toBe(404)
-        expect((await call(updateRole, { method: "PATCH", params: { id: String(role.id) }, body })).status).toBe(200)
+        expect((await call(updateRole, { method: "PATCH", params: { publicRoleId: row.id }, body })).status).toBe(404)
+        expect((await call(updateRole, { method: "PATCH", params: { publicRoleId: String(role.id) }, body })).status).toBe(200)
     })
 
     test("the shop in a request is named by its public id, not its database id", async () => {
@@ -166,8 +165,8 @@ describe("team, roles and notifications", () => {
         const made = res.json?.invite as { id: string }
         expect(made.id).toMatch(PUBLIC_ID_RE)
         const row = await prisma.accessInvite.findUniqueOrThrow({ where: { publicInviteId: made.id } })
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: row.id } })).status).toBe(404)
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: made.id } })).status).toBe(200)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: row.id } })).status).toBe(404)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: made.id } })).status).toBe(200)
     })
 
     test("notifications come with public ids", async () => {

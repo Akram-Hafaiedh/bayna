@@ -121,22 +121,22 @@ describe("cancelling an invitation", () => {
 
     test("the link stops working and the log says so", async () => {
         const inv = await pending()
-        const res = await call(cancelInvite, { method: "DELETE", params: { id: inv.publicInviteId } })
+        const res = await call(cancelInvite, { method: "DELETE", params: { publicInviteId: inv.publicInviteId } })
         expect(res.status).toBe(200)
         expect((await prisma.accessInvite.findUniqueOrThrow({ where: { id: inv.id } })).status).toBe("REVOKED")
         expect(await prisma.activityLog.count({ where: { action: "TEAM_INVITE_CANCELLED", entityId: inv.id } })).toBe(1)
         // twice is refused
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: inv.publicInviteId } })).status).toBe(400)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: inv.publicInviteId } })).status).toBe(400)
     })
 
     test("people without the permission cannot, and an unknown id is a 404", async () => {
         const inv = await pending()
         signOut()
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: inv.publicInviteId } })).status).toBe(401)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: inv.publicInviteId } })).status).toBe(401)
         await signInAs(demo("viewer"))
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: inv.publicInviteId } })).status).toBe(403)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: inv.publicInviteId } })).status).toBe(403)
         await signInAs(OWNER)
-        expect((await call(cancelInvite, { method: "DELETE", params: { id: "nope" } })).status).toBe(404)
+        expect((await call(cancelInvite, { method: "DELETE", params: { publicInviteId: "nope" } })).status).toBe(404)
         expect((await prisma.accessInvite.findUniqueOrThrow({ where: { id: inv.id } })).status).toBe("PENDING")
     })
 })
@@ -146,26 +146,26 @@ describe("changing a member", () => {
         const m = await viewerInTunis()
         const body = { action: "suspend" }
         signOut()
-        expect((await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body })).status).toBe(401)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body })).status).toBe(401)
         await signInAs(demo("viewer"))
-        expect((await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body })).status).toBe(403)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body })).status).toBe(403)
         await signInAs(demo("manager-marsa"))
-        expect((await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body })).status).toBe(403)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body })).status).toBe(403)
         expect((await prisma.accessAssignment.findUniqueOrThrow({ where: { id: m.assignmentId } })).status).toBe("ACTIVE")
     })
 
     test("an unknown person is a 404 and a bad action is a 400", async () => {
         const m = await viewerInTunis()
         await signInAs(OWNER)
-        expect((await call(changeMember, { method: "PATCH", params: { id: "nope" }, body: { action: "suspend" } })).status).toBe(404)
-        expect((await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body: { action: "explode" } })).status).toBe(400)
-        expect((await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body: { action: "set_role", roleId: "nope" } })).status).toBe(400)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: "nope" }, body: { action: "suspend" } })).status).toBe(404)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body: { action: "explode" } })).status).toBe(400)
+        expect((await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body: { action: "set_role", roleId: "nope" } })).status).toBe(400)
     })
 
     test("an owner changes the role: it is saved, logged and the person is told", async () => {
         const m = await viewerInTunis()
         await signInAs(OWNER)
-        const res = await call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body: { action: "set_role", roleId: tunis.managerRolePublic } })
+        const res = await call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body: { action: "set_role", roleId: tunis.managerRolePublic } })
         expect(res.status).toBe(200)
         expect((await prisma.accessAssignment.findUniqueOrThrow({ where: { id: m.assignmentId } })).roleId).toBe(tunis.managerRole)
         expect(await prisma.activityLog.count({ where: { action: "TEAM_ROLE_CHANGED", entityId: m.assignmentId } })).toBe(1)
@@ -175,7 +175,7 @@ describe("changing a member", () => {
     test("suspending and reinstating, each only from the right state", async () => {
         const m = await viewerInTunis()
         await signInAs(OWNER)
-        const patch = (action: string) => call(changeMember, { method: "PATCH", params: { id: m.publicAssignmentId }, body: { action } })
+        const patch = (action: string) => call(changeMember, { method: "PATCH", params: { publicAssignmentId: m.publicAssignmentId }, body: { action } })
         const status = async () => (await prisma.accessAssignment.findUniqueOrThrow({ where: { id: m.assignmentId } })).status
 
         expect((await patch("reinstate")).status).toBe(400) // not suspended yet
@@ -191,7 +191,7 @@ describe("changing a member", () => {
     test("removing a person deletes the assignment, logs it and tells them", async () => {
         const m = await viewerInTunis()
         await signInAs(OWNER)
-        const res = await call(removeMember, { method: "DELETE", params: { id: m.publicAssignmentId } })
+        const res = await call(removeMember, { method: "DELETE", params: { publicAssignmentId: m.publicAssignmentId } })
         expect(res.status).toBe(200)
         expect(await prisma.accessAssignment.count({ where: { id: m.assignmentId } })).toBe(0)
         expect(await prisma.activityLog.count({ where: { action: "TEAM_REMOVED", entityId: m.assignmentId } })).toBe(1)
@@ -201,14 +201,14 @@ describe("changing a member", () => {
     test("nobody changes their own role or access", async () => {
         await signInAs(OWNER)
         const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "BUSINESS" }, select: { id: true, publicAssignmentId: true } })
-        const res = await call(changeMember, { method: "PATCH", params: { id: own.publicAssignmentId }, body: { action: "suspend" } })
+        const res = await call(changeMember, { method: "PATCH", params: { publicAssignmentId: own.publicAssignmentId }, body: { action: "suspend" } })
         expect(res.status).toBe(403)
     })
 
     test("a business never loses its last owner", async () => {
         await signInAs(OWNER)
         const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "BUSINESS" }, select: { id: true, publicAssignmentId: true } })
-        const res = await call(removeMember, { method: "DELETE", params: { id: own.publicAssignmentId } })
+        const res = await call(removeMember, { method: "DELETE", params: { publicAssignmentId: own.publicAssignmentId } })
         expect(res.status).toBe(409)
         expect(await prisma.accessAssignment.count({ where: { id: own.id } })).toBe(1)
     })
