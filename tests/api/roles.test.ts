@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest"
 import { randomUUID } from "node:crypto"
 import { POST as createRole } from "@/app/api/roles/route"
-import { PATCH as updateRole, DELETE as deleteRole } from "@/app/api/roles/[id]/route"
+import { PATCH as updateRole, DELETE as deleteRole } from "@/app/api/roles/[publicRoleId]/route"
 import { COMPANY_NAMES, SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { call, cleanUp, createTarget, demo, prisma, signInAs, signOut } from "./helpers"
 

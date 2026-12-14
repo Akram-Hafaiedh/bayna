@@ -1,4 +1,4 @@
-// app/api/shop/taxes/[id]/route.ts
+// app/api/shop/taxes/[publicTaxId]/route.ts
 // PATCH   edit a tax (name, kind, value, appliesOn, isActive); the products that carry it are priced again
 // DELETE  remove a tax; the products that carried it are priced again without it
 // Both need pricing.tax.manage.
@@ -13,13 +13,13 @@ import { taxIdOf } from "@/lib/shared/resolve-public"
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ publicTaxId: string }> }) {
     try {
-        const { id } = await params
+        const { publicTaxId } = await params
         const guard = await requireShop("pricing.tax.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        const internalId = await taxIdOf(guard.shop.id, id)
+        const internalId = await taxIdOf(guard.shop.id, publicTaxId)
         const current = internalId ? await prisma.taxRate.findFirst({ where: { id: internalId, shopId: guard.shop.id } }) : null
         if (!current) return bad("Tax not found", 404)
 
@@ -34,12 +34,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 }
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ publicTaxId: string }> }) {
     try {
-        const { id } = await params
+        const { publicTaxId } = await params
         const guard = await requireShop("pricing.tax.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
-        const internalId = await taxIdOf(guard.shop.id, id)
+        const internalId = await taxIdOf(guard.shop.id, publicTaxId)
         if (!internalId) return bad("Tax not found", 404)
         const result = await withAudit(guard.actor, (tx) => deleteTax(tx, guard.shop.id, internalId))
         return NextResponse.json({ message: "Tax deleted", ...result })

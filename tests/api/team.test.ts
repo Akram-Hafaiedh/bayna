@@ -3,8 +3,8 @@
 // Run: npm run test:api
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest"
 import { POST as invite } from "@/app/api/team/invites/route"
-import { DELETE as cancelInvite } from "@/app/api/team/invites/[id]/route"
-import { PATCH as changeMember, DELETE as removeMember } from "@/app/api/team/members/[id]/route"
+import { DELETE as cancelInvite } from "@/app/api/team/invites/[publicInviteId]/route"
+import { PATCH as changeMember, DELETE as removeMember } from "@/app/api/team/members/[publicAssignmentId]/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { call, cleanUp, createTarget, demo, freshEmail, prisma, signInAs, signOut } from "./helpers"
 

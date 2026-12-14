@@ -1,4 +1,4 @@
-// app/api/shop/products/[id]/route.ts
+// app/api/shop/products/[publicProductId]/route.ts
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
@@ -42,11 +42,11 @@ async function getOwnedProduct(publicProductId: string, key: ShopPermission, req
 
 export async function GET(
     req: Request,
-    { params }: { params: Promise<{ id: string }> }
+    { params }: { params: Promise<{ publicProductId: string }> }
 ) {
     try {
-        const { id } = await params
-        const result = await getOwnedProduct(id, "product.listing.view", req)
+        const { publicProductId } = await params
+        const result = await getOwnedProduct(publicProductId, "product.listing.view", req)
         if (!result.ok) return bad(result.error, result.status)
         return NextResponse.json({ product: productDto(result.product) })
     } catch (error) {
@@ -57,11 +57,11 @@ export async function GET(
 
 export async function PATCH(
     req: Request,
-    { params }: { params: Promise<{ id: string }> }
+    { params }: { params: Promise<{ publicProductId: string }> }
 ) {
     try {
-        const { id } = await params
-        const result = await getOwnedProduct(id, "product.listing.edit", req)
+        const { publicProductId } = await params
+        const result = await getOwnedProduct(publicProductId, "product.listing.edit", req)
         if (!result.ok) return bad(result.error, result.status)
         const current = result.product
         const isLinked = current.catalogItemId !== null
@@ -217,11 +217,11 @@ export async function PATCH(
 
 export async function DELETE(
     req: Request,
-    { params }: { params: Promise<{ id: string }> }
+    { params }: { params: Promise<{ publicProductId: string }> }
 ) {
     try {
-        const { id } = await params
-        const result = await getOwnedProduct(id, "product.listing.delete", req)
+        const { publicProductId } = await params
+        const result = await getOwnedProduct(publicProductId, "product.listing.delete", req)
         if (!result.ok) return bad(result.error, result.status)
 
         // Soft delete: the row stays (orders will point at it) but disappears from every list.

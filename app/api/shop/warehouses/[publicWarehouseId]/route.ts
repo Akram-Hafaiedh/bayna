@@ -1,4 +1,4 @@
-// app/api/shop/warehouses/[id]/route.ts
+// app/api/shop/warehouses/[publicWarehouseId]/route.ts
 // PATCH   edit fields, and/or { makeDefault: true }, { archived: true | false }
 // DELETE  only a warehouse that never had a movement (otherwise archive it)
 // All need inventory.location.manage.
@@ -16,13 +16,13 @@ import { parseWarehouseFields } from "@/lib/inventory/warehouse-input"
 
 const bad = (error: string, status = 400, extra?: Record<string, unknown>) => NextResponse.json({ error, ...extra }, { status })
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ publicWarehouseId: string }> }) {
     try {
-        const { id } = await params
+        const { publicWarehouseId } = await params
         const guard = await requireShop("inventory.location.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        const internalId = await warehouseIdOf(guard.shop.id, id)
+        const internalId = await warehouseIdOf(guard.shop.id, publicWarehouseId)
         const current = internalId ? await prisma.warehouse.findFirst({ where: { id: internalId, shopId: guard.shop.id } }) : null
         if (!current) return bad("Warehouse not found", 404)
 
@@ -56,12 +56,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 }
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ publicWarehouseId: string }> }) {
     try {
-        const { id } = await params
+        const { publicWarehouseId } = await params
         const guard = await requireShop("inventory.location.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
-        const internalId = await warehouseIdOf(guard.shop.id, id)
+        const internalId = await warehouseIdOf(guard.shop.id, publicWarehouseId)
         if (!internalId) return bad("Warehouse not found", 404)
         await withAudit(guard.actor, (tx) => deleteWarehouse(tx, guard.shop.id, internalId))
         return NextResponse.json({ message: "Warehouse deleted" })

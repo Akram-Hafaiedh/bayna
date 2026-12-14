@@ -1,5 +1,5 @@
-// app/api/team/members/[id]/route.ts
-// The people in a shop or business. [id] is the public assignment id.
+// app/api/team/members/[publicAssignmentId]/route.ts
+// The people in a shop or business. [publicAssignmentId] is the public assignment id.
 //   PATCH { action: "set_role", roleId } | { action: "suspend" } | { action: "reinstate" }
 //   DELETE   remove the person
 // Rules, in order: you need the permission for that action at that level; you cannot change yourself
@@ -14,7 +14,7 @@ import { checkMemberAction, describeAction, nextStatus, parseMemberAction, roleU
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
 import { isPublicId } from "@/lib/shared/public-id"
 
-type Ctx = { params: Promise<{ id: string }> }
+type Ctx = { params: Promise<{ publicAssignmentId: string }> }
 
 async function run(req: Request, publicAssignmentId: string, action: MemberAction) {
     const member = !isPublicId(publicAssignmentId) ? null : await prisma.accessAssignment.findUnique({
@@ -134,10 +134,10 @@ async function run(req: Request, publicAssignmentId: string, action: MemberActio
 
 export async function PATCH(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
+        const { publicAssignmentId } = await params
         const parsed = parseMemberAction(await req.json().catch(() => null))
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
-        return await run(req, id, parsed.value)
+        return await run(req, publicAssignmentId, parsed.value)
     } catch (error) {
         if (error instanceof TeamError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Change team member error:", error)
@@ -147,8 +147,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
-        return await run(req, id, { type: "remove" })
+        const { publicAssignmentId } = await params
+        return await run(req, publicAssignmentId, { type: "remove" })
     } catch (error) {
         if (error instanceof TeamError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Remove team member error:", error)

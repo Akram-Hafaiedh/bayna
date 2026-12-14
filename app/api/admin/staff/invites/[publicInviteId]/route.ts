@@ -1,4 +1,4 @@
-// app/api/admin/staff/invites/[id]/route.ts
+// app/api/admin/staff/invites/[publicInviteId]/route.ts
 // DELETE: cancel a pending staff invitation (the link stops working). Needs access.assignment.revoke, and you
 // cannot cancel an invitation for a role with more access than yours.
 import { NextResponse } from "next/server"
@@ -10,14 +10,14 @@ import { staffPermission } from "@/lib/access/staff-rules"
 import { STAFF_PLACE } from "@/lib/access/staff-actions"
 import { isPublicId } from "@/lib/shared/public-id"
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ publicInviteId: string }> }) {
     try {
         const guard = await requirePlatform(staffPermission("remove"), req)
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
-        const { id } = await params
-        const invite = !isPublicId(id) ? null : await prisma.accessInvite.findUnique({
-            where: { publicInviteId: id },
+        const { publicInviteId } = await params
+        const invite = !isPublicId(publicInviteId) ? null : await prisma.accessInvite.findUnique({
+            where: { publicInviteId: publicInviteId },
             select: { id: true, scope: true, status: true, email: true, role: { select: { name: true, permissions: true } } },
         })
         if (!invite || invite.scope !== "PLATFORM") return NextResponse.json({ error: "Invitation not found" }, { status: 404 })

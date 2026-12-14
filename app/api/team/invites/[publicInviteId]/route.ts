@@ -1,4 +1,4 @@
-// app/api/team/invites/[id]/route.ts
+// app/api/team/invites/[publicInviteId]/route.ts
 // DELETE: cancel a pending invitation (the link stops working). Same permission as inviting, and you
 // cannot cancel an invitation for a role with more access than yours.
 import { NextResponse } from "next/server"
@@ -8,11 +8,11 @@ import { guardTeam, targetLabel } from "@/lib/access/team-actions"
 import { missingKeys } from "@/lib/access/team-rules"
 import { isPublicId } from "@/lib/shared/public-id"
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ publicInviteId: string }> }) {
     try {
-        const { id } = await params
-        const invite = !isPublicId(id) ? null : await prisma.accessInvite.findUnique({
-            where: { publicInviteId: id },
+        const { publicInviteId } = await params
+        const invite = !isPublicId(publicInviteId) ? null : await prisma.accessInvite.findUnique({
+            where: { publicInviteId: publicInviteId },
             select: {
                 id: true, scope: true, shopId: true, businessId: true, status: true, email: true,
                 role: { select: { name: true, permissions: true } },

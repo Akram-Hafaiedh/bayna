@@ -1,4 +1,4 @@
-// app/api/shop/products/[id]/restore/route.ts
+// app/api/shop/products/[publicProductId]/restore/route.ts
 // POST: bring a product back from the trash.
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -11,16 +11,16 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 
 export async function POST(
     req: Request,
-    { params }: { params: Promise<{ id: string }> }
+    { params }: { params: Promise<{ publicProductId: string }> }
 ) {
     try {
-        const { id } = await params
+        const { publicProductId } = await params
         const guard = await requireShop("product.listing.restore", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        if (!isPublicId(id)) return bad("This product is not in your trash", 404)
+        if (!isPublicId(publicProductId)) return bad("This product is not in your trash", 404)
         const product = await prisma.product.findFirst({
-            where: { publicProductId: id, shopId: guard.shop.id, deletedAt: { not: null } },
+            where: { publicProductId: publicProductId, shopId: guard.shop.id, deletedAt: { not: null } },
             select: {
                 id: true,
                 publicProductId: true,

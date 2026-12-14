@@ -1,4 +1,4 @@
-// app/api/admin/products/[id]/unblock/route.ts
+// app/api/admin/products/[publicProductId]/unblock/route.ts
 // The platform team unblocks a product listing (see lib/products/product-status.ts). Needs product.listing.hide.
 // A blocked product is out of sale and the shop cannot list it again; unblocking returns it as a draft.
 import { NextResponse } from "next/server"
@@ -8,14 +8,14 @@ import { prisma } from "@/lib/prisma"
 import { isPublicId } from "@/lib/shared/public-id"
 import { platformMove } from "@/lib/products/product-status"
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ publicProductId: string }> }) {
     try {
         const guard = await requirePlatform("product.listing.hide", req)
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
-        const { id } = await params
-        if (!isPublicId(id)) return NextResponse.json({ error: "Product not found" }, { status: 404 })
-        const product = await prisma.product.findFirst({ where: { publicProductId: id, deletedAt: null }, select: { id: true, status: true } })
+        const { publicProductId } = await params
+        if (!isPublicId(publicProductId)) return NextResponse.json({ error: "Product not found" }, { status: 404 })
+        const product = await prisma.product.findFirst({ where: { publicProductId: publicProductId, deletedAt: null }, select: { id: true, status: true } })
         if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 })
 
         const next = platformMove("unblock", product.status)

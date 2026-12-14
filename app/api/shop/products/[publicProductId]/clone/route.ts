@@ -1,4 +1,4 @@
-// app/api/shop/products/[id]/clone/route.ts
+// app/api/shop/products/[publicProductId]/clone/route.ts
 // POST make a draft copy of a product: the same name (with "(copy)"), price, unit, category, brand,
 // description, minimum order, images and taxes. Not copied: the SKU (a reference belongs to one product), the
 // stock and its history (the copy starts empty), and the catalogue link (a shop lists a catalogue item once, so
@@ -17,9 +17,9 @@ import { cloneName } from "@/lib/products/product-clone"
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ publicProductId: string }> }) {
     try {
-        const { id } = await params
+        const { publicProductId } = await params
         const guard = await requireShop("product.listing.create", req)
         if (!guard.ok) return bad(guard.error, guard.status)
         const shopId = guard.shop.id
@@ -29,9 +29,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             if (blocked) return bad(blocked, 403)
         }
 
-        if (!isPublicId(id)) return bad("Product not found", 404)
+        if (!isPublicId(publicProductId)) return bad("Product not found", 404)
         const source = await prisma.product.findFirst({
-            where: { publicProductId: id, shopId, deletedAt: null },
+            where: { publicProductId: publicProductId, shopId, deletedAt: null },
             include: { taxes: { select: { taxRateId: true } } },
         })
         if (!source) return bad("Product not found", 404)

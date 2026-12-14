@@ -1,5 +1,5 @@
-// app/api/admin/staff/[id]/route.ts
-// The people who work for Bayna. [id] is the public assignment id.
+// app/api/admin/staff/[publicAssignmentId]/route.ts
+// The people who work for Bayna. [publicAssignmentId] is the public assignment id.
 //   PATCH { action: "set_role", roleId } | { action: "suspend" } | { action: "reinstate" }
 //   DELETE   take the person off the staff
 // Rules, in order: the permission (access.assignment.grant to change a role, .revoke for the rest); you cannot
@@ -21,7 +21,7 @@ class StaffError extends Error {
     }
 }
 
-type Ctx = { params: Promise<{ id: string }> }
+type Ctx = { params: Promise<{ publicAssignmentId: string }> }
 const toAdmin = <T extends { href?: string | null }>(n: T): T => ({ ...n, href: "/admin/dashboard" })
 
 async function run(req: Request, publicAssignmentId: string, action: MemberAction) {
@@ -117,10 +117,10 @@ async function run(req: Request, publicAssignmentId: string, action: MemberActio
 
 export async function PATCH(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
+        const { publicAssignmentId } = await params
         const parsed = parseMemberAction(await req.json().catch(() => null))
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
-        return await run(req, id, parsed.value)
+        return await run(req, publicAssignmentId, parsed.value)
     } catch (error) {
         if (error instanceof StaffError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Change staff error:", error)
@@ -130,8 +130,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
-        return await run(req, id, { type: "remove" })
+        const { publicAssignmentId } = await params
+        return await run(req, publicAssignmentId, { type: "remove" })
     } catch (error) {
         if (error instanceof StaffError) return NextResponse.json({ error: error.message }, { status: error.status })
         console.error("Remove staff error:", error)

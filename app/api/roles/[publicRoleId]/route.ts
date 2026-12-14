@@ -1,4 +1,4 @@
-// app/api/roles/[id]/route.ts
+// app/api/roles/[publicRoleId]/route.ts
 //   PATCH { name, description?, permissions[] }   change a role (applies to everyone who holds it, at once)
 //   DELETE                                         delete a role nobody uses
 // Same rules as creating: you manage roles at that business or shop, you only give keys you hold, and
@@ -13,7 +13,7 @@ import { checkRoleChange, checkRoleDelete, parseRoleInput, roleInUseMessage } fr
 import { TeamError } from "@/lib/access/team-actions"
 import { isPublicId } from "@/lib/shared/public-id"
 
-type Ctx = { params: Promise<{ id: string }> }
+type Ctx = { params: Promise<{ publicRoleId: string }> }
 
 async function loadRole(publicRoleId: string) {
     if (!isPublicId(publicRoleId)) return null
@@ -27,8 +27,8 @@ async function loadRole(publicRoleId: string) {
 
 export async function PATCH(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
-        const found = await loadRole(id)
+        const { publicRoleId } = await params
+        const found = await loadRole(publicRoleId)
         if (!found) return NextResponse.json({ error: "Role not found" }, { status: 404 })
         const { role, target } = found
 
@@ -77,8 +77,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
     try {
-        const { id } = await params
-        const found = await loadRole(id)
+        const { publicRoleId } = await params
+        const found = await loadRole(publicRoleId)
         if (!found) return NextResponse.json({ error: "Role not found" }, { status: 404 })
         const { role, target } = found
 
