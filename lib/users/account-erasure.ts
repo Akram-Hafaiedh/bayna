@@ -30,13 +30,10 @@ export async function anonymiseAccount(tx: Tx, userId: string): Promise<void> {
             "deletionRequestedAt" = NULL, "deletedAt" = now()
         WHERE "id" = ${userId}`
 
-    await tx.account.deleteMany({ where: { userId } })
-    await tx.session.deleteMany({ where: { userId } })
     await tx.loginSession.deleteMany({ where: { userId } })
     await tx.notification.deleteMany({ where: { userId } })
     await tx.accessAssignment.deleteMany({ where: { userId } })
     await tx.passwordResetToken.deleteMany({ where: { email: oldEmail } })
-    await tx.verificationToken.deleteMany({ where: { identifier: oldEmail } })
     await tx.accessInvite.deleteMany({ where: { email: oldEmail } })
     await tx.contactMessage.deleteMany({ where: { OR: [{ userId }, { email: oldEmail }] } })
 

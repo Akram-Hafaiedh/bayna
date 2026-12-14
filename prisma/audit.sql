@@ -200,7 +200,6 @@ SELECT audit_attach('CatalogItem');
 SELECT audit_attach('CatalogSuggestion');
 -- priceTtc is worked out from the price and the taxes: changing it alone (a tax rate changed) writes no log row
 SELECT audit_attach('Product', 'priceTtc');
-SELECT audit_attach('Account', 'expires_at', 'refresh_token,access_token,id_token');
 SELECT audit_attach('PasswordResetToken', '', 'token');
 SELECT audit_attach('LoginSession', 'lastActiveAt');
 SELECT audit_attach('AccessRole');
@@ -213,5 +212,3 @@ SELECT audit_attach('ContactMessage', '', 'message');
 -- Stamp only (no log rows): secrets, counters and notifications whose event is already logged.
 SELECT audit_attach('Notification', '', '', false);
 SELECT audit_attach('RateLimit', '', '', false);
-SELECT audit_attach('Session', '', '', false);
-SELECT audit_attach('VerificationToken', '', '', false);

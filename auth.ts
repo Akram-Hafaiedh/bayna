@@ -1,6 +1,5 @@
 // auth.ts
 import NextAuth, { CredentialsSignin } from "next-auth"
-import { PrismaAdapter } from "@auth/prisma-adapter"
 import Credentials from "next-auth/providers/credentials"
 import { prisma } from "@/lib/prisma"
 import { SignInRefused, authorizeCredentials } from "@/lib/auth/sign-in"
@@ -17,7 +16,6 @@ class AccountBlocked extends CredentialsSignin {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-    adapter: PrismaAdapter(prisma),
     session: { strategy: "jwt" },
     pages: {
         signIn: "/login",

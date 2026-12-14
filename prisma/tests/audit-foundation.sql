@@ -168,24 +168,6 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 8. Session and VerificationToken are stamped but not logged (they hold secrets)
--- ---------------------------------------------------------------------------
-INSERT INTO "Session" (id, "sessionToken", "userId", expires)
-VALUES ('audit_test_se', 'audit_test_tok_session', 'audit_test_owner', now() + interval '1 day');
-INSERT INTO "VerificationToken" (identifier, token, expires)
-VALUES ('owner@audit.test', 'audit_test_tok_verify', now() + interval '1 day');
-
-DO $$
-BEGIN
-  PERFORM pg_temp.expect((SELECT "createdById" FROM "Session" WHERE id = 'audit_test_se') = 'audit_test_admin',
-    'Session is stamped');
-  PERFORM pg_temp.expect((SELECT "createdById" FROM "VerificationToken" WHERE token = 'audit_test_tok_verify') = 'audit_test_admin',
-    'VerificationToken (no id column) is stamped');
-  PERFORM pg_temp.expect((SELECT count(*) FROM "ActivityLog" WHERE "entityType" IN ('Session', 'VerificationToken')) = 0,
-    'Session and VerificationToken write no log rows');
-END $$;
-
--- ---------------------------------------------------------------------------
 -- 9. A malformed context never blocks a write; timestamps are UTC in any session time zone
 -- ---------------------------------------------------------------------------
 SELECT set_config('app.audit', 'not json', true);
@@ -276,9 +258,9 @@ BEGIN
   SELECT string_agg(c.relname, ', ') INTO missing
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind = 'r'
-     AND c.relname NOT IN ('_prisma_migrations', 'ActivityLog', 'Session', 'VerificationToken', 'Notification', 'RateLimit', 'StockLevel', 'StockMovement', 'ProductTax', 'PriceHistory')
+     AND c.relname NOT IN ('_prisma_migrations', 'ActivityLog', 'Notification', 'RateLimit', 'StockLevel', 'StockMovement', 'ProductTax', 'PriceHistory')
      AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'audit_log' AND NOT t.tgisinternal);
-  PERFORM pg_temp.expect(missing IS NULL, 'every table (except Session, VerificationToken, Notification, RateLimit, StockLevel, StockMovement, ProductTax, PriceHistory) has the audit_log trigger' || coalesce(' (missing: ' || missing || ')', ''));
+  PERFORM pg_temp.expect(missing IS NULL, 'every table (except Notification, RateLimit, StockLevel, StockMovement, ProductTax, PriceHistory) has the audit_log trigger' || coalesce(' (missing: ' || missing || ')', ''));
 END $$;
 
 ROLLBACK;
