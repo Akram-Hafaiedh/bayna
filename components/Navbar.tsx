@@ -60,6 +60,9 @@ export default function Navbar({
         await signOut({ callbackUrl: "/" })
     }
     const [hasBusiness, setHasBusiness] = useState(false)
+    // Direct link to the business area (/businesses/<publicBusinessId>); falls back to the
+    // legacy /business redirect while the list is still loading or unavailable
+    const [businessHref, setBusinessHref] = useState("/business")
 
     useEffect(() => {
         function handleClickOutside(e: MouseEvent) {
@@ -90,7 +93,13 @@ export default function Navbar({
         let cancelled = false
         fetch("/api/me/businesses", { cache: "no-store" })
             .then((r) => (r.ok ? r.json() : { businesses: [] }))
-            .then((d) => { if (!cancelled) setHasBusiness(Array.isArray(d.businesses) && d.businesses.length > 0) })
+            .then((d) => {
+                if (cancelled) return
+                const list = Array.isArray(d.businesses) ? d.businesses : []
+                setHasBusiness(list.length > 0)
+                const active = list.find((b: { id: string }) => b.id === d.activeId) ?? list[0]
+                if (active?.publicBusinessId) setBusinessHref(`/businesses/${active.publicBusinessId}`)
+            })
             .catch(() => { if (!cancelled) setHasBusiness(false) })
         return () => { cancelled = true }
     }, [role])
@@ -198,7 +207,7 @@ export default function Navbar({
                                         <>
                                             <div className="my-1 border-t border-zinc-100" />
                                             <Link
-                                                href="/business"
+                                                href={businessHref}
                                                 role="menuitem"
                                                 onClick={() => setWorkspaceOpen(false)}
                                                 className={menuLink}
@@ -247,7 +256,7 @@ export default function Navbar({
                                         Dashboard
                                     </Link>
                                     {role === "COMPANY" && hasBusiness && (
-                                        <Link href="/business" className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
+                                        <Link href={businessHref} className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
                                             Business settings
                                         </Link>
                                     )}
@@ -350,7 +359,7 @@ export default function Navbar({
                                                     My shops
                                                 </Link>
                                                 {hasBusiness && (
-                                                    <Link href="/business" onClick={() => setMenuOpen(false)} className={menuLink}>
+                                                    <Link href={businessHref} onClick={() => setMenuOpen(false)} className={menuLink}>
                                                         Business settings
                                                     </Link>
                                                 )}

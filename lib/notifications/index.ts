@@ -49,8 +49,15 @@ export async function shopPublicIds(tx: Tx, shopIds: string[]): Promise<Map<stri
     return new Map(rows.map((r) => [r.id, r.publicShopId]))
 }
 
-// `shop` below is the shop's public id. Where a message can also be about a business (a business-level
-// team change) it is left out and the link goes to a page that does not need a shop.
+/** Public ids (the ones in /businesses/<id> URLs) of some businesses, by business id. */
+export async function businessPublicIds(tx: Tx, businessIds: string[]): Promise<Map<string, string>> {
+    if (businessIds.length === 0) return new Map()
+    const rows = await tx.business.findMany({ where: { id: { in: businessIds } }, select: { id: true, publicBusinessId: true } })
+    return new Map(rows.map((r) => [r.id, r.publicBusinessId]))
+}
+
+// `shop` and `business` below are public ids. Where a message can be about either a shop or a
+// business (a team change) exactly one of them is set and the link goes to that area's pages.
 
 /** Ready-made messages, so wording lives in one place. */
 export const notifications = {
@@ -100,11 +107,11 @@ export const notifications = {
         href: `${shopPath(a.shop, "inventory")}?q=${encodeURIComponent(a.product)}`,
     }),
     /** To the person who sent the invite: `who` accepted it and now works in `where` (a shop or business name). */
-    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null }): NotificationInput => ({
+    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null; business?: string | null }): NotificationInput => ({
         type: NOTIFICATION_TYPES.teamJoined,
         title: `${a.who} joined ${a.where}`,
         body: `They now work there as ${a.role}.`,
-        href: a.shop ? shopPath(a.shop, "team") : "/business/team",
+        href: a.shop ? shopPath(a.shop, "team") : a.business ? `/businesses/${a.business}/team` : "/business/team",
     }),
     /** To the member: their role in `where` changed to `role`. */
     teamRoleChanged: (a: { where: string; role: string; shop?: string | null }): NotificationInput => ({
