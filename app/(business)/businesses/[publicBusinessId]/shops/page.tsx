@@ -10,18 +10,22 @@ import type { ShopRow } from "@/lib/shops/shop-list"
 
 export const metadata: Metadata = { title: "Shops" }
 
-export default function BusinessShopsPage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessShopsPage({ params }: { params: Params }) {
     return (
         <div className="space-y-6">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-zinc-200" />}>
-                <ShopsContent />
+                <ShopsContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function ShopsContent() {
-    const { business, access } = await requireBusinessArea()
+async function ShopsContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business, access } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
     const [found, perms] = await Promise.all([
         prisma.shop.findMany({
             where: { businessId: business.id, deletedAt: null },
@@ -68,13 +72,13 @@ async function ShopsContent() {
                     <p className="mt-1 text-sm text-zinc-500">The outlets of {business.name}.</p>
                 </div>
                 {perms["business.shop.create"] && (
-                    <Link href="/business/shops/new" className="inline-flex h-9 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800">
+                    <Link href={`${base}/shops/new`} className="inline-flex h-9 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800">
                         Create shop
                     </Link>
                 )}
             </div>
 
-            <ShopsList shops={shops} canChangeStatus={perms["business.shop.change_status"] === true} />
+            <ShopsList shops={shops} canChangeStatus={perms["business.shop.change_status"] === true} basePath={`${base}/shops`} />
 
             <p className="text-xs text-zinc-500">
                 A new shop is checked by an administrator before it goes live. Use the menu on a row to edit a shop, open its dashboard or close it.

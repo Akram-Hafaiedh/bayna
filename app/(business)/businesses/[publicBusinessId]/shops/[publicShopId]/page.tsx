@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: "Shop" }
 
 // The shop is found by its public id (the opaque one meant for URLs), and only inside the business
 // the person is working in: a public id from another business is simply "not found".
-export default function BusinessShopPage({ params }: { params: Promise<{ publicShopId: string }> }) {
+type Params = Promise<{ publicBusinessId: string; publicShopId: string }>
+
+export default function BusinessShopPage({ params }: { params: Params }) {
     return (
         <div className="space-y-6">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-zinc-200" />}>
@@ -21,9 +23,9 @@ export default function BusinessShopPage({ params }: { params: Promise<{ publicS
     )
 }
 
-async function ShopContent({ params }: { params: Promise<{ publicShopId: string }> }) {
-    const { publicShopId } = await params
-    const { business, access, userId } = await requireBusinessArea()
+async function ShopContent({ params }: { params: Params }) {
+    const { publicBusinessId, publicShopId } = await params
+    const { business, access, userId } = await requireBusinessArea(publicBusinessId)
 
     const shop = await prisma.shop.findFirst({
         where: { publicShopId, businessId: business.id, deletedAt: null },

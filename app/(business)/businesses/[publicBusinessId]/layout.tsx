@@ -6,10 +6,18 @@ import { requireBusinessArea } from "@/lib/businesses/business-auth"
 import { businessCan } from "@/lib/access/page"
 import type { SidebarGroup } from "@/components/shell/AppSidebar"
 
+type Params = Promise<{ publicBusinessId: string }>
+
 // The Business area: the company behind the shops — legal profile, subscription, the
 // company-level team and roles, and the list of shops. Running a shop itself (orders,
 // products, stock, its own team) always happens in the shop area, /shop/[publicShopId].
-export default function BusinessLayout({ children }: { children: React.ReactNode }) {
+export default function BusinessLayout({
+    children,
+    params,
+}: {
+    children: React.ReactNode
+    params: Params
+}) {
     return (
         <div className="min-h-screen bg-zinc-50">
             <Suspense
@@ -32,16 +40,18 @@ export default function BusinessLayout({ children }: { children: React.ReactNode
                     </>
                 }
             >
-                <BusinessShell>{children}</BusinessShell>
+                <BusinessShell params={params}>{children}</BusinessShell>
             </Suspense>
         </div>
     )
 }
 
-// The links need the business the person is working in and their permissions, known only at request
+// The links need the business named in the URL and the person's permissions, known only at request
 // time. Everything shown here is cosmetic: the pages and API routes check permissions themselves.
-async function BusinessShell({ children }: { children: React.ReactNode }) {
-    const { business } = await requireBusinessArea()
+async function BusinessShell({ params, children }: { params: Params; children: React.ReactNode }) {
+    const { publicBusinessId } = await params
+    const { business } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
     const perms = await businessCan(business.id, [
         "business.profile.view",
         "business.team.view",
@@ -53,20 +63,20 @@ async function BusinessShell({ children }: { children: React.ReactNode }) {
     ] as const)
 
     const groups: SidebarGroup[] = [
-        { title: null, links: [{ href: "/business", label: "Overview" }] },
+        { title: null, links: [{ href: base, label: "Overview" }] },
     ]
     const company: SidebarGroup["links"] = []
     if (perms["business.shop.create"] || perms["business.shop.change_status"] || perms["business.profile.view"]) {
-        company.push({ href: "/business/shops", label: "Shops" })
+        company.push({ href: `${base}/shops`, label: "Shops" })
     }
-    if (perms["business.team.view"]) company.push({ href: "/business/team", label: "Team" })
-    if (perms["business.role.view"]) company.push({ href: "/business/roles", label: "Roles" })
+    if (perms["business.team.view"]) company.push({ href: `${base}/team`, label: "Team" })
+    if (perms["business.role.view"]) company.push({ href: `${base}/roles`, label: "Roles" })
     if (company.length > 0) groups.push({ title: "Company", links: company })
 
     const account: SidebarGroup["links"] = []
-    if (perms["billing.subscription.view"]) account.push({ href: "/business/subscription", label: "Subscription" })
-    if (perms["business.profile.view"]) account.push({ href: "/business/profile", label: "Company profile" })
-    if (perms["activity.log.view"]) account.push({ href: "/business/activity", label: "Activity" })
+    if (perms["billing.subscription.view"]) account.push({ href: `${base}/subscription`, label: "Subscription" })
+    if (perms["business.profile.view"]) account.push({ href: `${base}/profile`, label: "Company profile" })
+    if (perms["activity.log.view"]) account.push({ href: `${base}/activity`, label: "Activity" })
     if (account.length > 0) groups.push({ title: "Account", links: account })
 
     return (
@@ -77,7 +87,7 @@ async function BusinessShell({ children }: { children: React.ReactNode }) {
                     groups={groups}
                     top={
                         <Suspense fallback={<div className="h-8 w-full animate-pulse rounded-lg bg-zinc-100" />}>
-                            <BusinessSwitcherLoader />
+                            <BusinessSwitcherLoader publicBusinessId={business.publicBusinessId} />
                         </Suspense>
                     }
                     footer={[{ href: "/", label: "Back to the marketplace" }]}

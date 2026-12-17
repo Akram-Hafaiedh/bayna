@@ -24,18 +24,21 @@ function statusLine(reason: PlanInForce["reason"], trialEndsAt: Date | null, per
     }
 }
 
-export default function BusinessSubscriptionPage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessSubscriptionPage({ params }: { params: Params }) {
     return (
         <div className="max-w-4xl space-y-6">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-zinc-200" />}>
-                <SubscriptionContent />
+                <SubscriptionContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function SubscriptionContent() {
-    const { business } = await requireBusinessArea()
+async function SubscriptionContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business } = await requireBusinessArea(publicBusinessId)
     const perms = await businessCan(business.id, ["billing.subscription.view"] as const)
     if (!perms["billing.subscription.view"]) {
         return (

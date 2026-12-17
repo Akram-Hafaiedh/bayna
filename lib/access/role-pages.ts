@@ -164,8 +164,8 @@ export async function loadShopRolesContext(publicShopId: string): Promise<ShopRo
 }
 
 /** Everything the Business-area role pages need: the business, who this is, and the business plus each of its shops as owners. */
-export async function loadBusinessRolesContext(): Promise<{ access: Access; business: { id: string; publicBusinessId: string; name: string }; owners: OwnerOption[] }> {
-    const { business, access } = await requireBusinessArea()
+export async function loadBusinessRolesContext(publicBusinessId: string): Promise<{ access: Access; business: { id: string; publicBusinessId: string; name: string }; owners: OwnerOption[] }> {
+    const { business, access } = await requireBusinessArea(publicBusinessId)
     const shops = await prisma.shop.findMany({
         where: { businessId: business.id, deletedAt: null, status: "ACTIVE" },
         orderBy: [{ name: "asc" }, { id: "asc" }],

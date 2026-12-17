@@ -5,27 +5,32 @@ import RoleNewContent from "@/components/access/RoleNewContent"
 
 export const metadata: Metadata = { title: "New role" }
 
-export default function NewBusinessRolePage({ searchParams }: { searchParams: Promise<{ clone?: string; for?: string }> }) {
+type Params = Promise<{ publicBusinessId: string }>
+type Search = Promise<{ clone?: string; for?: string }>
+
+export default function NewBusinessRolePage({ params, searchParams }: { params: Params; searchParams: Search }) {
     return (
         <div className="max-w-5xl">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
-                <NewRoleContent searchParams={searchParams} />
+                <NewRoleContent params={params} searchParams={searchParams} />
             </Suspense>
         </div>
     )
 }
 
-async function NewRoleContent({ searchParams }: { searchParams: Promise<{ clone?: string; for?: string }> }) {
+async function NewRoleContent({ params, searchParams }: { params: Params; searchParams: Search }) {
+    const { publicBusinessId } = await params
     const { clone, for: forOwner } = await searchParams
-    const { access, business, owners } = await loadBusinessRolesContext()
+    const { access, business, owners } = await loadBusinessRolesContext(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
     return (
         <RoleNewContent
             access={access}
             owners={owners}
             cloneId={typeof clone === "string" ? clone : undefined}
             preferOwnerId={typeof forOwner === "string" ? forOwner : business.publicBusinessId}
-            backHref="/business/roles"
-            teamHref="/business/team"
+            backHref={`${base}/roles`}
+            teamHref={`${base}/team`}
         />
     )
 }

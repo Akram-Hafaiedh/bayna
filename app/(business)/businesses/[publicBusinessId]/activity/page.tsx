@@ -11,18 +11,23 @@ export const metadata: Metadata = { title: "Activity" }
 
 const PAGE_SIZE = 40
 
-export default function BusinessActivityPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+type Params = Promise<{ publicBusinessId: string }>
+type Search = Promise<{ page?: string }>
+
+export default function BusinessActivityPage({ params, searchParams }: { params: Params; searchParams: Search }) {
     return (
         <div className="max-w-3xl space-y-6">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
-                <ActivityContent searchParams={searchParams} />
+                <ActivityContent params={params} searchParams={searchParams} />
             </Suspense>
         </div>
     )
 }
 
-async function ActivityContent({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-    const { business } = await requireBusinessArea()
+async function ActivityContent({ params, searchParams }: { params: Params; searchParams: Search }) {
+    const { publicBusinessId } = await params
+    const { business } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
     const perms = await businessCan(business.id, ["activity.log.view"] as const)
     const head = (
         <div>
@@ -94,9 +99,9 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<{ page?
             )}
             {(page > 1 || hasNext) && (
                 <div className="flex items-center justify-between">
-                    {page > 1 ? <Link href={`/business/activity?page=${page - 1}`} className={link}>Newer</Link> : <span />}
+                    {page > 1 ? <Link href={`${base}/activity?page=${page - 1}`} className={link}>Newer</Link> : <span />}
                     <span className="text-xs text-zinc-400">Page {page}</span>
-                    {hasNext ? <Link href={`/business/activity?page=${page + 1}`} className={link}>Older</Link> : <span />}
+                    {hasNext ? <Link href={`${base}/activity?page=${page + 1}`} className={link}>Older</Link> : <span />}
                 </div>
             )}
         </>

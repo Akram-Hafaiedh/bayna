@@ -18,7 +18,7 @@ const FILTER_FROM = 5
 const inputClass =
     "h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900"
 
-export default function ShopsList({ shops, canChangeStatus }: { shops: ShopRow[]; canChangeStatus: boolean }) {
+export default function ShopsList({ shops, canChangeStatus, basePath }: { shops: ShopRow[]; canChangeStatus: boolean; basePath: string }) {
     const { busy, open, move } = useShopActions()
     const [filters, setFilters] = useState<ShopFilters>(NO_SHOP_FILTERS)
     const shown = useMemo(() => filterShops(shops, filters), [shops, filters])
@@ -31,7 +31,7 @@ export default function ShopsList({ shops, canChangeStatus }: { shops: ShopRow[]
     }
 
     function menuFor(s: ShopRow): RowMenuItem[] {
-        const items: RowMenuItem[] = [{ label: "Edit", href: `/business/shops/${s.publicShopId}` }]
+        const items: RowMenuItem[] = [{ label: "Edit", href: `${basePath}/${s.publicShopId}` }]
         // The shop's own pages (team, products, orders) live under /shop — reachable for live shops
         if (s.openable) {
             items.push({ label: "Team", href: `/shop/${s.publicShopId}/team` })
@@ -96,7 +96,7 @@ export default function ShopsList({ shops, canChangeStatus }: { shops: ShopRow[]
                             return (
                                 <tr key={s.id} className="align-middle">
                                     <td className="px-4 py-3">
-                                        <Link href={`/business/shops/${s.publicShopId}`} className="block max-w-[18rem] truncate font-medium text-zinc-900 hover:underline">
+                                        <Link href={`${basePath}/${s.publicShopId}`} className="block max-w-[18rem] truncate font-medium text-zinc-900 hover:underline">
                                             {s.name}
                                         </Link>
                                         <p className="text-xs text-zinc-500">{[s.city, s.governorate].filter(Boolean).join(", ")}</p>

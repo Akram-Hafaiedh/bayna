@@ -5,23 +5,27 @@ import RolesList from "@/components/access/RolesList"
 
 export const metadata: Metadata = { title: "Roles" }
 
-export default function BusinessRolesPage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessRolesPage({ params }: { params: Params }) {
     return (
         <div className="max-w-4xl space-y-6">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-zinc-200" />}>
-                <RolesContent />
+                <RolesContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function RolesContent() {
-    const { owners } = await loadBusinessRolesContext()
+async function RolesContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business, owners } = await loadBusinessRolesContext(publicBusinessId)
     if (!owners.some((o) => o.canView)) {
         return <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">You do not have access to the roles. Ask the business owner.</p>
     }
     const items = await loadRoleItems(owners)
     const canCreate = owners.some((o) => o.canManage)
+    const base = `/businesses/${business.publicBusinessId}`
 
     return (
         <>
@@ -33,7 +37,7 @@ async function RolesContent() {
             </div>
             <RolesList
                 items={items}
-                basePath="/business/roles"
+                basePath={`${base}/roles`}
                 canCreate={canCreate}
             />
         </>
