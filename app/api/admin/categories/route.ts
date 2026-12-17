@@ -19,6 +19,7 @@ export async function GET(req: Request) {
             orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
             select: {
                 id: true,
+                publicCategoryId: true,
                 name: true,
                 nameAr: true,
                 slug: true,
@@ -30,8 +31,11 @@ export async function GET(req: Request) {
         })
 
         return NextResponse.json({
-            categories: rows.map(({ _count, ...c }) => ({
+            // `id` stays the database id (the tree, parentId and reorder all link by it);
+            // `publicId` is what the edit route takes.
+            categories: rows.map(({ _count, publicCategoryId, ...c }) => ({
                 ...c,
+                publicId: publicCategoryId,
                 itemCount: _count.catalogItems,
                 productCount: _count.products,
             })),

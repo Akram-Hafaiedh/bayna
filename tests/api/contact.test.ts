@@ -3,7 +3,7 @@
 // Run: npm run test:api
 import { afterAll, afterEach, describe, expect, test } from "vitest"
 import { POST as send } from "@/app/api/contact/route"
-import { PATCH as setStatus } from "@/app/api/admin/messages/[id]/route"
+import { PATCH as setStatus } from "@/app/api/admin/messages/[publicMessageId]/route"
 import { RATE_LIMIT } from "@/lib/contact"
 import { call, cleanUp, demo, freshEmail, freshIp, prisma, signInAs, signOut } from "./helpers"
 
@@ -91,17 +91,17 @@ describe("PATCH /api/admin/messages/[id]", () => {
     const newMessage = () =>
         prisma.contactMessage.create({
             data: { name: "Test", email: freshEmail("inbox"), topic: "OTHER", message: "A message for the inbox tests." },
-            select: { id: true },
+            select: { id: true, publicMessageId: true },
         })
 
     test("needs a signed-in person with the permission", async () => {
         const m = await newMessage()
         signOut()
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "READ" } })).status).toBe(401)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "READ" } })).status).toBe(401)
         await signInAs(demo("client"))
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "READ" } })).status).toBe(403)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "READ" } })).status).toBe(403)
         await signInAs(demo("moderator"))
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "READ" } })).status).toBe(403)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "READ" } })).status).toBe(403)
         expect((await prisma.contactMessage.findUniqueOrThrow({ where: { id: m.id } })).status).toBe("NEW")
     })
 
@@ -109,16 +109,16 @@ describe("PATCH /api/admin/messages/[id]", () => {
         const m = await newMessage()
         const agent = await signInAs(demo("support"))
 
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "READ" } })).status).toBe(200)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "READ" } })).status).toBe(200)
         expect((await prisma.contactMessage.findUniqueOrThrow({ where: { id: m.id } })).status).toBe("READ")
 
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "HANDLED" } })).status).toBe(200)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "HANDLED" } })).status).toBe(200)
         const handled = await prisma.contactMessage.findUniqueOrThrow({ where: { id: m.id } })
         expect(handled.status).toBe("HANDLED")
         expect(handled.handledById).toBe(agent.id)
         expect(handled.handledAt).not.toBeNull()
 
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "NEW" } })).status).toBe(200)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "NEW" } })).status).toBe(200)
         const reopened = await prisma.contactMessage.findUniqueOrThrow({ where: { id: m.id } })
         expect(reopened.status).toBe("NEW")
         expect(reopened.handledById).toBeNull()
@@ -128,7 +128,7 @@ describe("PATCH /api/admin/messages/[id]", () => {
     test("an unknown status is refused, an unknown message is 404", async () => {
         const m = await newMessage()
         await signInAs(demo("support"))
-        expect((await call(setStatus, { method: "PATCH", params: { id: m.id }, body: { status: "DELETED" } })).status).toBe(400)
-        expect((await call(setStatus, { method: "PATCH", params: { id: "no-such-message" }, body: { status: "READ" } })).status).toBe(404)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: m.publicMessageId }, body: { status: "DELETED" } })).status).toBe(400)
+        expect((await call(setStatus, { method: "PATCH", params: { publicMessageId: "no-such-message" }, body: { status: "READ" } })).status).toBe(404)
     })
 })

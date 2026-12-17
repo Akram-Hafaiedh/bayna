@@ -8,6 +8,7 @@ import { UNIT_OPTIONS } from "@/lib/catalogue/units"
 
 export type AdminCategory = {
     id: string
+    publicId: string
     name: string
     nameAr: string | null
     slug: string

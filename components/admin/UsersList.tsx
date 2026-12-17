@@ -43,7 +43,7 @@ export default function UsersList({ users, me, canViewAs = false }: { users: Use
     async function call(user: UserRow, path: string, body?: unknown) {
         setBusy(user.id)
         try {
-            const res = await fetch(`/api/admin/users/${user.id}/${path}`, {
+            const res = await fetch(`/api/admin/users/${user.publicUserId}/${path}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: body === undefined ? undefined : JSON.stringify(body),

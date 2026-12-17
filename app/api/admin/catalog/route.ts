@@ -54,6 +54,7 @@ export async function GET(req: Request) {
                 take: pageSize,
                 select: {
                     id: true,
+                    publicCatalogItemId: true,
                     name: true,
                     nameAr: true,
                     brand: true,
@@ -67,7 +68,13 @@ export async function GET(req: Request) {
         ])
 
         return NextResponse.json({
-            items: items.map(({ _count, ...i }) => ({ ...i, productCount: _count.products })),
+            // `id` is the public catalogue id: it is what the edit route takes. Nested
+            // category.id stays the database id because forms send it back as categoryId.
+            items: items.map(({ _count, publicCatalogItemId, ...i }) => ({
+                ...i,
+                id: publicCatalogItemId,
+                productCount: _count.products,
+            })),
             total,
             page,
             pageSize,

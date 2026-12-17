@@ -33,6 +33,7 @@ export async function GET(req: Request) {
         // Possible duplicates: same category, name shares a word with the request
         const suggestions = await Promise.all(
             rows.map(async (r) => {
+                const { publicSuggestionId, ...rest } = r
                 let similar: { id: string; name: string; brand: string | null; unit: string }[] = []
                 if (r.status === "PENDING") {
                     const words = r.name.split(/\s+/).filter((w) => w.length > 2).slice(0, 4)
@@ -51,7 +52,10 @@ export async function GET(req: Request) {
                         })
                     }
                 }
-                return { ...r, similar }
+                // `id` is the public suggestion id (what the review routes take); nested
+                // ids (category, catalogItem, similar) stay database ids — they are sent back
+                // as categoryId / catalogItemId references, not as route params.
+                return { ...rest, id: publicSuggestionId, similar }
             })
         )
 

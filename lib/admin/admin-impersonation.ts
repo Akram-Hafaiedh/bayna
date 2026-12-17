@@ -5,6 +5,7 @@ import { sessionWhere, type SessionQuery } from "@/lib/admin/impersonation-list"
 
 export type SessionRow = {
     id: string
+    publicImpersonationId: string
     mode: string
     reason: string
     startedAt: string
@@ -40,6 +41,7 @@ export async function listSessions(query: SessionQuery, now: Date = new Date()):
     return {
         items: rows.map((r) => ({
             id: r.id,
+            publicImpersonationId: r.publicImpersonationId,
             mode: r.mode,
             reason: r.reason,
             startedAt: r.startedAt.toISOString(),

@@ -40,7 +40,10 @@ export async function GET(req: Request) {
             orderBy: { createdAt: "desc" },
         })
 
-        return NextResponse.json({ shops })
+        // The list's `id` is the public one: it is what the action routes take
+        return NextResponse.json({
+            shops: shops.map(({ publicShopId, ...s }) => ({ ...s, id: publicShopId })),
+        })
     } catch (error) {
         console.error("Admin list shops error:", error)
         return NextResponse.json(

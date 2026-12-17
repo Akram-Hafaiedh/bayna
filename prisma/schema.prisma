@@ -232,6 +232,8 @@ model Business {
 
 model Category {
   id          String     @id @default(cuid())
+  // Opaque id for links and API calls, like Shop.publicShopId
+  publicCategoryId String  @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
   name        String     @unique
   nameAr      String?
   slug        String     @unique
@@ -255,6 +257,8 @@ model Category {
 
 model CatalogItem {
   id          String   @id @default(cuid())
+  // Opaque id for links and API calls, like Shop.publicShopId
+  publicCatalogItemId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
   name        String
   nameAr      String?
   slug        String   @unique
@@ -285,6 +289,8 @@ model CatalogItem {
 // resulting CatalogItem so it joins price comparisons.
 model CatalogSuggestion {
   id     String @id @default(cuid())
+  // Opaque id for links and API calls, like Shop.publicShopId
+  publicSuggestionId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
   shopId String
   shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
@@ -864,6 +870,8 @@ enum ContactStatus {
 
 model ContactMessage {
   id          String        @id @default(cuid())
+  // Opaque id for links and API calls, like Shop.publicShopId
+  publicMessageId String     @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
   name        String
   email       String
   topic       ContactTopic
@@ -898,6 +906,8 @@ enum ImpersonationMode {
 
 model ImpersonationSession {
   id           String            @id @default(cuid())
+  // Opaque id for links and API calls, like Shop.publicShopId
+  publicImpersonationId String    @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
   adminId      String // the real person (platform staff)
   targetUserId String // the account being viewed
   mode         ImpersonationMode @default(READ_ONLY)
