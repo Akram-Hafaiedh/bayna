@@ -1,13 +1,13 @@
 # Bayna
 
-**Local marketplace for Tunisia — with real landed-cost comparison**
+**Commerce platform for Tunisia — a marketplace plus the business suite behind it**
 
-Bayna is a marketplace that connects clients with local shops. Buyers discover products, compare real prices (including travel cost), and order for pickup or cash-on-delivery. Shops get a simple dashboard to manage stock, prices, and orders.
+Bayna connects clients with local shops: buyers discover products, compare real prices (including travel cost), and order for pickup or cash-on-delivery. Shops get a dashboard to manage stock, prices, orders — and, increasingly, the money side of the business: quotes, invoices, clients, providers, purchases and expenses.
 
 Price comparison is a core feature, not the whole product. A pure comparator does not sustain a business; Bayna is built to drive transactions, shop tools, and local commerce.
 
-**Current focus:** Construction materials (MVP) — expandable to hardware, auto parts, and more  
-**Market:** Tunisia  
+**Current focus:** Construction materials (MVP) — the catalogue and rules are deliberately generic so the platform can serve other trades and business types in Tunisia
+**Market:** Tunisia
 **Languages (planned):** French + Arabic
 
 ---
@@ -16,18 +16,30 @@ Price comparison is a core feature, not the whole product. A pure comparator doe
 
 Most tools either list prices with no way to buy, or run a marketplace with no honest local comparison.
 
-Bayna does both:
+Bayna does both — and goes further than a shop front:
 
-> “Is it actually worth buying from this shop — and can I order it?”
+> “Is it actually worth buying from this shop — and can I run my whole business on the same platform?”
 
 We combine:
 
 - **Marketplace** — shops list stock and prices; clients search, order (pickup / COD)
 - **Real landed cost** — price + distance + estimated travel cost, so “cheaper far away” is honest
 - **Shared catalogue** — comparable products across shops when it makes sense
-- **Shop tools** — stock, pricing, and sales management for local businesses
+- **Shop tools** — stock, pricing, orders, team and permissions
+- **Business suite (the ERP side)** — the documents and money that only make sense *because* Bayna knows the orders, the stock and the customers: devis/factures/bons de livraison, client and provider lists with balances, purchases that feed stock, expenses, and margin/profit reports
 
-The business is local commerce (orders, shops, retention). Comparison is how buyers find the best option and why shops want to be listed.
+The business is local commerce (orders, shops, retention, subscriptions). Comparison is how buyers find the best option; the business suite is why companies stay and pay.
+
+### The ERP ambition (direction of 17 Dec 2026)
+
+Bayna is intended to grow into a complete business-management platform for Tunisian companies — not only building-materials shops. The long-term scope covers the full loop on **both** sides of commerce:
+
+- **Sell side:** quotes (devis), invoices (factures), delivery notes (bons de livraison), receipts, credit notes, client accounts with receivables and balances
+- **Buy side:** providers, purchase orders, goods receipts that post stock movements, payables
+- **Money:** expenses, cost prices, margins, profit-and-loss reporting, exports for the accountant
+- **Already built:** orders, products, multi-shop, warehouses and stock movements, team and granular permissions, plans and subscriptions
+
+What is deliberately **out of scope for now**: full double-entry accounting (chart of accounts, journals, fiscal years, VAT declarations, payroll, timesheets, bank reconciliation). Bayna produces clean commercial documents and exports; certified accountants keep the statutory books. This keeps the product focused on the commerce loop that no generic accounting tool can replicate — and that the marketplace data makes uniquely powerful.
 
 ---
 
@@ -212,21 +224,17 @@ edits to a verified shop's name and location, edit / withdraw for pending applic
 notifications (a bell in the header, so a shop learns when its changes are reviewed or its application is
 decided).
 
-**Roadmap** (seven releases, each ending with a test and click-through gate; details in `TODO.md`, "Next up"):
-R1 clean base (quick fixes, catalogue unit-change guard, product soft delete, inline price and stock edit);
-R2 shops, people and plans (shop switcher and create shop, real email, team and invites, free tier plus
-subscriptions); R3 stock and prices (several warehouses with stock movements and low-stock alerts, custom
-taxes with the price entered before tax and shown with tax); R4 the client side (search, comparison,
-distance, public shop pages); R5 orders; R6 security and support (2FA, sessions, support module,
-impersonation); R7 billing, analytics and reviews. Product images are deferred until a storage service is
-chosen.
+**Roadmap** (releases end with a test and click-through gate; details in `TODO.md`, "Next up"):
+the buyer loop (search, compare, cart, checkout, order tracking) and the shop order inbox are
+built; the shop dashboard is a permission-filtered "Today" screen; the back-office uses a shared
+sidebar shell across shop, business and admin areas, and every address uses public ids. Next:
+the public storefront and the buyer dashboard, then the **business suite** — documents
+(devis/facture/bon de livraison/reçu), client and provider lists with balances, purchases that
+post stock, expenses, and margin/profit reports — which is what makes the paid plans worth
+subscribing to. Full accounting (journals, VAT declarations, payroll) stays out of scope; Bayna
+exports clean data for the accountant instead.
 
-**Backlog (not started):** richer account and security pages (2FA, sessions, connected accounts), person and admin detail profiles, inventory with a stock ledger and reorder queue,
-personal versus business clients with invoices, shop and client team pages, analytics and reports,
-promotions and reviews, a help and support module, an admin project / deal board, and admin billing.
-
-Longer term: client search and ordering, distance + travel cost, COD/pickup flows, i18n (FR + AR), and
-expanding the catalogue beyond construction materials and auto parts.
+**Backlog (not started):** richer account and security pages (2FA, sessions, connected accounts), person and admin detail profiles, reorder queue, personal versus business clients with invoices, analytics and reports, promotions and reviews, a help and support module, an admin project / deal board, and admin billing. The full ERP module map lives in `TODO.md` under "Business suite (ERP)".
 
 The full phase-by-phase list, with the backlog ideas and their open questions, is in `TODO.md`.
 
