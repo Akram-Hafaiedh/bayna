@@ -182,7 +182,7 @@ export default function Navbar({ shopSections, ordersBadge }: { shopSections?: s
                                                 </Link>
                                                 {hasBusiness && (
                                                     <Link
-                                                        href="/business/profile"
+                                                        href="/business"
                                                         onClick={() => setMenuOpen(false)}
                                                         className="block px-3.5 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
                                                     >

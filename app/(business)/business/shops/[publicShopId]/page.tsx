@@ -1,6 +1,5 @@
 import { Suspense } from "react"
 import type { Metadata } from "next"
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import { requireBusinessArea } from "@/lib/businesses/business-auth"
 import { prisma } from "@/lib/prisma"
@@ -95,7 +94,7 @@ async function ShopContent({ params }: { params: Promise<{ publicShopId: string 
                             ))}
                         </dl>
                         <p className="mt-4 text-xs text-zinc-500">
-                            The shop&apos;s team is managed on <Link href={`/business/shops/${publicShopId}/team`} className="underline underline-offset-2">its Team tab</Link>; its products from the shop dashboard.
+                            The shop&apos;s team, products and orders are managed in the shop dashboard — use &quot;Open shop&quot; above.
                         </p>
                     </section>
                 }

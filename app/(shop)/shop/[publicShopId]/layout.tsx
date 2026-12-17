@@ -70,7 +70,7 @@ async function ShopChrome({ params }: { params: Params }) {
                 leading={<ShopSwitcherLoader publicShopId={publicShopId} />}
                 items={[
                     ...sections.map((s) => ({ href: shopPath(publicShopId, s.key), label: s.label })),
-                    ...(canBusiness ? [{ href: "/business/profile", label: "Business" }] : []),
+                    ...(canBusiness ? [{ href: "/business", label: "Business" }] : []),
                 ]}
             />
         </>

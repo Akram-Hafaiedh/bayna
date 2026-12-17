@@ -5,12 +5,13 @@ import { requireBusinessArea } from "@/lib/businesses/business-auth"
 import { businessCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
 import { actionsFor } from "@/lib/shops/shop-status"
+import { shopPath } from "@/lib/shops/shop-paths"
 import ShopActionsMenu from "@/components/business/ShopActionsMenu"
-import ShopTabs from "@/components/business/ShopTabs"
 import StatusPill from "@/components/business/StatusPill"
 
-// The shop's own header and tabs, shared by its pages (Details, Team). A layout stays mounted while the
-// person moves between those pages, so only the content below changes.
+// The shop's header in the Business area: status, the actions a business role may take, and the way
+// into the shop's own dashboard (where its team, products, stock and orders are managed — the same
+// pages for everyone, reached through the shop's address).
 export default function BusinessShopLayout({ children, params }: { children: React.ReactNode; params: Promise<{ publicShopId: string }> }) {
     return (
         <div className="space-y-6">
@@ -46,6 +47,14 @@ async function ShopHeader({ params }: { params: Promise<{ publicShopId: string }
                 <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight text-zinc-900">{shop.name}</h1>
                 <div className="flex items-center gap-2">
                     <StatusPill status={shop.status} />
+                    {canOpen && (
+                        <Link
+                            href={shopPath(publicShopId, "dashboard")}
+                            className="inline-flex h-9 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800"
+                        >
+                            Open shop →
+                        </Link>
+                    )}
                     {(canOpen || moves.length > 0) && (
                         <ShopActionsMenu
                             shopId={shop.id}
@@ -57,9 +66,9 @@ async function ShopHeader({ params }: { params: Promise<{ publicShopId: string }
                     )}
                 </div>
             </div>
-            <div className="mt-4">
-                <ShopTabs publicShopId={publicShopId} live={shop.status === "ACTIVE"} />
-            </div>
+            <p className="mt-2 text-sm text-zinc-500">
+                Everything about running this shop — orders, products, stock, team — lives in the shop dashboard.
+            </p>
         </div>
     )
 }

@@ -32,9 +32,11 @@ export default function ShopsList({ shops, canChangeStatus }: { shops: ShopRow[]
 
     function menuFor(s: ShopRow): RowMenuItem[] {
         const items: RowMenuItem[] = [{ label: "Edit", href: `/business/shops/${s.publicShopId}` }]
-        // Teams are managed for live shops, from the Business area
-        if (s.status === "ACTIVE") items.push({ label: "Team", href: `/business/shops/${s.publicShopId}/team` })
-        if (s.openable) items.push({ label: "Open shop", onClick: () => void open(s) })
+        // The shop's own pages (team, products, orders) live under /shop — reachable for live shops
+        if (s.openable) {
+            items.push({ label: "Team", href: `/shop/${s.publicShopId}/team` })
+            items.push({ label: "Open shop", onClick: () => void open(s) })
+        }
         if (canChangeStatus) {
             if (s.status === "DRAFT") items.push({ label: "Send for approval", onClick: () => void move(s, "submit") })
             if (s.status === "ACTIVE") items.push({ label: "Close shop", onClick: () => void move(s, "close"), danger: true })
