@@ -27,7 +27,7 @@ function getRoleBadgeClass(role?: string) {
     return "bg-zinc-100 text-zinc-600"
 }
 
-export default function Navbar() {
+export default function Navbar({ shopSections, ordersBadge }: { shopSections?: string[]; ordersBadge?: number }) {
     const { data: session, status } = useSession()
     const [menuOpen, setMenuOpen] = useState(false)
 
@@ -88,9 +88,15 @@ export default function Navbar() {
                             Bayna
                         </span>
                     </Link>
+                    <Link
+                        href="/search"
+                        className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
+                    >
+                        Search
+                    </Link>
                     {role === "COMPANY" && (
                         <Suspense fallback={null}>
-                            <ModuleNav />
+                            <ModuleNav allowed={shopSections} ordersBadge={ordersBadge} />
                         </Suspense>
                     )}
                 </div>
@@ -101,6 +107,18 @@ export default function Navbar() {
                         <div className="h-8 w-8 animate-pulse rounded-full bg-zinc-200" />
                     ) : user ? (
                         <>
+                            <Link
+                                href="/cart"
+                                className="hidden rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 sm:inline-block"
+                            >
+                                Cart
+                            </Link>
+                            <Link
+                                href="/orders"
+                                className="hidden rounded-lg px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 sm:inline-block"
+                            >
+                                Orders
+                            </Link>
                             <NotificationBell />
                             <div className="relative" ref={menuRef}>
                                 <button

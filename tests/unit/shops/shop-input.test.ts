@@ -174,6 +174,40 @@ test("an old profile whose governorate is not in the list can still change its d
     assert.deepEqual(r.changed, ["description"])
 })
 
+// ---- delivery ---------------------------------------------------------------------------------
+
+test("delivery settings parse and are not sensitive", () => {
+    const delivering: ProfileSnapshot = { ...saved, offersDelivery: true, deliveryFee: 5, deliveryGovernorates: ["Sfax", "Sousse"] }
+    const r = okResult(
+        parseProfileFields({ offersDelivery: true, deliveryFee: 4.5, deliveryGovernorates: ["sfax", "Sousse", "Sfax"] }, delivering)
+    )
+    assert.equal(r.data.deliveryFee, 4.5)
+    assert.deepEqual(r.data.deliveryGovernorates, ["Sfax", "Sousse"])
+    assert.deepEqual(r.changed, ["delivery"])
+    assert.equal(r.sensitive, false)
+})
+
+test("enabling delivery needs at least one governorate", () => {
+    assert.match(errorOf(parseProfileFields({ offersDelivery: true, deliveryGovernorates: [] }, saved)), /at least one governorate/)
+    assert.match(errorOf(parseProfileFields({ offersDelivery: true }, saved)), /at least one governorate/)
+    // ... unless the shop already delivers somewhere
+    const delivering: ProfileSnapshot = { ...saved, offersDelivery: true, deliveryGovernorates: ["Sfax"] }
+    assert.equal(parseProfileFields({ offersDelivery: true }, delivering).ok, true)
+})
+
+test("delivery fee must be a non-negative number; empty means free", () => {
+    assert.match(errorOf(parseProfileFields({ deliveryFee: -1 }, saved)), /Delivery fee/)
+    assert.match(errorOf(parseProfileFields({ deliveryFee: "abc" }, saved)), /Delivery fee/)
+    const free = okResult(parseProfileFields({ deliveryFee: null }, saved))
+    assert.equal(free.data.deliveryFee, null)
+    assert.deepEqual(free.changed, [], "already free: nothing changed")
+})
+
+test("delivery governorates must be real governorates", () => {
+    assert.match(errorOf(parseProfileFields({ deliveryGovernorates: ["Paris"] }, saved)), /24 governorates/)
+    assert.match(errorOf(parseProfileFields({ deliveryGovernorates: "Sfax" }, saved)), /list/)
+})
+
 test("limits: description 2000, address 200, name 120, city 80", () => {
     assert.equal(parseProfileFields({ description: "x".repeat(2001) }, saved).ok, false)
     assert.equal(parseProfileFields({ description: "x".repeat(2000) }, saved).ok, true)

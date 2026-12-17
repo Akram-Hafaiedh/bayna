@@ -34,6 +34,10 @@ export type ProfileSnapshot = {
     latitude: number | null
     longitude: number | null
     locationSource: string | null
+    offersDelivery?: boolean
+    /** Decimal from Prisma or a plain number; compared as a number */
+    deliveryFee?: unknown
+    deliveryGovernorates?: string[]
 }
 
 /** What to write. Only the keys that were sent (or derived) are present. */
@@ -48,9 +52,23 @@ export type ProfileData = {
     latitude?: number
     longitude?: number
     locationSource?: ClientLocationSource
+    offersDelivery?: boolean
+    /** Flat delivery fee in TND; null = free delivery */
+    deliveryFee?: number | null
+    /** Governorate names (canonical spelling) the shop delivers to */
+    deliveryGovernorates?: string[]
 }
 
-export type ProfileChange = "name" | "description" | "phone" | "whatsapp" | "address" | "city" | "governorate" | "location"
+export type ProfileChange =
+    | "name"
+    | "description"
+    | "phone"
+    | "whatsapp"
+    | "address"
+    | "city"
+    | "governorate"
+    | "location"
+    | "delivery"
 
 export type ProfileResult = {
     data: ProfileData
@@ -174,6 +192,39 @@ export function parseProfileFields(body: unknown, current: ProfileSnapshot | nul
         }
     }
 
+    // ---- delivery -----------------------------------------------------------------------------
+    // offersDelivery, a flat fee in TND (null = free) and the governorates the shop delivers to.
+    // A shop that offers delivery must name at least one governorate; the fee may be empty (free).
+    if (b.offersDelivery !== undefined) {
+        if (typeof b.offersDelivery !== "boolean") return fail("offersDelivery must be true or false")
+        data.offersDelivery = b.offersDelivery
+    }
+    if (b.deliveryFee !== undefined) {
+        if (b.deliveryFee === null || b.deliveryFee === "") {
+            data.deliveryFee = null
+        } else if (typeof b.deliveryFee === "number" && Number.isFinite(b.deliveryFee) && b.deliveryFee >= 0 && b.deliveryFee <= 999999) {
+            data.deliveryFee = Math.round(b.deliveryFee * 1000) / 1000
+        } else {
+            return fail("Delivery fee must be a number of TND, 0 or more (leave empty for free delivery)")
+        }
+    }
+    if (b.deliveryGovernorates !== undefined) {
+        if (!Array.isArray(b.deliveryGovernorates)) return fail("deliveryGovernorates must be a list")
+        const names: string[] = []
+        for (const raw of b.deliveryGovernorates) {
+            const g = findGovernorate(raw)
+            if (!g) return fail("Delivery governorates must be one of the 24 governorates")
+            if (!names.includes(g.name)) names.push(g.name)
+        }
+        data.deliveryGovernorates = names
+    }
+
+    const delivers = data.offersDelivery ?? current?.offersDelivery ?? false
+    if (delivers) {
+        const zones = data.deliveryGovernorates ?? current?.deliveryGovernorates ?? []
+        if (zones.length === 0) return fail("Pick at least one governorate you deliver to")
+    }
+
     // ---- what really changed ------------------------------------------------------------------
     const changed: ProfileChange[] = []
     const text = ["name", "description", "phone", "whatsapp", "address", "city", "governorate"] as const
@@ -188,6 +239,18 @@ export function parseProfileFields(body: unknown, current: ProfileSnapshot | nul
             Math.abs(data.longitude - current.longitude) > SAME_PLACE
         if (moved) changed.push("location")
     }
+
+    const deliveryBefore = JSON.stringify([
+        current?.offersDelivery ?? false,
+        current?.deliveryFee == null ? null : Number(current.deliveryFee),
+        [...(current?.deliveryGovernorates ?? [])].sort(),
+    ])
+    const deliveryAfter = JSON.stringify([
+        data.offersDelivery ?? current?.offersDelivery ?? false,
+        data.deliveryFee !== undefined ? data.deliveryFee : current?.deliveryFee == null ? null : Number(current.deliveryFee),
+        [...(data.deliveryGovernorates ?? current?.deliveryGovernorates ?? [])].sort(),
+    ])
+    if (deliveryBefore !== deliveryAfter) changed.push("delivery")
 
     return ok({ data, changed, sensitive: changed.some((c) => SENSITIVE.includes(c)) })
 }

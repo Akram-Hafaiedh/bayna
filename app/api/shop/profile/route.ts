@@ -21,6 +21,9 @@ const SELECT = {
     latitude: true,
     longitude: true,
     locationSource: true,
+    offersDelivery: true,
+    deliveryFee: true,
+    deliveryGovernorates: true,
     status: true,
     needsReview: true,
 } as const
@@ -34,7 +37,12 @@ function load(id: string) {
 /** Shop rows saved before the map existed have coordinates but no source: they were imported. */
 function present(p: Row, canEdit: boolean) {
     const hasPin = p.latitude != null && p.longitude != null
-    return { ...p, locationSource: p.locationSource ?? (hasPin ? "IMPORTED" : null), canEdit }
+    return {
+        ...p,
+        locationSource: p.locationSource ?? (hasPin ? "IMPORTED" : null),
+        deliveryFee: p.deliveryFee == null ? null : Number(p.deliveryFee),
+        canEdit,
+    }
 }
 
 export async function GET(req: Request) {

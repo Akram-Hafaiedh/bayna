@@ -53,6 +53,12 @@ test("the ready-made messages are valid", () => {
         notifications.teamRemoved({ where: "Sfax BTP" }),
         notifications.accountDeletionCancelled(),
         notifications.supportViewedAccount(),
+        notifications.orderReceived({ shop: "abc", order: "1042" }),
+        notifications.orderPlaced({ order: "1042", total: "120.500" }),
+        notifications.orderAccepted({ order: "1042", shop: "Sfax BTP" }),
+        notifications.orderDeclined({ order: "1042", shop: "Sfax BTP" }),
+        notifications.orderReady({ order: "1042", shop: "Sfax BTP" }),
+        notifications.orderCompleted({ order: "1042", shop: "Sfax BTP" }),
     ]
     // Fails if a builder is added to `notifications` without being listed here.
     assert.equal(messages.length, Object.keys(notifications).length)

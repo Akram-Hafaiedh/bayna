@@ -11,9 +11,9 @@ import { loadMyShops } from "@/lib/access/shops"
 import { shopPath } from "@/lib/shops/shop-paths"
 import type { ShopStatusValue } from "@/lib/shops/shop-status"
 
-export type ShopPage = { id: string; publicShopId: string; name: string; status: ShopStatusValue }
+export type ShopPage = { id: string; publicShopId: string; name: string; status: ShopStatusValue; businessId: string }
 
-const select = { id: true, publicShopId: true, name: true, status: true } as const
+const select = { id: true, publicShopId: true, name: true, status: true, businessId: true } as const
 
 /**
  * For the pages under /shop/[publicShopId] (call inside a <Suspense> boundary).

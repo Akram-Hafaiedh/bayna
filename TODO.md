@@ -11,6 +11,8 @@ Design details for access control, audit, impersonation and support live in
 
 ## Current focus
 
+**Direction (15 Dec 2026): Bayna is both a tool and a marketplace.** Companies pay a subscription to sell with it (shops, products, stock, taxes, team), and people and companies buy from many shops at once. Order of work: (1) orders data model and cart, **tables done 15 Dec 2026**; (2) shop order inbox (accept, prepare, hand over); (3) buyer dashboard and order history; (4) admin Clients page (businesses, plans, trials); (5) full visual redesign. Each step ships on its own so the project does not stall.
+
 **Done and verified: audit columns, `ActivityLog`, permission layer, `withAudit` on every write, the shop profile with map pin and admin review (16 Oct 2026).** Notifications (Phase 7b) are built and verified; more event types are added by each later module. The
 answers to the open design questions were recorded on 16 Oct 2026 in
 [Decisions of 16 Oct 2026](#decisions-of-16-oct-2026-answers-to-the-open-questions). The execution order
@@ -72,8 +74,8 @@ Never expose admin promotion in the public UI.
 - [x] Audit columns on **every** table (createdAt, updatedAt, createdById, updatedById; soft-delete columns on business tables). Migration written and tested; apply with `prisma migrate dev` (see Phase 7)
 - [x] `ActivityLog` model (append-only timeline), written by database triggers (see Phase 7)
 - [x] `AccessRole` + `AccessAssignment` models (permissions), written, not yet migrated on your machine (see Phase 7)
-- [ ] Order / OrderShop / OrderItem models (multi-shop split, price/name/unit snapshots)
-- [ ] Estimate / cart strategy (DB for logged-in users; convert to order on confirm)
+- [x] Order / OrderShop / OrderItem models (multi-shop split, price/name/unit snapshots). **Tables, audit triggers, checks and the status helper built 15 Dec 2026** (migration `orders`, `lib/orders/order-status.ts`). No routes or screens use them yet.
+- [x] Estimate / cart strategy: one `Estimate` per buyer with `EstimateLine` rows at live prices (tables built 15 Dec 2026; checkout turns it into an order and empties it; routes and screens still to build)
 
 ## Phase 2 – Auth (mostly done)
 - [x] Register (always CLIENT) / Login
@@ -145,7 +147,7 @@ Admin and Client do **not** get shop membership.
 ### 3e – Shop lifecycle & insights
 - [x] Product status: `ProductStatus` (DRAFT, ACTIVE, HIDDEN, BLOCKED) replaces `isActive`; the platform team blocks and unblocks through `/api/admin/products/[id]/block|unblock` (no admin screen yet)
 - [ ] Business status (ACTIVE, SUSPENDED, CLOSED): a suspended business stops all its shops; touches the access model, so design it before coding
-- [ ] Order / request status when orders exist: REQUESTED, QUOTED, ACCEPTED, FULFILLED, CANCELLED, EXPIRED, DISPUTED; status per shop answer, a history table, allowed moves in a pure helper with tests
+- [x] Order status (built 15 Dec 2026, no routes yet): slice statuses REQUESTED, ACCEPTED, PREPARING, READY, COMPLETED, CANCELLED, DECLINED, EXPIRED, DISPUTED; order statuses OPEN, CONFIRMED, COMPLETED, CANCELLED, EXPIRED, DISPUTED, worked out from the slices; `OrderStatusHistory` (append-only); allowed moves and their stock effect in `lib/orders/order-status.ts` with tests. The two older lists in this file (3c and 3e) disagreed; this one replaces both. QUOTED was dropped and can be added later with `ALTER TYPE ... ADD VALUE`.
 - [x] Shop status: `ShopStatus` (DRAFT, PENDING, ACTIVE, SUSPENDED, CLOSED) replaces `isVerified`; owners send for approval / close / reopen from the Business shops list, the platform team approves / suspends / reinstates (`lib/shops/shop-status.ts`)
 - [ ] Shop insights: views, times compared, position vs cheapest in the city
 
@@ -158,7 +160,12 @@ Admin and Client do **not** get shop membership.
 - [ ] **Checkout → Order**: confirm the estimate into a multi-shop order
 - [ ] Client order history and status (per-shop progress; overall status derived from the slices)
 - [ ] Pickup / COD preferences per shop slice
-- [ ] Client dashboard (currently a placeholder)
+- [ ] **Buyer dashboard** (replaces the placeholder), for people and for companies buying:
+  - [ ] Orders list with the overall status and per-shop progress ("2 of 3 shops accepted")
+  - [ ] Order page: items per shop, totals, status timeline from `OrderStatusHistory`, cancel and report a problem
+  - [ ] Reorder from a past order
+  - [ ] Saved delivery addresses
+  - [ ] Company details (company name, matricule fiscal, billing address) so a company purchase carries them
 
 ## Phase 5 – Admin Side
 - [x] Admin Dashboard (Basic)
@@ -174,7 +181,8 @@ Admin and Client do **not** get shop membership.
 - [ ] Suggestion approval: create the catalogue item inside the same transaction and re-check `PENDING` inside it (concurrent approvals)
 - [x] User management (25 Oct 2026, first half of R2d): admin Users page is a list with search, role and status filters, Show more and a "..." menu per row: **Suspend** (needs a reason, ends every session), **Reinstate**, **Sign out everywhere**, **Force password reset** (clears the password, ends every session, returns a one-time link valid 24 hours; no email yet). Rules in `lib/users/user-status.ts` (nobody acts on their own account); routes `/api/admin/users/[id]/suspend|reinstate|revoke-sessions|reset-link`; a suspended account cannot sign in and is signed out on its next request (`auth.ts`); a completed password reset now sets `passwordChangedAt` and ends old sessions. No schema change. Still open: PENDING_DELETION has no action yet (BANNED was built 28 Oct 2026), closing the last owner's account must suspend the shop and notify admin, a user detail page with `User.publicId`. Full list of what is left on accounts: see "Next steps of 26 Oct 2026" under R2
 - [x] **Platform staff accounts and roles (built 28 Oct 2026, see R2). Needed before the Support module.** Today the only way to make an admin or a support agent is by hand in the database or the seed: the team invite rules reject the PLATFORM scope on purpose (`lib/access/team-rules.ts`, `parseInviteInput`). Plan: an admin page "Staff" to invite or add people by email and give them a platform role (Super admin, Admin, Support agent, Catalogue manager), change or remove a role, with the last-owner rule (`OWNERSHIP_KEY`) and `access.*` permissions guarding it; reuse `AccessInvite` with scope PLATFORM and the same copy-link accept flow; platform roles editable like shop roles (see the catalogue regroup). Step-up and mandatory 2FA for Super admin come with it (Phase 7)
-- [ ] Order oversight / disputes
+- [ ] **Clients page** (businesses that pay for the tool): list of businesses with plan, subscription status, trial end and shop count; change plan, suspend, extend a trial. Billing and payment collection do not exist yet, so for now plans are changed by hand here.
+- [ ] Order oversight / disputes (slices in DISPUTED, resolve or cancel; the moves are already in `lib/orders/order-status.ts`)
 - [ ] Global audit view
 - [x] **Public ids for people and clearer names (idea of 25 Oct 2026, do it with the admin dashboard).** When admins and users are managed from the admin area, their pages need an opaque id in the URL too: add `User.publicId` (opaque, unique, `@default(cuid())`), so URLs such as `/admin/users/[publicId]` never show the database id and admin accounts are not guessable. At the same time give the two existing ones distinct names so code and URLs stay readable: `Shop.publicId` becomes `shopPublicId` and `Business.publicId` becomes `businessPublicId` (decide the exact names before coding; keep the column names with `@map` if the table should stay as it is, or rename them in the migration since the database is local and can be reset). The rename touches every `publicId` in `lib/shops/shop-paths.ts`, `lib/shops/shop-auth.ts`, the `x-shop` header (`SHOP_HEADER`), the `/shop/[publicId]` and `/business/shops/[publicId]` folders, `MyShop`, notifications and the seeders; find them with a search for `publicId` before starting **Done 29 Oct 2026 with the user detail page, with the names `publicUserId`, `publicShopId`, `publicBusinessId` (and `publicProductId` when products get one); the shop and business columns were renamed in migration `public_ids`, address folders are `[publicShopId]` and `[publicUserId]`. The text above is the original idea.**
 
@@ -375,6 +383,17 @@ Mandatory for SUPER_ADMIN and for any staff who can impersonate; optional for sh
 - **Applying:** a first application creates the business and the shop together. "Create shop" adds a shop to a business you own (or starts a separate business if you choose that). Approval makes the applicant business owner
 - **Existing data:** each existing shop gets its own business (named like the shop) and its owner becomes business owner. Done by a script, in three steps (expand, backfill, contract): `Shop.businessId` is nullable until the backfill has run, then a later migration makes it required
 - **Not yet:** business-level team page and invites (R2c), plan on the business (R2d), tax and invoice use of the legal fields (R3, R7)
+
+### 9. Orders data model (decided 15 Dec 2026)
+
+- **Shape:** `Order` (what the buyer placed) splits into one `OrderShop` per shop, each with its own `OrderItem` lines and `OrderItemTax` rows. A shop sees only its own slice. Each slice answers on its own, and the order status is derived from the slices and stored for filtering.
+- **Company buyers:** `Order.buyerBusinessId` is optional. The company name, matricule fiscal and billing address are also copied onto the order, so an invoice never changes later.
+- **Snapshots everywhere:** buyer, shop, product name, SKU, unit, HT and TTC prices and every tax line are copied at checkout. A later catalogue or tax change never rewrites history.
+- **Stock:** nothing is held while the estimate is a cart or the slice is REQUESTED. Accepting takes stock from a warehouse (a SOLD movement); cancelling from ACCEPTED, PREPARING or READY puts it back. Stock of a disputed slice is settled by hand by the platform team.
+- **Payment:** pay on pickup or cash on delivery only. No online payment yet.
+- **Never deleted by buyers or shops:** orders are cancelled. `deletedAt` and `deletedById` exist on `Order` for the platform team.
+- **Numbers:** `orderNumber` is only for people to read out ("order 1042"). Addresses and API paths use `publicOrderId` and `publicOrderShopId`.
+- **Still open:** invoice numbering and legal wording need an accountant's check (backlog section C); how long a shop has to answer before a request expires.
 
 ---
 
@@ -727,7 +746,7 @@ Everything a buyer sees before ordering. It reads stock (nearest warehouse) and 
 
 ### R5. Orders
 The core of the marketplace. Stock, taxes, warehouses and notifications are all in place, so the order schema is built once.
-- **Order schema:** `Order`, `OrderShop`, `OrderItem` with snapshots of HT price, every tax line, TTC, unit, name and warehouse
+- **Order schema:** `Order`, `OrderShop`, `OrderItem` with snapshots of HT price, every tax line, TTC, unit, name and warehouse. **Built 15 Dec 2026** (tables, checks, append-only status history, status helper; no routes yet)
 - **Estimate (cart / quote), checkout, client order history** with per-shop progress
 - **Shop inbox and status machine** (new, accepted, preparing, ready, completed, cancelled), COD and pickup flows; accept takes stock from a warehouse, cancel puts it back (ledger rows)
 - **Order notifications** to client and shop, status history visible to the client, assign an order to an employee

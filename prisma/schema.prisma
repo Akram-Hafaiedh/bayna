@@ -124,6 +124,9 @@ model User {
   notifications     Notification[]
   // Messages this person sent from the Contact page while signed in
   contactMessages   ContactMessage[]
+
+  estimate Estimate?
+  orders   Order[]
 }
 
 // One outlet: what customers see, find and buy from. It always belongs to one Business (the company).
@@ -150,6 +153,12 @@ model Shop {
 
   // Where the shop is in its life; only ACTIVE shops can be opened and sell (see lib/shop-status.ts).
   status      ShopStatus @default(PENDING)
+  // Delivery the shop offers buyers (see FulfilmentMethod.DELIVERY on OrderShop). When offersDelivery
+  // is false the other two are ignored. deliveryGovernorates holds governorate names (lib/shared/
+  // governorates.ts); empty means the shop delivers nowhere until it picks some.
+  offersDelivery       Boolean  @default(false)
+  deliveryFee          Decimal? @db.Decimal(12, 3) // flat fee in TND; null = free delivery
+  deliveryGovernorates String[]
   // Set when an active shop changes its name, address, city, governorate or location, so an admin
   // sees it in the shops list. The shop stays live. Cleared by "Mark reviewed".
   needsReview Boolean    @default(false)
@@ -173,6 +182,8 @@ model Shop {
   stockMovements    StockMovement[]
   taxRates          TaxRate[]
   priceHistory      PriceHistory[]
+
+  orderShops OrderShop[]
 
   @@index([applicantId])
   @@index([businessId])
@@ -215,6 +226,8 @@ model Business {
   invites           AccessInvite[]
   // The plan this business pays for; none = the free plan (see lib/plans.ts)
   subscription      Subscription?
+
+  purchases Order[]
 }
 
 model Category {
@@ -332,6 +345,8 @@ model Warehouse {
 
   stockLevels StockLevel[]
   movements   StockMovement[]
+
+  orderShops OrderShop[]
 
   @@index([shopId])
 }
@@ -541,6 +556,9 @@ model Product {
   updatedById String?
   deletedAt   DateTime?
   deletedById String?
+
+  estimateLines EstimateLine[]
+  orderItems    OrderItem[]
 
   // A shop lists a given catalogue item at most once (NULLs stay allowed
   // for free-form products). Also serves lookups by shopId.
@@ -901,4 +919,240 @@ model ImpersonationSession {
 
   @@index([adminId, endedAt])
   @@index([targetUserId, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Orders (R5). One checkout makes one Order that splits into one OrderShop per shop, and every shop answers
+// its own slice, so a buyer can see "2 of 3 shops accepted". Everything a later edit could rewrite (names,
+// prices, taxes, addresses) is copied into the rows, so history never changes when a shop edits its catalogue.
+// Money is in TND. HT = before tax, TTC = with tax (like Product.price and Product.priceTtc).
+// The rules for moving between statuses live in lib/orders/order-status.ts.
+// ---------------------------------------------------------------------------
+
+enum FulfilmentMethod {
+  PICKUP // the buyer collects at the shop and pays there
+  DELIVERY // the shop delivers; cash on delivery
+}
+
+// The state of one shop's slice of an order.
+enum OrderShopStatus {
+  REQUESTED // sent to the shop, waiting for its answer (no stock is held)
+  ACCEPTED // the shop said yes; stock was taken from a warehouse
+  PREPARING
+  READY // ready for pickup or out for delivery
+  COMPLETED // handed over
+  CANCELLED // cancelled by the buyer, the shop or the platform after being sent
+  DECLINED // the shop said no
+  EXPIRED // the shop did not answer in time
+  DISPUTED // the buyer or the platform raised a problem; the platform team resolves it
+}
+
+// The state of the whole order, worked out from its slices (deriveOrderStatus) and stored for filtering.
+enum OrderStatus {
+  OPEN // at least one shop has not answered yet
+  CONFIRMED // every shop that did not refuse has accepted; work is under way
+  COMPLETED // every shop that did not refuse has handed over
+  CANCELLED // every slice was cancelled or declined
+  EXPIRED // every slice expired without an answer
+  DISPUTED // a slice is in dispute
+}
+
+enum OrderActor {
+  BUYER
+  SHOP
+  PLATFORM
+  SYSTEM // timers, such as a request that expires
+}
+
+// The cart. One per buyer, with live prices (nothing is copied until checkout, and no stock is held).
+// Checkout turns it into an Order and empties it.
+model Estimate {
+  id      String @id @default(cuid())
+  buyerId String @unique
+  buyer   User   @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  lines EstimateLine[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+}
+
+model EstimateLine {
+  id         String   @id @default(cuid())
+  estimateId String
+  estimate   Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity   Int
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@unique([estimateId, productId])
+  @@index([productId])
+}
+
+// What the buyer placed. Orders are never deleted by their buyers or shops: they are cancelled.
+model Order {
+  id              String      @id @default(cuid())
+  publicOrderId   String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  orderNumber     Int         @unique @default(autoincrement()) // the number people read out: "order 1042"
+  buyerId         String // the person who placed it
+  buyer           User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  buyerBusinessId String? // set when the person bought for a company
+  buyerBusiness   Business?   @relation(fields: [buyerBusinessId], references: [id], onDelete: Restrict)
+  status          OrderStatus @default(OPEN)
+
+  // The buyer as they were at checkout
+  buyerName        String
+  buyerPhone       String
+  buyerEmail       String
+  buyerCompanyName String? // set for a company purchase
+  buyerTaxId       String? // matricule fiscal of the company
+  billingAddress   String?
+
+  // Where every slice with DELIVERY goes
+  deliveryAddress     String?
+  deliveryCity        String?
+  deliveryGovernorate String?
+  deliveryLatitude    Float?
+  deliveryLongitude   Float?
+  buyerNote           String?
+
+  currency   String  @default("TND")
+  subtotalHt Decimal @db.Decimal(12, 3) // sum of the slices
+  taxTotal   Decimal @db.Decimal(12, 3)
+  // Sum of the slices' delivery fees (untaxed)
+  deliveryFee Decimal @default(0) @db.Decimal(12, 3)
+  totalTtc   Decimal @db.Decimal(12, 3)
+
+  shops OrderShop[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+  deletedById String?
+
+  @@index([buyerId, createdAt])
+  @@index([buyerBusinessId])
+  @@index([status, createdAt])
+}
+
+// One shop's slice of an order. This is what the shop sees in its inbox, and it never sees the other slices.
+model OrderShop {
+  id                String           @id @default(cuid())
+  publicOrderShopId String           @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  orderId           String
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shopId            String
+  shop              Shop             @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  status            OrderShopStatus  @default(REQUESTED)
+  fulfilment        FulfilmentMethod
+
+  // The shop as it was at checkout
+  shopName      String
+  shopPhone     String?
+  pickupAddress String?
+
+  warehouseId  String? // the warehouse the stock came from, set when the shop accepts
+  warehouse    Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  assignedToId String? // the employee handling it (plain id, like the audit columns)
+  expiresAt    DateTime? // the shop must answer before this
+  respondedAt  DateTime? // when the shop accepted or declined
+  completedAt  DateTime?
+
+  subtotalHt Decimal @db.Decimal(12, 3)
+  taxTotal   Decimal @db.Decimal(12, 3)
+  // The shop's flat delivery fee, copied at checkout when fulfilment is DELIVERY (untaxed).
+  deliveryFee Decimal @default(0) @db.Decimal(12, 3)
+  totalTtc   Decimal @db.Decimal(12, 3)
+
+  items   OrderItem[]
+  history OrderStatusHistory[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@unique([orderId, shopId])
+  @@index([shopId, status, createdAt])
+  @@index([status, expiresAt])
+  @@index([warehouseId])
+}
+
+// A product line with everything copied from the product at checkout.
+model OrderItem {
+  id          String    @id @default(cuid())
+  orderShopId String
+  orderShop   OrderShop @relation(fields: [orderShopId], references: [id], onDelete: Cascade)
+  productId   String? // kept for links; empty if the product row is ever removed
+  product     Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  productName String
+  sku         String?
+  unit        Unit
+  quantity    Int
+
+  unitPriceHt    Decimal @db.Decimal(12, 3)
+  unitPriceTtc   Decimal @db.Decimal(12, 3)
+  lineSubtotalHt Decimal @db.Decimal(12, 3)
+  lineTaxTotal   Decimal @db.Decimal(12, 3)
+  lineTotalTtc   Decimal @db.Decimal(12, 3)
+
+  taxes OrderItemTax[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([orderShopId])
+  @@index([productId])
+}
+
+// One tax of one line, as it was at checkout (a later rate change never rewrites it).
+model OrderItemTax {
+  id          String       @id @default(cuid())
+  orderItemId String
+  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  name        String
+  kind        TaxKind
+  value       Decimal      @db.Decimal(12, 4)
+  appliesOn   TaxAppliesOn
+  sortOrder   Int
+  amount      Decimal      @db.Decimal(12, 3) // what this tax adds to the whole line
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([orderItemId])
+}
+
+// Every status change of a slice: from, to, who, when (createdAt, createdById) and an optional note. The buyer
+// sees the visible rows as a timeline. Append-only, like the stock ledger.
+model OrderStatusHistory {
+  id              String           @id @default(cuid())
+  orderShopId     String
+  orderShop       OrderShop        @relation(fields: [orderShopId], references: [id], onDelete: Cascade)
+  fromStatus      OrderShopStatus? // empty for the first row
+  toStatus        OrderShopStatus
+  actor           OrderActor
+  note            String?
+  customerVisible Boolean          @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([orderShopId, createdAt])
 }

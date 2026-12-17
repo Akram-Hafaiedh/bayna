@@ -23,6 +23,12 @@ export const NOTIFICATION_TYPES = {
     teamRemoved: "team.member.removed",
     accountDeletionCancelled: "account.deletion.cancelled",
     supportViewedAccount: "account.support.viewed",
+    orderReceived: "order.received",
+    orderPlaced: "order.placed",
+    orderAccepted: "order.accepted",
+    orderDeclined: "order.declined",
+    orderReady: "order.ready",
+    orderCompleted: "order.completed",
 } as const
 
 export type NotificationInput = {
@@ -130,6 +136,44 @@ export const notifications = {
         title: "Your profile changes were reviewed",
         body: "An admin checked your shop name and location. Nothing more to do.",
         href: shopPath(a.shop, "profile"),
+    }),
+    /** To the shop's people who can answer orders: a buyer placed an order that includes them. */
+    orderReceived: (a: { shop: string; order: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderReceived,
+        title: `New order ${a.order}`,
+        body: "A customer ordered from your shop. Accept or decline it before it expires.",
+        href: shopPath(a.shop, "orders"),
+    }),
+    /** To the buyer: their order was placed and is waiting for the shops. */
+    orderPlaced: (a: { order: string; total: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderPlaced,
+        title: `Order ${a.order} placed`,
+        body: `Total ${a.total} TND. The shops will confirm their part soon.`,
+        href: `/orders/${a.order}`,
+    }),
+    orderAccepted: (a: { order: string; shop: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderAccepted,
+        title: `${a.shop} accepted order ${a.order}`,
+        body: null,
+        href: `/orders/${a.order}`,
+    }),
+    orderDeclined: (a: { order: string; shop: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderDeclined,
+        title: `${a.shop} could not take order ${a.order}`,
+        body: "You can order the same items from another shop.",
+        href: `/orders/${a.order}`,
+    }),
+    orderReady: (a: { order: string; shop: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderReady,
+        title: `${a.shop} says order ${a.order} is ready`,
+        body: null,
+        href: `/orders/${a.order}`,
+    }),
+    orderCompleted: (a: { order: string; shop: string }): NotificationInput => ({
+        type: NOTIFICATION_TYPES.orderCompleted,
+        title: `${a.shop} completed order ${a.order}`,
+        body: null,
+        href: `/orders/${a.order}`,
     }),
 }
 

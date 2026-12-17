@@ -21,6 +21,10 @@ export const RULES: { prefix: string; roles?: PageRole[] }[] = [
     { prefix: "/dashboard", roles: ["CLIENT"] },
     { prefix: "/profile" },
     { prefix: "/become-shop" },
+    // The buyer loop: anyone signed in may browse their cart, check out and follow their orders
+    { prefix: "/cart" },
+    { prefix: "/checkout" },
+    { prefix: "/orders" },
 ]
 
 export type RouteDecision = { type: "next" } | { type: "redirect"; to: string }

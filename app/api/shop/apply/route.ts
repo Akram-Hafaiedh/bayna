@@ -98,6 +98,9 @@ export async function POST(req: Request) {
                     latitude: data.latitude,
                     longitude: data.longitude,
                     locationSource: data.locationSource,
+                    offersDelivery: data.offersDelivery ?? false,
+                    deliveryFee: data.deliveryFee ?? null,
+                    deliveryGovernorates: data.deliveryGovernorates ?? [],
                     status: "PENDING",
                 },
             })
