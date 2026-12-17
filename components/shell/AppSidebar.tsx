@@ -102,7 +102,7 @@ export default function AppSidebar({
             </div>
 
             {/* Desktop: sticky grouped sidebar */}
-            <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto border-r border-zinc-200 bg-white px-3 py-4 md:flex">
+            <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto border-r border-zinc-200 bg-white px-3 pb-4 pt-6 md:flex">
                 {top && <div className="px-1 pb-3">{top}</div>}
                 <nav aria-label="Sections" className="flex-1">
                     <LinkList groups={groups} />

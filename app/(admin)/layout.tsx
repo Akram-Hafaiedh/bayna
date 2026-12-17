@@ -20,12 +20,14 @@ export default function AdminLayout({
                         <div className="h-14 border-b border-zinc-200 bg-white/80" />
                         <div className="flex">
                             <div className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white md:block" />
-                            <main className="min-w-0 flex-1 space-y-4 px-4 py-8 sm:px-6">
+                            <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">
+                                <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)] space-y-4">
                                 <div className="h-8 w-56 animate-pulse rounded bg-zinc-200" />
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                </div>
                                 </div>
                             </main>
                         </div>
@@ -83,7 +85,9 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
             <Navbar />
             <div className="flex">
                 <AppSidebar groups={groups} footer={[{ href: "/", label: "Back to the marketplace" }]} />
-                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">{children}</main>
+                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">
+                    <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)]">{children}</div>
+                </main>
             </div>
         </>
     )
