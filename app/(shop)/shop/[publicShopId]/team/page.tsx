@@ -42,7 +42,7 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
 
     const found = await prisma.shop.findUnique({
         where: { id: shop.id },
-        select: { name: true, businessId: true, business: { select: { id: true, name: true, deletedAt: true } } },
+        select: { name: true, businessId: true, business: { select: { id: true, publicBusinessId: true, name: true, deletedAt: true } } },
     })
     const business = found?.business && !found.business.deletedAt ? found.business : null
 
@@ -101,7 +101,7 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
                 }}
                 footer={
                     business ? (
-                        <ThroughBusiness members={throughBusiness} businessName={business.name} manageHref={canManageBusiness ? "/business/team" : undefined} />
+                        <ThroughBusiness members={throughBusiness} businessName={business.name} manageHref={canManageBusiness ? `/businesses/${business.publicBusinessId}/team` : undefined} />
                     ) : null
                 }
             />

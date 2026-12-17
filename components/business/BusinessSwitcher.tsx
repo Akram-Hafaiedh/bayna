@@ -1,41 +1,39 @@
 "use client"
 // components/business/BusinessSwitcher.tsx
 // Shows which business the Business area is about, and lets a person who belongs to several pick
-// another. One business: just its name. The server checks the choice against the person's roles.
+// another — each business has its own address (/businesses/<publicBusinessId>), so switching is
+// just navigation. The cookie hint is still saved for the legacy /business redirect.
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/components/ui/Toast"
 
+export type SwitchableBusiness = { id: string; publicBusinessId: string; name: string; shopCount: number }
+
 export default function BusinessSwitcher({
     businesses,
-    activeId,
+    activePublicId,
 }: {
-    businesses: { id: string; name: string; shopCount: number }[]
-    activeId: string
+    businesses: SwitchableBusiness[]
+    activePublicId: string
 }) {
     const router = useRouter()
     const toast = useToast()
     const [busy, setBusy] = useState(false)
-    const active = businesses.find((b) => b.id === activeId)
+    const active = businesses.find((b) => b.publicBusinessId === activePublicId) ?? businesses[0]
 
-    async function choose(id: string) {
-        if (id === activeId) return
+    async function choose(publicId: string) {
+        if (publicId === active?.publicBusinessId) return
+        const target = businesses.find((b) => b.publicBusinessId === publicId)
+        if (!target) return
         setBusy(true)
         try {
-            const res = await fetch("/api/me/active-business", {
+            // Remember the choice for the bare /business redirect; the URL itself carries the business now
+            await fetch("/api/me/active-business", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ businessId: id }),
-            })
-            const data = await res.json().catch(() => ({}))
-            if (!res.ok) {
-                toast.error("Could not switch business", { description: data.error })
-                return
-            }
-            toast.success(`Now looking at ${data.name}`)
-            router.refresh()
-        } catch {
-            toast.error("Something went wrong", { description: "The business was not switched." })
+                body: JSON.stringify({ businessId: target.id }),
+            }).catch(() => {})
+            router.push(`/businesses/${target.publicBusinessId}`)
         } finally {
             setBusy(false)
         }
@@ -56,13 +54,13 @@ export default function BusinessSwitcher({
             <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">Business</span>
             <select
                 aria-label="Business"
-                value={activeId}
+                value={active?.publicBusinessId ?? ""}
                 disabled={busy}
                 onChange={(e) => void choose(e.target.value)}
                 className="h-8 max-w-56 rounded-lg border border-zinc-200 bg-white px-2 text-sm font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 disabled:opacity-50"
             >
                 {businesses.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name} · {b.shopCount} {b.shopCount === 1 ? "shop" : "shops"}</option>
+                    <option key={b.publicBusinessId} value={b.publicBusinessId}>{b.name} · {b.shopCount} {b.shopCount === 1 ? "shop" : "shops"}</option>
                 ))}
             </select>
         </label>

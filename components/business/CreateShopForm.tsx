@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation"
 import ShopProfileForm, { EMPTY_PROFILE } from "@/components/shop/ShopProfileForm"
 import { useToast } from "@/components/ui/Toast"
 
-export default function CreateShopForm({ businessId }: { businessId: string }) {
+export default function CreateShopForm({ businessId, basePath }: { businessId: string; basePath: string }) {
     const router = useRouter()
     const toast = useToast()
 
@@ -20,7 +20,7 @@ export default function CreateShopForm({ businessId }: { businessId: string }) {
         const json = await res.json().catch(() => ({}))
         if (!res.ok) return json.error || "Could not create the shop"
         toast.success("Shop created", { description: "It goes live once an administrator approves it." })
-        router.push(json.publicShopId ? `/business/shops/${json.publicShopId}` : "/business/shops")
+        router.push(json.publicShopId ? `${basePath}/${json.publicShopId}` : basePath)
         router.refresh()
         return null
     }

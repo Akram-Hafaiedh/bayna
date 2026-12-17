@@ -9,21 +9,25 @@ import type { ShopStatusValue } from "@/lib/shops/shop-status"
 
 export const metadata = { title: "Business" }
 
-// /business is the company's home: every shop at a glance — status, orders waiting, products —
-// with the way into each shop's own dashboard. The company-level pages (legal profile,
-// subscription, business team and roles) sit next to it in the sub-nav.
-export default function BusinessOverviewPage() {
+// /businesses/[publicBusinessId] is the company's home: every shop at a glance — status, orders
+// waiting, products — with the way into each shop's own dashboard. The company-level pages
+// (legal profile, subscription, business team and roles) sit next to it in the sidebar.
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessOverviewPage({ params }: { params: Params }) {
     return (
         <div className="space-y-6">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
-                <Overview />
+                <Overview params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function Overview() {
-    const { business, access } = await requireBusinessArea()
+async function Overview({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business, access } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
 
     const perms = await businessCan(business.id, [
         "business.profile.view",
@@ -94,7 +98,7 @@ async function Overview() {
                     <h3 className="font-medium text-zinc-900">Plan</h3>
                     <p className="mt-2 text-xl font-semibold text-zinc-900">{subscription?.plan.name ?? "Free"}</p>
                     <p className="mt-1 text-sm text-zinc-500">
-                        <Link href="/business/subscription" className="underline underline-offset-2 hover:text-zinc-700">Subscription</Link>
+                        <Link href={`${base}/subscription`} className="underline underline-offset-2 hover:text-zinc-700">Subscription</Link>
                     </p>
                 </div>
             </div>
@@ -139,7 +143,7 @@ async function Overview() {
                                         </Link>
                                     )}
                                     <Link
-                                        href={`/business/shops/${s.publicShopId}`}
+                                        href={`${base}/shops/${s.publicShopId}`}
                                         className={`inline-flex h-8 items-center justify-center rounded-lg border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50 ${openable ? "" : "flex-1"}`}
                                     >
                                         Manage

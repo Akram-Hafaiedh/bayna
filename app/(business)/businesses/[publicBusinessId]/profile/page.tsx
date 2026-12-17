@@ -7,18 +7,21 @@ import BusinessForm from "@/components/business/BusinessForm"
 
 export const metadata: Metadata = { title: "Business profile" }
 
-export default function BusinessProfilePage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessProfilePage({ params }: { params: Params }) {
     return (
         <div className="max-w-3xl space-y-6">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
-                <ProfileContent />
+                <ProfileContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function ProfileContent() {
-    const { business: chosen } = await requireBusinessArea()
+async function ProfileContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business: chosen } = await requireBusinessArea(publicBusinessId)
     const business = await prisma.business.findUnique({
         where: { id: chosen.id },
         select: {

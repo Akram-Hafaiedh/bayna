@@ -8,18 +8,22 @@ import CreateShopForm from "@/components/business/CreateShopForm"
 
 export const metadata: Metadata = { title: "Create shop" }
 
-export default function NewShopPage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function NewShopPage({ params }: { params: Params }) {
     return (
         <div className="max-w-3xl space-y-6">
             <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-zinc-200" />}>
-                <NewShopContent />
+                <NewShopContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function NewShopContent() {
-    const { business, userId } = await requireBusinessArea()
+async function NewShopContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business, userId } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
     const [perms, waiting] = await Promise.all([
         businessCan(business.id, ["business.shop.create"] as const),
         // One application at a time (the same rule as the application route)
@@ -30,7 +34,7 @@ async function NewShopContent() {
     ])
 
     const back = (
-        <Link href="/business/shops" className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-900">
+        <Link href={`${base}/shops`} className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-900">
             All shops of {business.name}
         </Link>
     )
@@ -59,7 +63,7 @@ async function NewShopContent() {
                 <div className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     You already have a shop waiting for approval: <span className="font-medium">{waiting.name}</span>. You can add another once an administrator has decided.
                     {waiting.businessId === business.id && (
-                        <> <Link href={`/business/shops/${waiting.publicShopId}`} className="underline underline-offset-2">Open it</Link> to keep filling in its details.</>
+                        <> <Link href={`${base}/shops/${waiting.publicShopId}`} className="underline underline-offset-2">Open it</Link> to keep filling in its details.</>
                     )}
                 </div>
             </>
@@ -68,7 +72,7 @@ async function NewShopContent() {
     return (
         <>
             {head}
-            <CreateShopForm businessId={business.id} />
+            <CreateShopForm businessId={business.id} basePath={`${base}/shops`} />
         </>
     )
 }

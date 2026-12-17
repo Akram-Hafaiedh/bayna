@@ -12,18 +12,21 @@ import BusinessInviteForm, { type InviteTarget } from "@/components/business/Bus
 
 export const metadata: Metadata = { title: "Business team" }
 
-export default function BusinessTeamPage() {
+type Params = Promise<{ publicBusinessId: string }>
+
+export default function BusinessTeamPage({ params }: { params: Params }) {
     return (
         <div className="space-y-6">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
-                <TeamContent />
+                <TeamContent params={params} />
             </Suspense>
         </div>
     )
 }
 
-async function TeamContent() {
-    const { business, access, userId } = await requireBusinessArea()
+async function TeamContent({ params }: { params: Params }) {
+    const { publicBusinessId } = await params
+    const { business, access, userId } = await requireBusinessArea(publicBusinessId)
 
     const bizEff = effective(access.assignments, { businessId: business.id })
     const canBiz = (k: string) => has(bizEff, k)

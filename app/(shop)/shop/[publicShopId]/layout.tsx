@@ -70,12 +70,18 @@ async function ShopShell({ params, children }: { params: Params; children: React
         ? await prisma.orderShop.count({ where: { shopId: shop.id, status: "REQUESTED" } })
         : 0
 
-    // The business layer shows up as one link, and only for people holding business-level roles
+    // The business layer shows up as one link, and only for people holding business-level roles —
+    // pointed at this shop's own business, not whichever one the picker last chose
     const canBusiness =
         live && !!access && can(access.assignments, "business.profile.view", { businessId: shop.businessId })
+    const businessPublicId = canBusiness
+        ? (await prisma.business.findUnique({ where: { id: shop.businessId }, select: { publicBusinessId: true } }))?.publicBusinessId
+        : null
 
     const groups = shopNavGroups(sections, publicShopId, pendingOrders)
-    const footer = canBusiness ? [{ href: "/business", label: "Business settings" }] : []
+    const footer = canBusiness
+        ? [{ href: businessPublicId ? `/businesses/${businessPublicId}` : "/business", label: "Business settings" }]
+        : []
 
     return (
         <>

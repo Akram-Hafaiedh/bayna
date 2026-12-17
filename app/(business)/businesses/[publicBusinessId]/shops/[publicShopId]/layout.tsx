@@ -12,7 +12,9 @@ import StatusPill from "@/components/business/StatusPill"
 // The shop's header in the Business area: status, the actions a business role may take, and the way
 // into the shop's own dashboard (where its team, products, stock and orders are managed — the same
 // pages for everyone, reached through the shop's address).
-export default function BusinessShopLayout({ children, params }: { children: React.ReactNode; params: Promise<{ publicShopId: string }> }) {
+type Params = Promise<{ publicBusinessId: string; publicShopId: string }>
+
+export default function BusinessShopLayout({ children, params }: { children: React.ReactNode; params: Params }) {
     return (
         <div className="space-y-6">
             <Suspense fallback={<div className="h-28 animate-pulse rounded-xl bg-zinc-200" />}>
@@ -23,9 +25,10 @@ export default function BusinessShopLayout({ children, params }: { children: Rea
     )
 }
 
-async function ShopHeader({ params }: { params: Promise<{ publicShopId: string }> }) {
-    const { publicShopId } = await params
-    const { business, access } = await requireBusinessArea()
+async function ShopHeader({ params }: { params: Params }) {
+    const { publicBusinessId, publicShopId } = await params
+    const { business, access } = await requireBusinessArea(publicBusinessId)
+    const base = `/businesses/${business.publicBusinessId}`
 
     // Found by its public id, and only inside the business the person is working in
     const shop = await prisma.shop.findFirst({
@@ -40,7 +43,7 @@ async function ShopHeader({ params }: { params: Promise<{ publicShopId: string }
 
     return (
         <div>
-            <Link href="/business/shops" className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-900">
+            <Link href={`${base}/shops`} className="text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-900">
                 All shops of {business.name}
             </Link>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
