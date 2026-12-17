@@ -12,7 +12,7 @@ import type { Unit } from "@/app/generated/prisma/enums"
 
 export const metadata: Metadata = { title: "Price history" }
 
-type Params = Promise<{ publicShopId: string; id: string }>
+type Params = Promise<{ publicShopId: string; publicProductId: string }>
 
 export default function PriceHistoryPage({ params }: { params: Params }) {
     return (
@@ -30,10 +30,10 @@ function ChangeText({ change }: { change: PriceChange }) {
 }
 
 async function Content({ params }: { params: Params }) {
-    const { publicShopId, id } = await params
+    const { publicShopId, publicProductId } = await params
     const shop = await requireShopPage(publicShopId)
     if (shop.status !== "ACTIVE") notFound()
-    const history = await listPriceHistory(shop.id, id)
+    const history = await listPriceHistory(shop.id, publicProductId)
     if (!history) notFound()
     const { product, rows, total } = history
 

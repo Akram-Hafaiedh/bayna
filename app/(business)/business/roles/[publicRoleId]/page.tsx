@@ -5,7 +5,7 @@ import RoleEditContent from "@/components/access/RoleEditContent"
 
 export const metadata: Metadata = { title: "Role" }
 
-export default function BusinessRolePage({ params }: { params: Promise<{ id: string }> }) {
+export default function BusinessRolePage({ params }: { params: Promise<{ publicRoleId: string }> }) {
     return (
         <div className="max-w-5xl">
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
@@ -15,8 +15,8 @@ export default function BusinessRolePage({ params }: { params: Promise<{ id: str
     )
 }
 
-async function RoleContent({ params }: { params: Promise<{ id: string }> }) {
-    const { id } = await params
+async function RoleContent({ params }: { params: Promise<{ publicRoleId: string }> }) {
+    const { publicRoleId } = await params
     const { access } = await loadBusinessRolesContext()
-    return <RoleEditContent access={access} roleId={id} backHref="/business/roles" teamHref="/business/team" />
+    return <RoleEditContent access={access} roleId={publicRoleId} backHref="/business/roles" teamHref="/business/team" />
 }

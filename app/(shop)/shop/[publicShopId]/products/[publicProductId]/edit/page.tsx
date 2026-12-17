@@ -14,7 +14,7 @@ import { shopPath } from "@/lib/shops/shop-paths"
 export default function EditProductPage({
     params,
 }: {
-    params: Promise<{ publicShopId: string; id: string }>
+    params: Promise<{ publicShopId: string; publicProductId: string }>
 }) {
     return (
         <div className="max-w-2xl space-y-6">
@@ -29,13 +29,13 @@ export default function EditProductPage({
     )
 }
 
-async function EditProductContent({ params }: { params: Promise<{ publicShopId: string; id: string }> }) {
-    const { publicShopId, id } = await params
+async function EditProductContent({ params }: { params: Promise<{ publicShopId: string; publicProductId: string }> }) {
+    const { publicShopId, publicProductId } = await params
     const shop = await requireShopPage(publicShopId)
     if (shop?.status !== "ACTIVE") notFound()
 
     const [product, categories, perms, warehouseCount, taxes] = await Promise.all([
-        getShopProduct(shop.id, id),
+        getShopProduct(shop.id, publicProductId),
         getCategoryTree(),
         shopCan(shop.id, ["product.price.edit"] as const),
         prisma.warehouse.count({ where: { shopId: shop.id, archivedAt: null } }),
