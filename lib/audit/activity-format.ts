@@ -93,9 +93,11 @@ function readChanges(raw: unknown): Change[] {
 /**
  * One readable line for an activity row. `shopBase` is the shop's address ("/shop/<publicShopId>") when the line is
  * shown inside that shop; the links to its pages need it. Without it (the Business page lists several
- * shops) those links are left out.
+ * shops) those links are left out. `businessHref` is where a business-details change leads when the
+ * page knows which business it is showing (/businesses/<publicBusinessId>/profile); without it the
+ * line has no link.
  */
-export function describeActivity(row: ActivityRow, shopBase: string | null = null): ActivityLine {
+export function describeActivity(row: ActivityRow, shopBase: string | null = null, businessHref: string | null = null): ActivityLine {
     const changes = readChanges(row.changes).filter((c) => !NOISE.has(c.field))
     const what = ENTITY[row.entityType] ?? row.entityType
     const title = row.note?.trim() || `${VERB[row.action] ?? row.action} ${what}`
@@ -120,7 +122,7 @@ export function describeActivity(row: ActivityRow, shopBase: string | null = nul
     } else if (row.entityType === "Shop") {
         href = inShop("profile")
     } else if (row.entityType === "Business") {
-        href = "/business/profile"
+        href = businessHref
     } else if (row.action.startsWith("TEAM_ROLE_")) {
         href = inShop("roles")
     } else if (row.action.startsWith("TEAM_")) {

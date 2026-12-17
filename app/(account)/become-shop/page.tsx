@@ -60,8 +60,14 @@ export default function BecomeShopPage() {
                     setApplication(toValues(data.shop))
                     setAppStatus("pending")
                 } else if (options.length > 0) {
-                    // Someone who runs a business adds a shop from the Business area, not from here
-                    router.replace("/business/shops/new")
+                    // Someone who runs a business adds a shop from the Business area, not from here —
+                    // straight to their active business's "new shop" page when it can be named
+                    const mine = await fetch("/api/me/businesses")
+                        .then((r) => (r.ok ? r.json() : null))
+                        .catch(() => null)
+                    const list = Array.isArray(mine?.businesses) ? mine.businesses : []
+                    const active = list.find((b: { id: string }) => b.id === mine?.activeId) ?? list[0]
+                    router.replace(active?.publicBusinessId ? `/businesses/${active.publicBusinessId}/shops/new` : "/business/shops/new")
                 } else setAppStatus("none")
             } catch {
                 setAppStatus("none")

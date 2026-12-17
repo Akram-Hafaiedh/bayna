@@ -81,7 +81,7 @@ async function ActivityContent({ params, searchParams }: { params: Params; searc
             ) : (
                 <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
                     {shown.map((r) => {
-                        const line = describeActivity(r)
+                        const line = describeActivity(r, null, `${base}/profile`)
                         return (
                             <li key={r.id} className="px-5 py-3.5 text-sm">
                                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
