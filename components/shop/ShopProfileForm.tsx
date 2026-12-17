@@ -20,6 +20,10 @@ export type ProfileValues = {
     longitude: number | null
     /** LOOKUP, PIN, GEOCODED, IMPORTED or null: how the saved pin was set */
     locationSource: string | null
+    offersDelivery: boolean
+    /** Flat delivery fee as typed ("" = free delivery) */
+    deliveryFee: string
+    deliveryGovernorates: string[]
 }
 
 export const EMPTY_PROFILE: ProfileValues = {
@@ -33,6 +37,9 @@ export const EMPTY_PROFILE: ProfileValues = {
     latitude: null,
     longitude: null,
     locationSource: null,
+    offersDelivery: false,
+    deliveryFee: "",
+    deliveryGovernorates: [],
 }
 
 type Props = {
@@ -122,6 +129,9 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             address: v.address,
             city: v.city,
             governorate: v.governorate,
+            offersDelivery: v.offersDelivery,
+            deliveryFee: v.deliveryFee.trim() === "" ? null : Number(v.deliveryFee),
+            deliveryGovernorates: v.deliveryGovernorates,
         }
         if (pinTouched && pin) {
             body.latitude = pin.latitude
@@ -203,6 +213,66 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
                         </p>
                     )}
                 </div>
+            </section>
+
+            <section className={card}>
+                <h2 className="text-base font-semibold text-zinc-900">Delivery</h2>
+                <label className="flex items-start gap-3">
+                    <input
+                        type="checkbox"
+                        disabled={disabled}
+                        checked={v.offersDelivery}
+                        onChange={(e) => set("offersDelivery", e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300"
+                    />
+                    <span>
+                        <span className="block text-sm font-medium text-zinc-800">We deliver to customers</span>
+                        <span className="block text-xs text-zinc-500">Buyers can choose delivery instead of pickup. You confirm each order before it counts.</span>
+                    </span>
+                </label>
+                {v.offersDelivery && (
+                    <div className="space-y-4 border-t border-zinc-100 pt-4">
+                        <Field title="Delivery fee" hint="Flat fee in TND for the whole order. Leave empty for free delivery.">
+                            <input
+                                disabled={disabled}
+                                type="number"
+                                min={0}
+                                step="0.001"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={v.deliveryFee}
+                                onChange={(e) => set("deliveryFee", e.target.value)}
+                                className={`${input} sm:max-w-40`}
+                            />
+                        </Field>
+                        <Field title="Governorates you deliver to" hint="Pick at least one. Customers outside these areas can still pick up.">
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                {GOVERNORATES.map((g) => {
+                                    const checked = v.deliveryGovernorates.includes(g.name)
+                                    return (
+                                        <label key={g.name} className="flex items-center gap-2 text-sm text-zinc-700">
+                                            <input
+                                                type="checkbox"
+                                                disabled={disabled}
+                                                checked={checked}
+                                                onChange={(e) =>
+                                                    set(
+                                                        "deliveryGovernorates",
+                                                        e.target.checked
+                                                            ? [...v.deliveryGovernorates, g.name]
+                                                            : v.deliveryGovernorates.filter((n) => n !== g.name)
+                                                    )
+                                                }
+                                                className="h-4 w-4 rounded border-zinc-300"
+                                            />
+                                            {g.name}
+                                        </label>
+                                    )
+                                })}
+                            </div>
+                        </Field>
+                    </div>
+                )}
             </section>
 
             {!wide && children}

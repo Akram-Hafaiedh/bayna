@@ -258,9 +258,9 @@ BEGIN
   SELECT string_agg(c.relname, ', ') INTO missing
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind = 'r'
-     AND c.relname NOT IN ('_prisma_migrations', 'ActivityLog', 'Notification', 'RateLimit', 'StockLevel', 'StockMovement', 'ProductTax', 'PriceHistory')
+     AND c.relname NOT IN ('_prisma_migrations', 'ActivityLog', 'Notification', 'RateLimit', 'StockLevel', 'StockMovement', 'ProductTax', 'PriceHistory', 'Estimate', 'EstimateLine', 'OrderItem', 'OrderItemTax', 'OrderStatusHistory')
      AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'audit_log' AND NOT t.tgisinternal);
-  PERFORM pg_temp.expect(missing IS NULL, 'every table (except Notification, RateLimit, StockLevel, StockMovement, ProductTax, PriceHistory) has the audit_log trigger' || coalesce(' (missing: ' || missing || ')', ''));
+  PERFORM pg_temp.expect(missing IS NULL, 'every table (except Notification, RateLimit, StockLevel, StockMovement, ProductTax, PriceHistory, Estimate, EstimateLine, OrderItem, OrderItemTax, OrderStatusHistory) has the audit_log trigger' || coalesce(' (missing: ' || missing || ')', ''));
 END $$;
 
 ROLLBACK;

@@ -22,6 +22,9 @@ function toValues(p: Record<string, unknown>): ProfileValues {
         latitude: n("latitude"),
         longitude: n("longitude"),
         locationSource: typeof p.locationSource === "string" ? p.locationSource : null,
+        offersDelivery: p.offersDelivery === true,
+        deliveryFee: p.deliveryFee == null ? "" : String(p.deliveryFee),
+        deliveryGovernorates: Array.isArray(p.deliveryGovernorates) ? p.deliveryGovernorates.filter((x): x is string => typeof x === "string") : [],
     }
 }
 

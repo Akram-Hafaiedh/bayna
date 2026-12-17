@@ -31,6 +31,7 @@ async function ShopContent({ params }: { params: Promise<{ publicShopId: string 
         select: {
             id: true, applicantId: true, name: true, description: true, phone: true, whatsapp: true,
             address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true,
+            offersDelivery: true, deliveryFee: true, deliveryGovernorates: true,
             status: true, createdAt: true,
             _count: { select: { products: { where: { deletedAt: null } } } },
         },
@@ -109,6 +110,9 @@ async function ShopContent({ params }: { params: Promise<{ publicShopId: string 
                     latitude: shop.latitude,
                     longitude: shop.longitude,
                     locationSource: shop.locationSource ?? (shop.latitude != null && shop.longitude != null ? "IMPORTED" : null),
+                    offersDelivery: shop.offersDelivery,
+                    deliveryFee: shop.deliveryFee == null ? "" : String(shop.deliveryFee),
+                    deliveryGovernorates: shop.deliveryGovernorates,
                 }}
             />
 
