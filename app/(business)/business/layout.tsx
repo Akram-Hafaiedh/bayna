@@ -1,9 +1,10 @@
 import { Suspense } from "react"
 import Navbar from "@/components/Navbar"
-import { SubNav } from "@/components/DashboardShell"
+import AppSidebar from "@/components/shell/AppSidebar"
 import BusinessSwitcherLoader from "@/components/business/BusinessSwitcherLoader"
 import { requireBusinessArea } from "@/lib/businesses/business-auth"
 import { businessCan } from "@/lib/access/page"
+import type { SidebarGroup } from "@/components/shell/AppSidebar"
 
 // The Business area: the company behind the shops — legal profile, subscription, the
 // company-level team and roles, and the list of shops. Running a shop itself (orders,
@@ -11,18 +12,33 @@ import { businessCan } from "@/lib/access/page"
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {
     return (
         <div className="min-h-screen bg-zinc-50">
-            <Navbar />
-            <Suspense fallback={<div className="h-11 border-b border-zinc-200 bg-white" />}>
-                <BusinessSubNav />
+            <Suspense
+                fallback={
+                    <>
+                        <div className="h-14 border-b border-zinc-200 bg-white/80" />
+                        <div className="flex">
+                            <div className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white md:block" />
+                            <main className="min-w-0 flex-1 space-y-4 px-4 py-8 sm:px-6">
+                                <div className="h-8 w-56 animate-pulse rounded bg-zinc-200" />
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                </div>
+                            </main>
+                        </div>
+                    </>
+                }
+            >
+                <BusinessShell>{children}</BusinessShell>
             </Suspense>
-            <main className="max-w-6xl mx-auto px-4 py-8">{children}</main>
         </div>
     )
 }
 
 // The links need the business the person is working in and their permissions, known only at request
 // time. Everything shown here is cosmetic: the pages and API routes check permissions themselves.
-async function BusinessSubNav() {
+async function BusinessShell({ children }: { children: React.ReactNode }) {
     const { business } = await requireBusinessArea()
     const perms = await businessCan(business.id, [
         "business.profile.view",
@@ -34,24 +50,38 @@ async function BusinessSubNav() {
         "activity.log.view",
     ] as const)
 
-    const items: { href: string; label: string }[] = [{ href: "/business", label: "Overview" }]
+    const groups: SidebarGroup[] = [
+        { title: null, links: [{ href: "/business", label: "Overview" }] },
+    ]
+    const company: SidebarGroup["links"] = []
     if (perms["business.shop.create"] || perms["business.shop.change_status"] || perms["business.profile.view"]) {
-        items.push({ href: "/business/shops", label: "Shops" })
+        company.push({ href: "/business/shops", label: "Shops" })
     }
-    if (perms["business.team.view"]) items.push({ href: "/business/team", label: "Team" })
-    if (perms["business.role.view"]) items.push({ href: "/business/roles", label: "Roles" })
-    if (perms["billing.subscription.view"]) items.push({ href: "/business/subscription", label: "Subscription" })
-    if (perms["business.profile.view"]) items.push({ href: "/business/profile", label: "Profile" })
-    if (perms["activity.log.view"]) items.push({ href: "/business/activity", label: "Activity" })
+    if (perms["business.team.view"]) company.push({ href: "/business/team", label: "Team" })
+    if (perms["business.role.view"]) company.push({ href: "/business/roles", label: "Roles" })
+    if (company.length > 0) groups.push({ title: "Company", links: company })
+
+    const account: SidebarGroup["links"] = []
+    if (perms["billing.subscription.view"]) account.push({ href: "/business/subscription", label: "Subscription" })
+    if (perms["business.profile.view"]) account.push({ href: "/business/profile", label: "Company profile" })
+    if (perms["activity.log.view"]) account.push({ href: "/business/activity", label: "Activity" })
+    if (account.length > 0) groups.push({ title: "Account", links: account })
 
     return (
-        <SubNav
-            leading={
-                <Suspense fallback={<div className="h-8 w-40 animate-pulse rounded-lg bg-zinc-100" />}>
-                    <BusinessSwitcherLoader />
-                </Suspense>
-            }
-            items={items}
-        />
+        <>
+            <Navbar />
+            <div className="flex">
+                <AppSidebar
+                    groups={groups}
+                    top={
+                        <Suspense fallback={<div className="h-8 w-full animate-pulse rounded-lg bg-zinc-100" />}>
+                            <BusinessSwitcherLoader />
+                        </Suspense>
+                    }
+                    footer={[{ href: "/", label: "Back to the marketplace" }]}
+                />
+                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">{children}</main>
+            </div>
+        </>
     )
 }
