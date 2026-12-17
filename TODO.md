@@ -11,6 +11,8 @@ Design details for access control, audit, impersonation and support live in
 
 ## Current focus
 
+**Direction (17 Dec 2026): Bayna becomes a business suite, not only a marketplace.** The owner decided the long-term product is a complete business-management platform for Tunisian companies — usable beyond building materials — covering **both sides of commerce**: the sell side (orders, devis/factures/bons de livraison, clients with receivables) and the buy side (providers, purchase orders, goods receipts that post stock, payables), plus expenses and margin/profit reporting. Full double-entry accounting (journals, fiscal years, VAT declarations, payroll, timesheets, bank reconciliation) is **deliberately out of scope**: Bayna produces commercial documents and clean exports; the accountant keeps the statutory books. The marketplace storefront remains the wedge that brings companies in; the suite is what makes them pay. Module map and open questions: [Business suite (ERP)](#business-suite-erp--direction-of-17-dec-2026).
+
 **Direction (15 Dec 2026): Bayna is both a tool and a marketplace.** Companies pay a subscription to sell with it (shops, products, stock, taxes, team), and people and companies buy from many shops at once. Order of work: (1) orders data model and cart, **tables done 15 Dec 2026**; (2) shop order inbox (accept, prepare, hand over); (3) buyer dashboard and order history; (4) admin Clients page (businesses, plans, trials); (5) full visual redesign. Each step ships on its own so the project does not stall.
 
 **Done and verified: audit columns, `ActivityLog`, permission layer, `withAudit` on every write, the shop profile with map pin and admin review (16 Oct 2026).** Notifications (Phase 7b) are built and verified; more event types are added by each later module. The
@@ -542,6 +544,84 @@ Only what is new. The order models, the shop inbox, the stock rules (no hold at 
 **Platform health**
 - [ ] Supply and demand heatmap (searched a lot, few shops) and coverage gaps
 - [ ] Abandoned estimate recovery; loyalty points and referrals (only if users ask)
+
+## Business suite (ERP) — direction of 17 Dec 2026
+
+**Not started, not ordered.** The owner's ambition: Bayna grows into a complete business-management
+platform for Tunisian companies, usable by trades other than building materials. The catalogue, units
+and document model must therefore stay generic (a "product" is any sellable item; categories are
+admin-managed taxonomy, not construction-specific code).
+
+**The closed loop this enables** — the thing no generic accounting tool can replicate, because only
+Bayna knows the orders, stock and customers:
+
+```
+sell → devis/facture/BL → client owes you → buy → bon de réception → stock up → margin report
+```
+
+### Module map (what must exist for a subscription to make sense)
+
+- [ ] **Documents (one engine, several templates).** Per order or standalone: **devis** (quote, validity
+  date, convertible to invoice), **facture** (sequential legal numbering per shop, customer legal
+  details: name, matricule fiscal, address; seller details from the business profile), **bon de
+  livraison**, **reçu/ticket** for individuals (no tax fields, no customer record needed), later
+  **avoir** (credit note) and **proforma**. PDF with shop letterhead; stored against the order and
+  re-printable. Customer legal details are captured **per document**, not gated behind a customer
+  record — a walk-in buyer gets a receipt with zero extra steps.
+- [ ] **Clients.** Directory of buyers: individuals (name, phone) and companies (legal name, matricule
+  fiscal, billing address, payment terms). Order history, total spent, outstanding balance
+  (receivables), credit limit, "order again". Optional link to a business buyer on the order
+  (`Order.buyerBusinessId` already exists).
+- [ ] **Providers.** Mirror for suppliers: what they supply, payment terms (30-day credit is the norm),
+  bank details, purchase history, balance owed (payables). Question open: one "Contacts/Parties"
+  model with direction flags vs two separate lists — two lists ship faster, one model is cleaner.
+- [ ] **Purchases → stock.** Purchase order / goods-receipt document per provider; receiving posts
+  stock movements into a chosen warehouse through the existing `applyMovement` ledger (new movement
+  kinds such as PURCHASE/RECEIPT), capturing **cost price** per line.
+- [ ] **Expenses.** Simple ledger: date, category (rent, wages, fuel, taxes, misc.), amount, receipt
+  reference, shop or business level. Deliberately not double-entry — a clean log the accountant can
+  consume.
+- [ ] **Margin & profit.** Cost price vs sale price per product; margin per product, per client,
+  per period; **P&L-lite**: sales − cost of goods − expenses = profit. Receivables vs payables = the
+  cash position every owner asks for.
+- [ ] **Reports & exports.** Sales by period/product/client, top and slow movers, margin report,
+  CSV/Excel export "for the accountant" (the `advancedReports` plan feature becomes real here).
+- [ ] **Plan gating.** Enforce `PLAN_LIMITS`, map features to flags (invoicing, bulkImport,
+  lowStockAlerts, apiAccess, priorityPlacement, prioritySupport), upgrade prompts at the moment of
+  need, usage meters on the Subscription page (counts already computed by `usageAll`).
+
+### Explicitly out of scope (for now)
+
+Full double-entry bookkeeping: chart of accounts, journal entries, general ledger, fiscal years and
+closing, bank reconciliation / lettrage, VAT declarations, payroll, timesheets, El Fatoora / DigiGo
+e-invoicing. Rationale: correctness risk, entrenched local competitors (EBP, Cegid, Sage), and it is
+not the commerce loop. Revisit only as integrations (export formats, certified accountant workflow)
+or if customers demand it.
+
+### Open questions before building
+
+- Tunisian invoicing rules (TVA lines, timbre fiscal, retenue à la source, sequential numbering,
+  who issues the invoice — the shop, since it sells) **must be validated with an accountant** before
+  the document templates are written (already flagged in backlog C and decision 2).
+- Contacts model: one Parties list vs separate Clients/Providers lists.
+- Numbering: per shop or per business; per document type; gaps and legal constraints.
+- Whether documents live at shop level (seller = shop) or business level (seller = legal entity) —
+  likely shop, since each shop is the selling outlet, but the business legal details print on them.
+- Payment collection stays manual (cash/COD); online payment (Konnect/Flouci/PayMee) is a later
+  integration decision.
+
+### Suggested build order (each a sellable increment)
+
+1. **Documents** — devis/facture/BL/reçu engine + PDF (the "this is real software" moment)
+2. **Clients + Providers with balances** — receivables/payables
+3. **Purchases → stock + cost price** — margin becomes real
+4. **Expenses + P&L-lite + exports** — the profit picture completes
+5. **Plan gating + feature wiring** — subscriptions become worth paying for
+
+The storefront (public shop pages, buyer dashboard, home search) stays ahead of this list as the
+distribution wedge; the suite is what retains and monetizes the companies it attracts.
+
+---
 
 ## Phase 7b – Notifications (built and verified 16 Oct 2026)
 A bell dropdown in the header next to the user menu, so people learn that something happened without
