@@ -1,10 +1,10 @@
 import { Suspense } from "react"
 import Navbar from "@/components/Navbar"
+import AppSidebar from "@/components/shell/AppSidebar"
 import ShopSwitcherLoader from "@/components/shop/ShopSwitcherLoader"
-import { SubNav } from "@/components/DashboardShell"
-import { shopPath } from "@/lib/shops/shop-paths"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { visibleSections } from "@/lib/shops/shop-sections"
+import { shopNavGroups } from "@/lib/shops/shop-nav"
 import { auth } from "@/auth"
 import { loadAccess } from "@/lib/access/load"
 import { can, effective, has } from "@/lib/access/evaluate"
@@ -26,21 +26,30 @@ export default function ShopLayout({
                 fallback={
                     <>
                         <div className="h-14 border-b border-zinc-200 bg-white/80" />
-                        <div className="h-11 border-b border-zinc-200 bg-white" />
+                        <div className="flex">
+                            <div className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white md:block" />
+                            <main className="min-w-0 flex-1 space-y-4 px-4 py-8 sm:px-6">
+                                <div className="h-8 w-56 animate-pulse rounded bg-zinc-200" />
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                    <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
+                                </div>
+                            </main>
+                        </div>
                     </>
                 }
             >
-                <ShopChrome params={params} />
+                <ShopShell params={params}>{children}</ShopShell>
             </Suspense>
-            <main className="max-w-6xl mx-auto px-4 py-8">{children}</main>
         </div>
     )
 }
 
-// The top bar and the section links need the shop's public id and the person's permissions, which
-// are only known at request time — so they sit in their own Suspense. Everything shown here is
+// The sidebar, top bar and section links need the shop's public id and the person's
+// permissions, which are only known at request time. Everything shown here is
 // cosmetic: pages and API routes still check permissions themselves.
-async function ShopChrome({ params }: { params: Params }) {
+async function ShopShell({ params, children }: { params: Params; children: React.ReactNode }) {
     const { publicShopId } = await params
     const shop = await requireShopPage(publicShopId)
 
@@ -63,16 +72,23 @@ async function ShopChrome({ params }: { params: Params }) {
     const canBusiness =
         live && !!access && can(access.assignments, "business.profile.view", { businessId: shop.businessId })
 
+    const groups = shopNavGroups(sections, publicShopId, pendingOrders)
+    const footer = canBusiness ? [{ href: "/business", label: "Business settings" }] : []
+
     return (
         <>
-            <Navbar shopSections={sections.map((s) => s.key)} ordersBadge={pendingOrders} />
-            <SubNav
-                leading={<ShopSwitcherLoader publicShopId={publicShopId} />}
-                items={[
-                    ...sections.map((s) => ({ href: shopPath(publicShopId, s.key), label: s.label })),
-                    ...(canBusiness ? [{ href: "/business", label: "Business" }] : []),
-                ]}
+            <Navbar
+                shopSections={sections.map((s) => ({ key: s.key, label: s.label }))}
+                ordersBadge={pendingOrders}
             />
+            <div className="flex">
+                <AppSidebar
+                    groups={groups}
+                    top={<ShopSwitcherLoader publicShopId={publicShopId} />}
+                    footer={footer}
+                />
+                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">{children}</main>
+            </div>
         </>
     )
 }
