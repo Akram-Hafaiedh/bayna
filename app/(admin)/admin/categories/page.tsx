@@ -193,7 +193,9 @@ export default function AdminCategoriesPage() {
     }
 
     async function save(id: string | null, d: Draft): Promise<string | null> {
-        const res = await fetch(id ? `/api/admin/categories/${id}` : "/api/admin/categories", {
+        // The edit route takes the public id; the tree and this form's identity use the database id
+        const publicId = id ? categories.find((c) => c.id === id)?.publicId : null
+        const res = await fetch(publicId ? `/api/admin/categories/${publicId}` : "/api/admin/categories", {
             method: id ? "PATCH" : "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...d, parentId: d.parentId || null }),

@@ -11,7 +11,7 @@ export const demo = testEmail
 
 /** Sign in as this email (the user must exist). The next calls to auth() see them. */
 export async function signInAs(email: string) {
-    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, name: true, role: true } })
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, publicUserId: true, email: true, name: true, role: true } })
     if (!user) throw new Error(`No user ${email} in the test database. Did the seed run?`)
     globalThis.__testSession = { user }
     return user
@@ -55,7 +55,7 @@ export const freshIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor
 export async function createTarget(label = "target") {
     const user = await prisma.user.create({
         data: { email: freshEmail(label), name: "Test Target", password: "x", role: "CLIENT" },
-        select: { id: true, email: true },
+        select: { id: true, publicUserId: true, email: true },
     })
     await prisma.loginSession.create({ data: { userId: user.id } })
     return user
@@ -78,7 +78,7 @@ export async function createStaff(roleName: string, label = "staff") {
 export async function createStaffWithRole(roleId: string, label = "staff") {
     const user = await prisma.user.create({
         data: { email: freshEmail(label), name: `Test ${label}`, password: "x", role: "ADMIN" },
-        select: { id: true, email: true },
+        select: { id: true, publicUserId: true, email: true },
     })
     const assignment = await prisma.accessAssignment.create({
         data: { userId: user.id, roleId, scope: "PLATFORM", status: "ACTIVE" },

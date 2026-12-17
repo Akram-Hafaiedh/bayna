@@ -30,7 +30,7 @@ export default function SessionsList({ sessions, me, canEnd, now: nowIso }: { se
         if (!yes) return
         setBusy(s.id)
         try {
-            const res = await fetch(`/api/admin/impersonation/${s.id}/end`, { method: "POST" })
+            const res = await fetch(`/api/admin/impersonation/${s.publicImpersonationId}/end`, { method: "POST" })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) {
                 toast.error("Could not end it", { description: data.error })

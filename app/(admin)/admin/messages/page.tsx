@@ -57,7 +57,7 @@ async function MessagesContent({ searchParams }: { searchParams: SearchParams })
             orderBy: { createdAt: "desc" },
             skip: (query.page - 1) * query.pageSize,
             take: query.pageSize,
-            select: { id: true, name: true, email: true, topic: true, message: true, status: true, createdAt: true, userId: true },
+            select: { id: true, publicMessageId: true, name: true, email: true, topic: true, message: true, status: true, createdAt: true, userId: true },
         }),
     ])
     const counts = Object.fromEntries(grouped.map((g) => [g.status, g._count._all])) as Partial<Record<ContactStatusValue, number>>
@@ -111,7 +111,7 @@ async function MessagesContent({ searchParams }: { searchParams: SearchParams })
                                 <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-800">{m.message}</p>
                                 <div className="mt-4 flex flex-wrap gap-2">
                                     <a href={replyHref(m)} className="inline-flex h-9 items-center rounded-lg bg-zinc-900 px-3 text-sm font-medium text-white transition hover:bg-zinc-800">Reply by email</a>
-                                    {canChange && <MessageActions id={m.id} status={m.status} />}
+                                    {canChange && <MessageActions id={m.publicMessageId} status={m.status} />}
                                 </div>
                             </li>
                         ))}
