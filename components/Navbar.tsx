@@ -5,6 +5,7 @@ import { useSession, signOut } from "next-auth/react"
 import { useState, useRef, useEffect } from "react"
 import { useParams, usePathname } from "next/navigation"
 import NotificationBell from "@/components/NotificationBell"
+import Logo from "@/components/Logo"
 import { lastShopPath, shopPath } from "@/lib/shops/shop-paths"
 import { isActiveLink } from "@/lib/shared/active-link"
 
@@ -149,13 +150,9 @@ export default function Navbar({
                             {mobileOpen ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 5h14M3 10h14M3 15h14" />}
                         </svg>
                     </button>
-                    <Link href="/" className="flex items-center gap-2">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-bold text-white">
-                            B
-                        </div>
-                        <span className="hidden text-[15px] font-semibold tracking-tight text-zinc-900 sm:inline">
-                            Bayna
-                        </span>
+                    <Link href="/" aria-label="Bayna">
+                        <Logo variant="lockup" className="hidden sm:inline-flex" />
+                        <Logo variant="mark" className="sm:hidden" />
                     </Link>
                     <Link
                         href="/search"

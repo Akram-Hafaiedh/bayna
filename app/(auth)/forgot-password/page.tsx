@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Logo from "@/components/Logo"
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("")
@@ -39,14 +40,7 @@ export default function ForgotPasswordPage() {
     return (
         <div>
             {/* Mobile logo */}
-            <div className="lg:hidden flex items-center gap-2 mb-10">
-                <div className="w-8 h-8 rounded-lg bg-zinc-950 text-white flex items-center justify-center font-bold text-sm">
-                    B
-                </div>
-                <span className="text-xl font-semibold tracking-tight text-zinc-900">
-                    Bayna
-                </span>
-            </div>
+            <Logo variant="lockup" wordmarkClassName="text-xl" className="mb-10 lg:hidden" />
 
             <div className="mb-8">
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
