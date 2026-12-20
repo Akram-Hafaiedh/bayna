@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 import { Role } from "@/app/generated/prisma/enums"
+import Logo from "@/components/Logo"
 import { connection } from "next/server"
 
 async function Year() {
@@ -48,14 +49,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
                     }}
                 />
                 <div className="relative z-10">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center font-bold text-sm">
-                            B
-                        </div>
-                        <span className="text-xl font-semibold tracking-tight">
-                            Bayna
-                        </span>
-                    </div>
+                    <Logo variant="lockup" tone="dark" wordmarkClassName="text-xl" />
                 </div>
                 <div className="relative z-10 space-y-6 max-w-md">
                     <h1 className="text-4xl font-semibold leading-tight tracking-tight">
