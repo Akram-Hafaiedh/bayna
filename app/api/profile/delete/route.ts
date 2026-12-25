@@ -12,6 +12,21 @@ import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 import { checkCanRequest, parseDeletionRequest, purgeDate } from "@/lib/users/account-deletion"
 import { deletionBlockers } from "@/lib/users/account-deletion-actions"
 
+// GET: whether the account can be deleted right now, and what blocks it. The security page
+// shows the blockers before the person even opens the password dialog.
+export async function GET() {
+    try {
+        const session = await auth()
+        if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+        const blockers = await prisma.$transaction((tx) => deletionBlockers(tx, session.user!.id))
+        return NextResponse.json({ canDelete: blockers.length === 0, blockers })
+    } catch (error) {
+        console.error("Deletion status error:", error)
+        return NextResponse.json({ error: "Something went wrong" }, { status: 500 })
+    }
+}
+
 export async function POST(req: Request) {
     try {
         const session = await auth()

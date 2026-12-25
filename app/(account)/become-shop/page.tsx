@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import ShopProfileForm, { EMPTY_PROFILE, type ProfileValues } from "@/components/shop/ShopProfileForm"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 
 function toValues(p: Record<string, unknown>): ProfileValues {
     const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "")
@@ -32,6 +33,7 @@ type AppStatus = "loading" | "none" | "pending"
 
 export default function BecomeShopPage() {
     const { data: session } = useSession()
+    const { t } = useAccountLocale()
     const [appStatus, setAppStatus] = useState<AppStatus>("loading")
     const [application, setApplication] = useState<ProfileValues | null>(null)
     const [version, setVersion] = useState(0)
@@ -40,8 +42,32 @@ export default function BecomeShopPage() {
     // Businesses a new shop could be added to, and which one is chosen ("new" = a separate business)
     const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>([])
     const [businessChoice, setBusinessChoice] = useState("")
-    // Name of the company, asked when this application starts a new business
-    const [newBusinessName, setNewBusinessName] = useState("")
+    // Prefill handed over by /onboarding/business (shop name, city, business name);
+    // read once on mount, client-side only, then cleared so a refresh doesn't re-apply it
+    const [onboarding] = useState<{
+        businessName?: string
+        shopName?: string
+        city?: string
+    } | null>(() => {
+        if (typeof window === "undefined") return null
+        try {
+            const raw = sessionStorage.getItem("bayna:onboarding-business")
+            if (!raw) return null
+            sessionStorage.removeItem("bayna:onboarding-business")
+            return JSON.parse(raw)
+        } catch {
+            return null
+        }
+    })
+    const [newBusinessName, setNewBusinessName] = useState(onboarding?.businessName ?? "")
+    const handoff = onboarding?.shopName || onboarding?.city
+        ? {
+              ...EMPTY_PROFILE,
+              name: onboarding.shopName ?? "",
+              city: onboarding.city ?? "",
+              governorate: onboarding.city ?? "",
+          }
+        : null
     const confirm = useConfirm()
     const toast = useToast()
     const router = useRouter()
@@ -80,20 +106,20 @@ export default function BecomeShopPage() {
         return (
             <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
                 <h1 className="text-xl font-semibold text-zinc-900">
-                    Admin accounts cannot become shops
+                    {t("become.adminTitle")}
                 </h1>
                 <Link
                     href="/admin/dashboard"
                     className="mt-6 inline-flex h-10 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800"
                 >
-                    Go to admin dashboard
+                    {t("become.adminCta")}
                 </Link>
             </div>
         )
     }
 
     if (appStatus === "loading") {
-        return <p className="text-sm text-zinc-500">Loading...</p>
+        return <p className="text-sm text-zinc-500">{t("become.loading")}</p>
     }
 
     // Create the application, or save changes to a pending one
@@ -113,27 +139,27 @@ export default function BecomeShopPage() {
             body: JSON.stringify(payload),
         })
         const data = await res.json()
-        if (!res.ok) return data.error || "Application failed"
+        if (!res.ok) return data.error || t("become.errApply")
 
         if (pending) {
             setApplication(toValues(data.shop))
             setVersion((x) => x + 1)
-            setMessage("Application updated.")
+            setMessage(t("become.updated"))
         } else {
             // Load what was saved, so the pending view shows the real values
             const again = await (await fetch("/api/shop/apply")).json()
             if (again.shop) setApplication(toValues(again.shop))
             setAppStatus("pending")
-            setMessage("Application submitted.")
+            setMessage(t("become.submitted"))
         }
         return null
     }
 
     async function withdraw() {
         const yes = await confirm({
-            title: "Withdraw your application?",
-            message: "Your shop details will be removed from the review queue. You can apply again later.",
-            confirmLabel: "Withdraw",
+            title: t("become.withdrawTitle"),
+            message: t("become.withdrawMsg"),
+            confirmLabel: t("become.withdrawConfirm"),
             tone: "danger",
         })
         if (!yes) return
@@ -145,10 +171,10 @@ export default function BecomeShopPage() {
                 setMessage("")
                 setVersion((x) => x + 1)
                 setAppStatus("none")
-                toast.success("Application withdrawn", { description: "You can apply again whenever you like." })
+                toast.success(t("become.withdrawn"), { description: t("become.withdrawnDesc") })
             } else {
                 const data = await res.json()
-                setMessage(data.error || "Could not withdraw")
+                setMessage(data.error || t("become.errWithdraw"))
             }
         } finally {
             setWithdrawing(false)
@@ -163,12 +189,10 @@ export default function BecomeShopPage() {
         <div className="max-w-3xl space-y-6">
             {pending ? (
                 <div className="rounded-xl border border-amber-100 bg-amber-50 p-6">
-                    <h1 className="text-xl font-semibold text-amber-900">Application pending</h1>
+                    <h1 className="text-xl font-semibold text-amber-900">{t("become.pendingTitle")}</h1>
                     <p className="mt-2 text-sm text-amber-800">
-                        Your application is waiting for admin approval. You can still correct your details below, or withdraw it.
-                        {another
-                            ? " You will see the shop in your shop switcher once it is approved. Your other shops keep working."
-                            : " You will get access to your shop dashboard once it is approved."}
+                        {t("become.pendingBody1")}
+                        {another ? t("become.pendingBody2") : t("become.pendingBody2b")}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-3">
                         <button
@@ -177,29 +201,27 @@ export default function BecomeShopPage() {
                             disabled={withdrawing}
                             className="h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                         >
-                            {withdrawing ? "Withdrawing..." : "Withdraw application"}
+                            {withdrawing ? t("become.withdrawing") : t("become.withdraw")}
                         </button>
                         <Link
                             href={another ? "/shop" : "/profile"}
                             className="inline-flex h-10 items-center rounded-lg border border-amber-200 bg-white px-4 text-sm font-medium text-amber-900 hover:bg-amber-50"
                         >
-                            {another ? "Back to my shop" : "Back to profile"}
+                            {another ? t("become.backShop") : t("become.backProfile")}
                         </Link>
                     </div>
                 </div>
             ) : (
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-                        {another ? "Create a new shop" : "Open your shop"}
+                        {another ? t("become.newShop") : t("become.openShop")}
                     </h1>
                     <p className="mt-1 text-sm text-zinc-500">
-                        {another
-                            ? "Add another shop to your account. An admin reviews it before you can list products. Your other shops keep working, and you switch between them from the shop menu."
-                            : "Submit your shop details. An admin will review and approve your application before you can list products."}
+                        {another ? t("become.newShopBody") : t("become.openShopBody")}
                     </p>
                     {another && (
                         <Link href="/shop" className="mt-3 inline-block text-sm text-zinc-500 hover:text-zinc-900">
-                            ← Back to my shop
+                            {t("become.backLink")}
                         </Link>
                     )}
                 </div>
@@ -211,9 +233,9 @@ export default function BecomeShopPage() {
 
             {!pending && businesses.length > 0 && (
                 <fieldset className="rounded-xl border border-zinc-200 bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-zinc-900">Which business is this shop part of?</legend>
+                    <legend className="px-1 text-base font-semibold text-zinc-900">{t("become.bizQuestion")}</legend>
                     <p className="mt-1 text-sm text-zinc-500">
-                        Shops of the same business share its owners, legal details and plan.
+                        {t("become.bizHint")}
                     </p>
                     <div className="mt-3 space-y-2">
                         {businesses.map((b) => (
@@ -226,7 +248,7 @@ export default function BecomeShopPage() {
                                     onChange={() => setBusinessChoice(b.id)}
                                     className="h-4 w-4 accent-zinc-900"
                                 />
-                                Add to <span className="font-medium">{b.name}</span>
+                                {t("become.addTo")} <span className="font-medium">{b.name}</span>
                             </label>
                         ))}
                         <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-800">
@@ -238,7 +260,7 @@ export default function BecomeShopPage() {
                                 onChange={() => setBusinessChoice("new")}
                                 className="h-4 w-4 accent-zinc-900"
                             />
-                            A separate business (new company)
+                            {t("become.separateBiz")}
                         </label>
                     </div>
                 </fieldset>
@@ -246,16 +268,16 @@ export default function BecomeShopPage() {
 
             {!pending && (businesses.length === 0 || businessChoice === "new") && (
                 <fieldset className="rounded-xl border border-zinc-200 bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-zinc-900">Your business</legend>
+                    <legend className="px-1 text-base font-semibold text-zinc-900">{t("become.yourBiz")}</legend>
                     <p className="mt-1 text-sm text-zinc-500">
-                        The company behind the shop. It owns your shops, holds your legal and billing details and your plan. Leave it empty to use the shop name; you can rename it later in the Business area.
+                        {t("become.yourBizHint")}
                     </p>
                     <input
                         type="text"
                         maxLength={100}
                         value={newBusinessName}
                         onChange={(e) => setNewBusinessName(e.target.value)}
-                        placeholder="Business name, e.g. Ben Salah Trading SARL"
+                        placeholder={t("become.bizPlaceholder")}
                         className="mt-3 h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900"
                     />
                 </fieldset>
@@ -263,8 +285,8 @@ export default function BecomeShopPage() {
 
             <ShopProfileForm
                 key={version}
-                initial={application ?? EMPTY_PROFILE}
-                submitLabel={pending ? "Save changes" : another ? "Submit shop for review" : "Submit application"}
+                initial={application ?? handoff ?? EMPTY_PROFILE}
+                submitLabel={pending ? t("become.saveChanges") : another ? t("become.submitShop") : t("become.submitApp")}
                 onSubmit={save}
             />
         </div>

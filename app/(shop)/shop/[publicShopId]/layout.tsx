@@ -1,10 +1,11 @@
 import { Suspense } from "react"
-import Navbar from "@/components/Navbar"
-import AppSidebar from "@/components/shell/AppSidebar"
-import ShopSwitcherLoader from "@/components/shop/ShopSwitcherLoader"
+import WorkspaceBar from "@/components/shell/WorkspaceBar"
+import BackofficeSidebar from "@/components/shell/BackofficeSidebar"
+import AppShell from "@/components/shell/AppShell"
+import WorkspaceSwitcherLoader from "@/components/backoffice/WorkspaceSwitcherLoader"
+import { backofficeGroups, type BusinessNavPerm } from "@/lib/backoffice/sidebar-nav"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { visibleSections } from "@/lib/shops/shop-sections"
-import { shopNavGroups } from "@/lib/shops/shop-nav"
 import { auth } from "@/auth"
 import { loadAccess } from "@/lib/access/load"
 import { can, effective, has } from "@/lib/access/evaluate"
@@ -21,15 +22,15 @@ export default function ShopLayout({
     params: Params
 }) {
     return (
-        <div className="min-h-screen bg-zinc-50">
+        <div className="min-h-screen bg-[#F1EEE5]">
             <Suspense
                 fallback={
-                    <>
-                        <div className="h-14 border-b border-zinc-200 bg-white/80" />
-                        <div className="flex">
-                            <div className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white md:block" />
-                            <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">
-                                <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)] space-y-4">
+                    <div className="flex h-screen flex-col overflow-hidden min-[720px]:flex-row">
+                        <div className="hidden h-screen w-[272px] shrink-0 bg-[#0A2A30] min-[720px]:block" />
+                        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                            <div className="h-16 shrink-0 border-b border-[#DAD4C6] bg-white" />
+                            <div className="flex-1 overflow-y-auto bg-[#F1EEE5]">
+                                <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-8 sm:max-w-5xl md:max-w-6xl lg:max-w-7xl xl:max-w-screen-xl 2xl:max-w-screen-2xl">
                                 <div className="h-8 w-56 animate-pulse rounded bg-zinc-200" />
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
@@ -37,9 +38,9 @@ export default function ShopLayout({
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
                                 </div>
                                 </div>
-                            </main>
+                            </div>
                         </div>
-                    </>
+                    </div>
                 }
             >
                 <ShopShell params={params}>{children}</ShopShell>
@@ -70,35 +71,59 @@ async function ShopShell({ params, children }: { params: Params; children: React
         ? await prisma.orderShop.count({ where: { shopId: shop.id, status: "REQUESTED" } })
         : 0
 
-    // The business layer shows up as one link, and only for people holding business-level roles —
-    // pointed at this shop's own business, not whichever one the picker last chose
-    const canBusiness =
-        live && !!access && can(access.assignments, "business.profile.view", { businessId: shop.businessId })
-    const businessPublicId = canBusiness
-        ? (await prisma.business.findUnique({ where: { id: shop.businessId }, select: { publicBusinessId: true } }))?.publicBusinessId
-        : null
+    // The business the sidebar's Business group links into, and what this person may do there.
+    // Pointed at this shop's own business, not whichever one the picker last chose.
+    const business = await prisma.business.findUnique({
+        where: { id: shop.businessId },
+        select: { name: true, publicBusinessId: true },
+    })
+    const biz = (k: string) => live && !!access && can(access.assignments, k, { businessId: shop.businessId })
+    const businessPerms: Record<BusinessNavPerm, boolean> = {
+        shops: biz("business.shop.create") || biz("business.shop.change_status") || biz("business.profile.view"),
+        team: biz("business.team.view"),
+        roles: biz("business.role.view"),
+        subscription: biz("billing.subscription.view"),
+        profile: biz("business.profile.view"),
+        activity: biz("activity.log.view"),
+    }
 
-    const groups = shopNavGroups(sections, publicShopId, pendingOrders)
-    const footer = canBusiness
-        ? [{ href: businessPublicId ? `/businesses/${businessPublicId}` : "/business", label: "Business settings" }]
-        : []
+    const groups = backofficeGroups({
+        context: "shop",
+        shopPublicId: publicShopId,
+        businessPublicId: business?.publicBusinessId ?? null,
+        shopSections: sections,
+        businessPerms,
+    })
+
+    const navItems = groups.flatMap((g) => g.items).flatMap((i) => (i.path ? [{ href: i.path, label: i.label, exact: i.exact }] : []))
 
     return (
-        <>
-            <Navbar
-                shopSections={sections.map((s) => ({ key: s.key, label: s.label }))}
-                ordersBadge={pendingOrders}
-            />
-            <div className="flex">
-                <AppSidebar
+        <AppShell
+            sidebar={
+                <BackofficeSidebar
+                    shopName={shop.name}
+                    companyName={business?.name ?? ""}
+                    ordersBadge={pendingOrders}
+                    basePath={`/shop/${publicShopId}`}
+                    switcher={
+                        <Suspense fallback={<div className="h-[62px] animate-pulse rounded-[10px]" />}>
+                            <WorkspaceSwitcherLoader />
+                        </Suspense>
+                    }
                     groups={groups}
-                    top={<ShopSwitcherLoader publicShopId={publicShopId} />}
-                    footer={footer}
                 />
-                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">
-                    <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)]">{children}</div>
-                </main>
-            </div>
-        </>
+            }
+            bar={
+                <WorkspaceBar
+                    companyName={business?.name ?? ""}
+                    shopName={shop.name}
+                    userName={session?.user?.name ?? null}
+                    userEmail={session?.user?.email ?? null}
+                    navItems={navItems}
+                />
+            }
+        >
+            {children}
+        </AppShell>
     )
 }

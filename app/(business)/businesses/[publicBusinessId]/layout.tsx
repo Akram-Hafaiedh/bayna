@@ -1,16 +1,24 @@
 import { Suspense } from "react"
-import Navbar from "@/components/Navbar"
-import AppSidebar from "@/components/shell/AppSidebar"
-import BusinessSwitcherLoader from "@/components/business/BusinessSwitcherLoader"
+import WorkspaceBar from "@/components/shell/WorkspaceBar"
+import BackofficeSidebar from "@/components/shell/BackofficeSidebar"
+import AppShell from "@/components/shell/AppShell"
+import WorkspaceSwitcherLoader from "@/components/backoffice/WorkspaceSwitcherLoader"
+import { backofficeGroups, type BusinessNavPerm } from "@/lib/backoffice/sidebar-nav"
 import { requireBusinessArea } from "@/lib/businesses/business-auth"
 import { businessCan } from "@/lib/access/page"
-import type { SidebarGroup } from "@/components/shell/AppSidebar"
+import { effective, has } from "@/lib/access/evaluate"
+import { pickActiveShop } from "@/lib/access/active-shop"
+import { readActiveShopHint } from "@/lib/access/active-cookie"
+import { visibleSections } from "@/lib/shops/shop-sections"
+import { prisma } from "@/lib/prisma"
+import { auth } from "@/auth"
+import type { ShopPermission } from "@/lib/access/catalogue"
 
 type Params = Promise<{ publicBusinessId: string }>
 
-// The Business area: the company behind the shops — legal profile, subscription, the
-// company-level team and roles, and the list of shops. Running a shop itself (orders,
-// products, stock, its own team) always happens in the shop area, /shop/[publicShopId].
+// The back office: one sidebar for the whole product. Business pages live under
+// /businesses/[publicBusinessId]; shop-scoped entries point at the person's current
+// shop inside this business (or at its Shops page when there is none to open).
 export default function BusinessLayout({
     children,
     params,
@@ -19,15 +27,15 @@ export default function BusinessLayout({
     params: Params
 }) {
     return (
-        <div className="min-h-screen bg-zinc-50">
+        <div className="min-h-screen bg-[#F1EEE5]">
             <Suspense
                 fallback={
-                    <>
-                        <div className="h-14 border-b border-zinc-200 bg-white/80" />
-                        <div className="flex">
-                            <div className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white md:block" />
-                            <main className="min-w-0 flex-1 px-4 py-8 sm:px-6">
-                                <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)] space-y-4">
+                    <div className="flex h-screen flex-col overflow-hidden min-[720px]:flex-row">
+                        <div className="hidden h-screen w-[272px] shrink-0 bg-[#0A2A30] min-[720px]:block" />
+                        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                            <div className="h-16 shrink-0 border-b border-[#DAD4C6] bg-white" />
+                            <div className="flex-1 overflow-y-auto bg-[#F1EEE5]">
+                                <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-8 sm:max-w-5xl md:max-w-6xl lg:max-w-7xl xl:max-w-screen-xl 2xl:max-w-screen-2xl">
                                 <div className="h-8 w-56 animate-pulse rounded bg-zinc-200" />
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
@@ -35,9 +43,9 @@ export default function BusinessLayout({
                                     <div className="h-28 animate-pulse rounded-xl bg-zinc-200" />
                                 </div>
                                 </div>
-                            </main>
+                            </div>
                         </div>
-                    </>
+                    </div>
                 }
             >
                 <BusinessShell params={params}>{children}</BusinessShell>
@@ -46,11 +54,12 @@ export default function BusinessLayout({
     )
 }
 
-// The links need the business named in the URL and the person's permissions, known only at request
-// time. Everything shown here is cosmetic: the pages and API routes check permissions themselves.
+// The links need the business named in the URL, the person's permissions and the
+// current shop — all known only at request time. Everything shown here is cosmetic:
+// the pages and API routes check permissions themselves.
 async function BusinessShell({ params, children }: { params: Params; children: React.ReactNode }) {
     const { publicBusinessId } = await params
-    const { business } = await requireBusinessArea(publicBusinessId)
+    const { business, access } = await requireBusinessArea(publicBusinessId)
     const base = `/businesses/${business.publicBusinessId}`
     const perms = await businessCan(business.id, [
         "business.profile.view",
@@ -62,40 +71,76 @@ async function BusinessShell({ params, children }: { params: Params; children: R
         "activity.log.view",
     ] as const)
 
-    const groups: SidebarGroup[] = [
-        { title: null, links: [{ href: base, label: "Overview" }] },
-    ]
-    const company: SidebarGroup["links"] = []
-    if (perms["business.shop.create"] || perms["business.shop.change_status"] || perms["business.profile.view"]) {
-        company.push({ href: `${base}/shops`, label: "Shops" })
+    const businessPerms: Record<BusinessNavPerm, boolean> = {
+        shops: perms["business.shop.create"] || perms["business.shop.change_status"] || perms["business.profile.view"],
+        team: perms["business.team.view"],
+        roles: perms["business.role.view"],
+        subscription: perms["billing.subscription.view"],
+        profile: perms["business.profile.view"],
+        activity: perms["activity.log.view"],
     }
-    if (perms["business.team.view"]) company.push({ href: `${base}/team`, label: "Team" })
-    if (perms["business.role.view"]) company.push({ href: `${base}/roles`, label: "Roles" })
-    if (company.length > 0) groups.push({ title: "Company", links: company })
 
-    const account: SidebarGroup["links"] = []
-    if (perms["billing.subscription.view"]) account.push({ href: `${base}/subscription`, label: "Subscription" })
-    if (perms["business.profile.view"]) account.push({ href: `${base}/profile`, label: "Company profile" })
-    if (perms["activity.log.view"]) account.push({ href: `${base}/activity`, label: "Activity" })
-    if (account.length > 0) groups.push({ title: "Account", links: account })
+    // The shop shop-scoped entries point at: the remembered one when it belongs to this
+    // business, else the first openable one. Its sections decide what may be linked.
+    const shopIds = access.businessShops[business.id] ?? []
+    const activeShopRowId = pickActiveShop(shopIds, await readActiveShopHint())
+    let currentShop: { publicShopId: string; name: string } | null = null
+    let shopSections: ReturnType<typeof visibleSections> = []
+    let pendingOrders = 0
+    if (activeShopRowId) {
+        const s = await prisma.shop.findUnique({
+            where: { id: activeShopRowId },
+            select: { publicShopId: true, name: true },
+        })
+        if (s) {
+            currentShop = s
+            const eff = effective(access.assignments, { shopId: activeShopRowId, businessId: business.id })
+            const allowed = (k: ShopPermission) => access.status === "ACTIVE" && has(eff, k)
+            shopSections = visibleSections(allowed)
+            if (shopSections.some((x) => x.key === "orders")) {
+                pendingOrders = await prisma.orderShop.count({ where: { shopId: activeShopRowId, status: "REQUESTED" } })
+            }
+        }
+    }
+
+    const groups = backofficeGroups({
+        context: "business",
+        businessPublicId: business.publicBusinessId,
+        shopPublicId: currentShop?.publicShopId ?? null,
+        shopSections,
+        businessPerms,
+    })
+
+    const session = await auth()
+    const navItems = groups.flatMap((g) => g.items).flatMap((i) => (i.path ? [{ href: i.path, label: i.label, exact: i.exact }] : []))
 
     return (
-        <>
-            <Navbar />
-            <div className="flex">
-                <AppSidebar
-                    groups={groups}
-                    top={
-                        <Suspense fallback={<div className="h-8 w-full animate-pulse rounded-lg bg-zinc-100" />}>
-                            <BusinessSwitcherLoader publicBusinessId={business.publicBusinessId} />
+        <AppShell
+            sidebar={
+                <BackofficeSidebar
+                    shopName={currentShop?.name ?? business.name}
+                    companyName={currentShop ? business.name : ""}
+                    ordersBadge={pendingOrders}
+                    basePath={base}
+                    switcher={
+                        <Suspense fallback={<div className="h-[62px] animate-pulse rounded-[10px]" />}>
+                            <WorkspaceSwitcherLoader />
                         </Suspense>
                     }
-                    footer={[{ href: "/", label: "Back to the marketplace" }]}
+                    groups={groups}
                 />
-                <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">
-                    <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)]">{children}</div>
-                </main>
-            </div>
-        </>
+            }
+            bar={
+                <WorkspaceBar
+                    companyName={business.name}
+                    shopName={currentShop?.name ?? null}
+                    userName={session?.user?.name ?? null}
+                    userEmail={session?.user?.email ?? null}
+                    navItems={navItems}
+                />
+            }
+        >
+            {children}
+        </AppShell>
     )
 }

@@ -50,6 +50,7 @@ const ADMIN_LINKS: { title: string | null; links: AdminLink[] }[] = [
             { href: "/admin/shops", label: "Shops", anyOf: ["shop.record.view", "shop.application.view"] },
             { href: "/admin/users", label: "Users", anyOf: ["user.account.view"] },
             { href: "/admin/staff", label: "Staff", anyOf: ["access.assignment.view", "access.role.view"] },
+            { href: "/admin/billing", label: "Billing", anyOf: ["billing.invoice.view"] },
         ],
     },
     {
