@@ -7,6 +7,7 @@ import { GOVERNORATES, findGovernorate } from "@/lib/shared/governorates"
 import { formatPhone } from "@/lib/shops/shop-input"
 import type { LatLng } from "@/lib/shared/geo"
 import LocationPicker, { type PinSource } from "@/components/map/LocationPicker"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 
 export type ProfileValues = {
     name: string
@@ -77,6 +78,7 @@ function Field({ title, required, hint, children }: { title: string; required?: 
 }
 
 export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice, disabled, wide, children }: Props) {
+    const { t } = useAccountLocale()
     const [v, setV] = useState<ProfileValues>({
         ...initial,
         phone: initial.phone ? formatPhone(initial.phone) : "",
@@ -142,7 +144,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             const message = await onSubmit(body)
             if (message) setError(message)
         } catch {
-            setError("Something went wrong")
+            setError(t("shopform.errGeneric"))
         } finally {
             setSaving(false)
         }
@@ -160,24 +162,24 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
     return (
         <form onSubmit={submit} className={form}>
             <section className={`${card} ${shopPlace}`}>
-                <h2 className="text-base font-semibold text-zinc-900">Your shop</h2>
-                <Field title="Shop name" required>
-                    <input required disabled={disabled} type="text" maxLength={120} placeholder="e.g. Auto Parts Sousse" value={v.name} onChange={(e) => set("name", e.target.value)} className={input} />
+                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.yourShop")}</h2>
+                <Field title={t("shopform.name")} required>
+                    <input required disabled={disabled} type="text" maxLength={120} placeholder={t("shopform.namePh")} value={v.name} onChange={(e) => set("name", e.target.value)} className={input} />
                 </Field>
-                <Field title="Description" hint="What you sell and what makes your shop different. Customers see this.">
-                    <textarea rows={4} disabled={disabled} maxLength={2000} placeholder="What do you sell?" value={v.description} onChange={(e) => set("description", e.target.value)} className={`${input} h-auto py-2.5 resize-none`} />
+                <Field title={t("shopform.desc")} hint={t("shopform.descHint")}>
+                    <textarea rows={4} disabled={disabled} maxLength={2000} placeholder={t("shopform.descPh")} value={v.description} onChange={(e) => set("description", e.target.value)} className={`${input} h-auto py-2.5 resize-none`} />
                 </Field>
             </section>
 
             <div className={`space-y-6 ${contactPlace}`}>
                 <section className={card}>
-                    <h2 className="text-base font-semibold text-zinc-900">Contact</h2>
+                    <h2 className="text-base font-semibold text-zinc-900">{t("shopform.contact")}</h2>
                     <div className={`grid gap-4 ${wide ? "sm:grid-cols-2 lg:grid-cols-1" : "sm:grid-cols-2"}`}>
-                        <Field title="Phone" required hint="Tunisian number, for example 20 123 456">
-                            <input required disabled={disabled} type="tel" placeholder="+216 20 123 456" value={v.phone} onChange={(e) => set("phone", e.target.value)} className={input} />
+                        <Field title={t("shopform.phone")} required hint={t("shopform.phoneHint")}>
+                            <input required disabled={disabled} type="tel" placeholder={t("shopform.phonePh")} value={v.phone} onChange={(e) => set("phone", e.target.value)} className={input} />
                         </Field>
-                        <Field title="WhatsApp" hint="Optional. Leave empty if it is the same number.">
-                            <input disabled={disabled} type="tel" placeholder="+216 20 123 456" value={v.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} className={input} />
+                        <Field title={t("shopform.whatsapp")} hint={t("shopform.whatsappHint")}>
+                            <input disabled={disabled} type="tel" placeholder={t("shopform.whatsappPh")} value={v.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} className={input} />
                         </Field>
                     </div>
                 </section>
@@ -185,11 +187,11 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             </div>
 
             <section className={`${card} ${locationPlace}`}>
-                <h2 className="text-base font-semibold text-zinc-900">Location</h2>
+                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.location")}</h2>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field title="Governorate" required>
+                    <Field title={t("shopform.governorate")} required>
                         <select required disabled={disabled} value={v.governorate} onChange={(e) => chooseGovernorate(e.target.value)} className={input}>
-                            <option value="">Select...</option>
+                            <option value="">{t("shopform.selectGov")}</option>
                             {GOVERNORATES.map((g) => (
                                 <option key={g.name} value={g.name}>
                                     {g.name}
@@ -197,26 +199,26 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
                             ))}
                         </select>
                     </Field>
-                    <Field title="City" required>
-                        <input required disabled={disabled} type="text" maxLength={80} placeholder="e.g. Sousse" value={v.city} onChange={(e) => set("city", e.target.value)} className={input} />
+                    <Field title={t("shopform.city")} required>
+                        <input required disabled={disabled} type="text" maxLength={80} placeholder={t("shopform.cityPh")} value={v.city} onChange={(e) => set("city", e.target.value)} className={input} />
                     </Field>
                 </div>
-                <Field title="Address" hint="Street, building, landmark">
-                    <input disabled={disabled} type="text" maxLength={200} placeholder="Street, building..." value={v.address} onChange={(e) => set("address", e.target.value)} className={input} />
+                <Field title={t("shopform.address")} hint={t("shopform.addressHint")}>
+                    <input disabled={disabled} type="text" maxLength={200} placeholder={t("shopform.addressPh")} value={v.address} onChange={(e) => set("address", e.target.value)} className={input} />
                 </Field>
                 <div className="space-y-1.5">
-                    <p className={label}>Pin your shop on the map</p>
+                    <p className={label}>{t("shopform.pinTitle")}</p>
                     <LocationPicker centre={centre} pin={pin} searchText={searchText} onChange={placePin} disabled={disabled} />
                     {pin && !pinTouched && v.locationSource === "LOOKUP" && (
                         <p className="text-xs text-amber-700">
-                            This is only the centre of the governorate. Move the pin onto your shop so customers can find you.
+                            {t("shopform.pinHint")}
                         </p>
                     )}
                 </div>
             </section>
 
             <section className={card}>
-                <h2 className="text-base font-semibold text-zinc-900">Delivery</h2>
+                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.delivery")}</h2>
                 <label className="flex items-start gap-3">
                     <input
                         type="checkbox"
@@ -226,13 +228,13 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
                         className="mt-0.5 h-4 w-4 rounded border-zinc-300"
                     />
                     <span>
-                        <span className="block text-sm font-medium text-zinc-800">We deliver to customers</span>
-                        <span className="block text-xs text-zinc-500">Buyers can choose delivery instead of pickup. You confirm each order before it counts.</span>
+                        <span className="block text-sm font-medium text-zinc-800">{t("shopform.deliverTitle")}</span>
+                        <span className="block text-xs text-zinc-500">{t("shopform.deliverSub")}</span>
                     </span>
                 </label>
                 {v.offersDelivery && (
                     <div className="space-y-4 border-t border-zinc-100 pt-4">
-                        <Field title="Delivery fee" hint="Flat fee in TND for the whole order. Leave empty for free delivery.">
+                        <Field title={t("shopform.deliveryFee")} hint={t("shopform.deliveryFeeHint")}>
                             <input
                                 disabled={disabled}
                                 type="number"
@@ -245,7 +247,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
                                 className={`${input} sm:max-w-40`}
                             />
                         </Field>
-                        <Field title="Governorates you deliver to" hint="Pick at least one. Customers outside these areas can still pick up.">
+                        <Field title={t("shopform.deliveryGovs")} hint={t("shopform.deliveryGovsHint")}>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                 {GOVERNORATES.map((g) => {
                                     const checked = v.deliveryGovernorates.includes(g.name)
@@ -283,7 +285,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
                 {error && <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>}
 
                 <button type="submit" disabled={saving || disabled} className="h-11 px-5 rounded-lg bg-zinc-900 text-white text-[15px] font-medium hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed">
-                    {saving ? "Saving..." : submitLabel}
+                    {saving ? t("shopform.saving") : submitLabel}
                 </button>
             </div>
         </form>

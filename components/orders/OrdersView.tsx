@@ -4,26 +4,29 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from "@/lib/orders/order-status"
+import { ORDER_STATUS_TONE, type OrderStatusValue } from "@/lib/orders/order-status"
+import { formatMoney } from "@/lib/money"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 
 type OrderRow = {
     id: string
     number: number
-    status: keyof typeof ORDER_STATUS_LABEL
+    status: OrderStatusValue
     totalTtc: number
     createdAt: string
     shops: { name: string; status: string }[]
 }
 
 const TONE_CLASS: Record<string, string> = {
-    amber: "bg-amber-50 text-amber-700",
-    green: "bg-emerald-50 text-emerald-700",
-    zinc: "bg-zinc-100 text-zinc-600",
+    amber: "bg-[#F5EBD8] text-[#8A6A1F]",
+    green: "bg-[#E3F0E4] text-[#2E6B3A]",
+    zinc: "bg-[#EFEAE0] text-[#5B6D6B]",
     red: "bg-red-50 text-red-600",
 }
 
 export default function OrdersView() {
     const router = useRouter()
+    const { lang, t } = useAccountLocale()
     const [orders, setOrders] = useState<OrderRow[] | null>(null)
     const [error, setError] = useState("")
 
@@ -36,19 +39,19 @@ export default function OrdersView() {
                 }
                 const json = await res.json()
                 if (res.ok) setOrders(json.orders)
-                else setError(json.error || "Could not load orders")
+                else setError(json.error || t("orders.loadError"))
             })
-            .catch(() => setError("Could not load orders"))
-    }, [router])
+            .catch(() => setError(t("orders.loadError")))
+    }, [router, t])
 
-    if (error) return <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>
-    if (!orders) return <p className="text-sm text-zinc-500">Loading...</p>
+    if (error) return <div className="rounded-[10px] border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</div>
+    if (!orders) return <p className="text-sm text-[#8A9794]">{t("orders.loading")}</p>
     if (orders.length === 0)
         return (
-            <div className="rounded-xl border border-zinc-200 bg-white p-10 text-center">
-                <p className="text-sm text-zinc-500">No orders yet.</p>
-                <Link href="/search" className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800">
-                    Find products
+            <div className="rounded-[14px] border border-[#DAD4C6] bg-white p-10 text-center">
+                <p className="text-sm text-[#5B6D6B]">{t("orders.empty")}</p>
+                <Link href="/search" className="mt-4 inline-block h-11 rounded-[10px] bg-[#0E4F57] px-5 text-sm font-semibold text-white hover:bg-[#0A3A41]">
+                    {t("orders.findProducts")}
                 </Link>
             </div>
         )
@@ -59,21 +62,21 @@ export default function OrdersView() {
                 <li key={o.id}>
                     <Link
                         href={`/orders/${o.id}`}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-5 py-4 transition hover:border-zinc-300"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#DAD4C6] bg-white px-5 py-4 transition hover:border-[#0E4F57]/40 hover:bg-[#FBFAF6]"
                     >
                         <div className="min-w-0">
-                            <p className="text-sm font-semibold text-zinc-900">
-                                Order #{o.number} <span className="font-normal text-zinc-400">· {new Date(o.createdAt).toLocaleDateString()}</span>
+                            <p className="text-sm font-semibold text-[#0A2A30]">
+                                Order #{o.number} <span className="font-normal text-[#8A9794]">· {new Date(o.createdAt).toLocaleDateString(lang === "ar" ? "ar-TN" : lang === "fr" ? "fr-FR" : "en-GB")}</span>
                             </p>
-                            <p className="mt-0.5 truncate text-xs text-zinc-500">
+                            <p className="mt-0.5 truncate text-xs text-[#5B6D6B]">
                                 {o.shops.map((s) => s.name).join(", ")}
                             </p>
                         </div>
                         <div className="flex items-center gap-3">
-                            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${TONE_CLASS[ORDER_STATUS_TONE[o.status]] ?? "bg-zinc-100 text-zinc-600"}`}>
-                                {ORDER_STATUS_LABEL[o.status]}
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${TONE_CLASS[ORDER_STATUS_TONE[o.status]] ?? "bg-[#EFEAE0] text-[#5B6D6B]"}`}>
+                                {ORDER_STATUS_TONE[o.status] ? t(`orders.status.${o.status}`) : o.status}
                             </span>
-                            <span className="text-sm font-medium text-zinc-900">{o.totalTtc.toFixed(3)} TND</span>
+                            <span className="font-account-mono text-sm font-medium text-[#0A2A30]">{formatMoney(o.totalTtc, true)}</span>
                         </div>
                     </Link>
                 </li>

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { formatMoney } from "@/lib/money"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 import type { Unit } from "@/app/generated/prisma/enums"
 
 type Line = {
@@ -26,16 +28,11 @@ type Line = {
 
 type Cart = { lines: Line[]; totalTtc: number; count: number }
 
-const REASON_LABEL: Record<string, string> = {
-    removed: "No longer listed",
-    unavailable: "Not for sale anymore",
-    price_check: "Price being confirmed",
-    shop_unavailable: "Shop not open",
-    out_of_stock: "Out of stock",
-}
+const REASONS = ["removed", "unavailable", "price_check", "shop_unavailable", "out_of_stock"] as const
 
 export default function CartView() {
     const router = useRouter()
+    const { t } = useAccountLocale()
     const [cart, setCart] = useState<Cart | null>(null)
     const [error, setError] = useState("")
     const [busy, setBusy] = useState<string | null>(null)
@@ -49,10 +46,10 @@ export default function CartView() {
                 }
                 const json = await res.json()
                 if (res.ok) setCart(json)
-                else setError(json.error || "Could not load the cart")
+                else setError(json.error || t("cart.loadError"))
             })
-            .catch(() => setError("Could not load the cart"))
-    }, [router])
+            .catch(() => setError(t("cart.loadError")))
+    }, [router, t])
 
     async function update(productId: string, quantity: number | null) {
         if (!productId || busy) return
@@ -65,23 +62,23 @@ export default function CartView() {
                 body: JSON.stringify({ productId, ...(quantity === null ? {} : { quantity }) }),
             })
             const json = await res.json().catch(() => ({}))
-            if (!res.ok) setError(json.error || "Could not update the cart")
+            if (!res.ok) setError(json.error || t("cart.updateError"))
             else setCart(json)
         } catch {
-            setError("Could not update the cart")
+            setError(t("cart.updateError"))
         } finally {
             setBusy(null)
         }
     }
 
-    if (error && !cart) return <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>
-    if (!cart) return <p className="text-sm text-zinc-500">Loading...</p>
+    if (error && !cart) return <div className="rounded-[10px] bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>
+    if (!cart) return <p className="text-sm text-[#5B6D6B]">{t("common.loading")}</p>
     if (cart.lines.length === 0)
         return (
-            <div className="rounded-xl border border-zinc-200 bg-white p-10 text-center">
-                <p className="text-sm text-zinc-500">Your cart is empty.</p>
-                <Link href="/search" className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800">
-                    Browse products
+            <div className="rounded-[14px] border border-[#DAD4C6] bg-white p-10 text-center">
+                <p className="text-sm text-[#5B6D6B]">{t("cart.empty")}</p>
+                <Link href="/search" className="mt-4 inline-block rounded-[10px] bg-[#0E4F57] px-4 py-2 text-sm font-medium text-white hover:bg-[#0A3A41]">
+                    {t("cart.browse")}
                 </Link>
             </div>
         )
@@ -89,7 +86,7 @@ export default function CartView() {
     // Group by shop for display
     const shops = new Map<string, { name: string; lines: Line[] }>()
     for (const l of cart.lines) {
-        const key = l.shopName ?? "Unknown shop"
+        const key = l.shopName ?? t("cart.unknownShop")
         const g = shops.get(key) ?? { name: key, lines: [] }
         g.lines.push(l)
         shops.set(key, g)
@@ -100,22 +97,22 @@ export default function CartView() {
             {[...shops.entries()].map(([key, g]) => {
                 const subtotal = g.lines.reduce((s, l) => s + (l.priceTtc ?? 0) * l.quantity, 0)
                 return (
-                    <section key={key} className="rounded-xl border border-zinc-200 bg-white">
-                        <header className="border-b border-zinc-100 px-5 py-3">
-                            <h2 className="text-sm font-semibold text-zinc-900">{g.name}</h2>
+                    <section key={key} className="rounded-[14px] border border-[#DAD4C6] bg-white">
+                        <header className="border-b border-[#EFEAE0] px-5 py-3">
+                            <h2 className="text-sm font-semibold text-[#0A2A30]">{g.name}</h2>
                         </header>
-                        <ul className="divide-y divide-zinc-100">
+                        <ul className="divide-y divide-[#EFEAE0]">
                             {g.lines.map((l) => {
                                 const unit = l.unit ? (UNIT_LABELS[l.unit as Unit] ?? l.unit) : ""
                                 return (
                                     <li key={l.productId ?? l.name} className="flex flex-wrap items-center gap-3 px-5 py-3">
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-medium text-zinc-900">{l.nameAr ?? l.name}</p>
-                                            <p className="text-xs text-zinc-500">
-                                                {l.priceTtc != null ? `${l.priceTtc.toFixed(3)} TND` : "—"} / {unit}
+                                            <p className="text-sm font-medium text-[#0A2A30]">{l.nameAr ?? l.name}</p>
+                                            <p className="text-xs text-[#5B6D6B]">
+                                                {l.priceTtc != null ? formatMoney(l.priceTtc, true) : "—"} / {unit}
                                                 {l.unavailableReason && (
                                                     <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-red-600">
-                                                        {REASON_LABEL[l.unavailableReason] ?? l.unavailableReason}
+                                                        {(REASONS as readonly string[]).includes(l.unavailableReason) ? t(`cart.reason.${l.unavailableReason}`) : l.unavailableReason}
                                                     </span>
                                                 )}
                                             </p>
@@ -132,15 +129,15 @@ export default function CartView() {
                                                         const n = Math.floor(Number(e.target.value))
                                                         if (n >= 1) void update(l.productId!, n)
                                                     }}
-                                                    className="h-9 w-16 rounded-lg border border-zinc-300 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
-                                                    aria-label="Quantity"
+                                                    className="h-9 w-16 rounded-[10px] border border-[#D3CCBB] px-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0E4F57]/20"
+                                                    aria-label={t("cart.quantity")}
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => void update(l.productId!, null)}
-                                                    className="text-xs text-zinc-500 underline hover:text-red-600"
+                                                    className="text-xs text-[#5B6D6B] underline hover:text-red-600"
                                                 >
-                                                    Remove
+                                                    {t("cart.remove")}
                                                 </button>
                                             </span>
                                         ) : (
@@ -149,37 +146,37 @@ export default function CartView() {
                                                 onClick={() => void update(l.productId!, null)}
                                                 className="text-xs text-red-600 underline"
                                             >
-                                                Remove
+                                                {t("cart.remove")}
                                             </button>
                                         )}
-                                        <span className="w-24 text-right text-sm font-medium text-zinc-900">
-                                            {l.priceTtc != null ? `${(l.priceTtc * l.quantity).toFixed(3)} TND` : "—"}
+                                        <span className="w-24 text-right text-sm font-medium text-[#0A2A30]">
+                                            {l.priceTtc != null ? formatMoney(l.priceTtc * l.quantity, true) : "—"}
                                         </span>
                                     </li>
                                 )
                             })}
                         </ul>
                         <footer className="flex items-center justify-between px-5 py-3 text-sm">
-                            <span className="text-zinc-500">Subtotal (before delivery)</span>
-                            <span className="font-semibold text-zinc-900">{subtotal.toFixed(3)} TND</span>
+                            <span className="text-[#5B6D6B]">{t("cart.subtotal")}</span>
+                            <span className="font-semibold text-[#0A2A30]">{formatMoney(subtotal, true)}</span>
                         </footer>
                     </section>
                 )
             })}
 
-            {error && <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>}
+            {error && <div className="rounded-[10px] bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>}
 
-            <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="flex items-center justify-between rounded-[14px] border border-[#DAD4C6] bg-white p-5">
                 <div>
-                    <p className="text-sm text-zinc-500">Estimated total</p>
-                    <p className="text-xl font-semibold text-zinc-900">{cart.totalTtc.toFixed(3)} TND</p>
-                    <p className="text-xs text-zinc-500">plus delivery fees where you choose delivery</p>
+                    <p className="text-sm text-[#5B6D6B]">{t("cart.estimated")}</p>
+                    <p className="text-xl font-semibold text-[#0A2A30]">{formatMoney(cart.totalTtc, true)}</p>
+                    <p className="text-xs text-[#5B6D6B]">{t("cart.deliveryNote")}</p>
                 </div>
                 <Link
                     href="/checkout"
-                    className="inline-flex h-11 items-center rounded-lg bg-zinc-900 px-6 text-sm font-medium text-white hover:bg-zinc-800"
+                    className="inline-flex h-11 items-center rounded-[10px] bg-[#0E4F57] px-6 text-sm font-medium text-white hover:bg-[#0A3A41]"
                 >
-                    Checkout
+                    {t("cart.checkout")}
                 </Link>
             </div>
         </div>
