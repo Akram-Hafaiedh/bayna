@@ -93,6 +93,7 @@ export const PLATFORM_PERMISSIONS = {
     "impersonation.session": ["start_readonly", "start_write", "end_any", "view"],
     "finance.commission": ["view", "manage"],
     "finance.payout": ["view", "manage"],
+    "billing.invoice": ["view", "manage"],
     "analytics.dashboard": ["view"],
     "analytics.report": ["export"],
     "notification.broadcast": ["send"],

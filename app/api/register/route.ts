@@ -16,6 +16,8 @@ export async function POST(req: Request) {
 
         const body = await req.json()
         const { password, name } = body
+        // Optional mobile number, stored on the account for order alerts (no SMS verification yet)
+        const phone = typeof body.phone === "string" && body.phone.trim() ? body.phone.trim().slice(0, 30) : null
 
         const parsedEmail = parseEmail(body.email)
         if (!parsedEmail.ok) {
@@ -67,6 +69,7 @@ export async function POST(req: Request) {
                 data: {
                     email,
                     name: name || null,
+                    phone,
                     password: hashedPassword,
                     role: Role.CLIENT,
                     termsAcceptedAt: new Date(),

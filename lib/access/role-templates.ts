@@ -102,7 +102,7 @@ const DEFS: Def[] = [
         name: "Finance",
         description: "Commissions, payouts, order totals and analytics.",
         scope: "PLATFORM",
-        include: ["finance.*", "order.request.view_all", "analytics.*"],
+        include: ["finance.*", "billing.invoice.*", "order.request.view_all", "analytics.*"],
     },
     {
         id: "AUDITOR",

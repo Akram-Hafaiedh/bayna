@@ -10,6 +10,27 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Account area color tokens */
+  --color-ink: #0A2A30;
+  --color-teal: #0E4F57;
+  --color-amber: #E9A23B;
+  --color-mint: #7CC6CC;
+  --color-muted: #5B6D6B;
+  --color-line: #DAD4C6;
+  --color-card: #FBFAF6;
+  --color-warm: #F1EEE5;
+  --color-focus-ring: #DCEBEA;
+  --color-input-line: #CFC8B8;
+  --color-row-line: #ECE7DA;
+  --color-danger: #A3231B;
+  --color-amber-card: #FFF8E8;
+  --color-amber-card-line: #EBD7A6;
+  --color-badge-ok-bg: #E1F4E8;
+  --color-badge-ok-text: #0E5C34;
+  --color-badge-warn-bg: #FFF1D6;
+  --color-badge-warn-text: #7A4A00;
+  --color-badge-mute-bg: #E8E4D8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -44,3 +65,23 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .toast-in, .dialog-fade, .dialog-pop { animation: none; }
 }
+
+/* Account area font mapping */
+.font-account {
+  font-family: var(--font-account-manrope), sans-serif;
+}
+.font-account-title {
+  font-family: var(--font-account-bricolage), sans-serif;
+}
+.font-account-mono {
+  font-family: var(--font-account-plex-mono), monospace;
+}
+.font-account-arabic {
+  font-family: var(--font-account-plex-arabic), sans-serif;
+}
+
+/* RTL support for Arabic */
+[dir="rtl"] .font-account-arabic {
+  direction: rtl;
+}
+
