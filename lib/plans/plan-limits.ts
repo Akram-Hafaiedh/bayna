@@ -8,6 +8,7 @@
 // `limitBlock` returns a message only when limits are switched on (PLAN_LIMITS=on) AND this one is full.
 // Works before the plans are seeded: a missing Plan row falls back to DEFAULT_PLANS.
 import { prisma } from "@/lib/prisma"
+import { effectiveLimit } from "@/lib/billing/addons"
 import {
     DEFAULT_PLANS, FREE_PLAN_KEY, LIMIT_KEYS, defaultPlan, evaluateLimit, limitMessage, limitOf, limitsEnforced,
     parseFeatures, parseLimits, planInForce,
@@ -108,10 +109,12 @@ export async function usageAll(businessId: string): Promise<Record<LimitKey, num
     return Object.fromEntries(entries) as Record<LimitKey, number>
 }
 
-/** Is there room for `adding` more of this? Always answers; says nothing about whether limits are on. */
+/** Is there room for `adding` more of this? Always answers; says nothing about whether limits are on.
+ *  The limit includes confirmed add-ons (extra seats, shops, products) on paid plans. */
 export async function checkLimit(businessId: string, key: LimitKey, adding = 1): Promise<LimitCheck & { planName: string }> {
     const [{ plan }, used] = await Promise.all([planForBusiness(businessId), usageFor(businessId, key)])
-    return { ...evaluateLimit(key, limitOf(plan.limits, key), used, adding), planName: plan.name }
+    const limit = await effectiveLimit(businessId, plan.key, limitOf(plan.limits, key), key)
+    return { ...evaluateLimit(key, limit, used, adding), planName: plan.name }
 }
 
 /** The message to give when this action must be refused, or null when it may go ahead. */

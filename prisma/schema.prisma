@@ -226,6 +226,8 @@ model Business {
   invites           AccessInvite[]
   // The plan this business pays for; none = the free plan (see lib/plans.ts)
   subscription      Subscription?
+  billingInvoices   BillingInvoice[]
+  subscriptionAddOns SubscriptionAddOn[]
 
   purchases Order[]
 }
@@ -825,6 +827,7 @@ model Plan {
   updatedById String?
 
   subscriptions Subscription[]
+  billingInvoices BillingInvoice[]
 }
 
 model Subscription {
@@ -834,6 +837,8 @@ model Subscription {
   planId             String
   plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
   status             SubscriptionStatus @default(ACTIVE)
+  // "monthly" | "yearly" — which price column the subscription was confirmed at
+  billingPeriod      String              @default("monthly")
   trialEndsAt        DateTime?
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
@@ -847,6 +852,123 @@ model Subscription {
   updatedById String?
 
   @@index([planId])
+}
+
+enum BillingInvoiceKind {
+  PLAN_CHANGE
+  CANCELLATION
+  ADD_ON
+}
+
+enum BillingInvoiceStatus {
+  PENDING
+  CONFIRMED
+  VOID
+}
+
+// A request to change (or cancel) a business's plan, invoiced to the business. PENDING until the
+// platform team confirms the payment arrived (bank transfer for now; a payment webhook later);
+// confirming a PLAN_CHANGE puts the business on the new plan, confirming a CANCELLATION ends it.
+model BillingInvoice {
+  id         String   @id @default(cuid())
+  // Opaque id for admin URLs, like Shop.publicShopId
+  publicId   String   @unique @default(cuid())
+  // Human number shown to the business, e.g. BY-2026-0007 (generated on create)
+  number     String   @unique
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  kind       BillingInvoiceKind
+  // The plan a PLAN_CHANGE moves to; null for a CANCELLATION request
+  planId     String?
+  plan       Plan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  // The plan whose prices an ADD_ON invoice was quoted at; null otherwise
+  planKey    String?
+  // "monthly" | "yearly" — which price the amount was taken from
+  period     String   @default("monthly")
+  // TND, tax included
+  amount     Decimal  @db.Decimal(12, 3)
+  currency   String   @default("TND")
+  status     BillingInvoiceStatus @default(PENDING)
+  dueAt      DateTime?
+  confirmedAt   DateTime?
+  confirmedById String?
+  note       String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([businessId, status])
+  @@index([status])
+
+  lines BillingInvoiceLine[]
+}
+
+// One purchased add-on inside an ADD_ON invoice (seats, shops, products…).
+model BillingInvoiceLine {
+  id        String         @id @default(cuid())
+  invoiceId String
+  invoice   BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  addOnId   String
+  addOn     AddOn          @relation(fields: [addOnId], references: [id], onDelete: Restrict)
+  quantity  Int
+  unitAmount Decimal       @db.Decimal(12, 3)
+  amount    Decimal       @db.Decimal(12, 3)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([invoiceId])
+  @@index([addOnId])
+}
+
+// Something a business can buy on top of its plan: extra seats, shops or products.
+// Prices are per plan and per billing period, in TND:
+//   prices = { "monthly": { "PRO": 10, "BUSINESS": 8 }, "yearly": { "PRO": 100, "BUSINESS": 80 } }
+// A missing plan/period price means "not sold self-serve" (contact support).
+model AddOn {
+  id          String   @id @default(cuid())
+  key         String   @unique // EXTRA_SEAT, EXTRA_SHOP, EXTRA_PRODUCTS_500…
+  name        String
+  description String?
+  // The plan limit this extends: teamSeats | shops | products (see lib/plans/plans.ts)
+  limitKey    String
+  // How much of that limit ONE unit adds: 1 seat, 1 shop, 500 products…
+  unitQty     Int      @default(1)
+  prices      Json     @default("{}")
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  invoiceLines       BillingInvoiceLine[]
+  subscriptionAddOns SubscriptionAddOn[]
+}
+
+// A confirmed add-on purchase: adds unitQty × quantity to the business's limit of limitKey.
+// Rows are only created when the invoice is confirmed — a pending purchase lives on the
+// invoice lines, so voiding needs no cleanup.
+model SubscriptionAddOn {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  addOnId    String
+  addOn      AddOn    @relation(fields: [addOnId], references: [id], onDelete: Restrict)
+  quantity   Int
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([businessId])
+  @@index([addOnId])
 }
 
 // ---- Contact page ----------------------------------------------------------------------------

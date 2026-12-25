@@ -212,3 +212,7 @@ SELECT audit_attach('ContactMessage', '', 'message');
 -- Stamp only (no log rows): secrets, counters and notifications whose event is already logged.
 SELECT audit_attach('Notification', '', '', false);
 SELECT audit_attach('RateLimit', '', '', false);
+SELECT audit_attach('BillingInvoice');
+SELECT audit_attach('AddOn');
+SELECT audit_attach('SubscriptionAddOn');
+SELECT audit_attach('BillingInvoiceLine', '', '', false);
