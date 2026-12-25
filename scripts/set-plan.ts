@@ -34,7 +34,7 @@ async function main() {
             return
         }
         const dates = subscriptionDates({ trialDays, months }, new Date())
-        const data = { planId: plan.id, ...dates, canceledAt: null, note }
+        const data = { planId: plan.id, billingPeriod: (months ?? 0) >= 12 ? "yearly" : "monthly", ...dates, canceledAt: null, note }
         await tx.subscription.upsert({ where: { businessId: business.id }, create: { businessId: business.id, ...data }, update: data })
     })
     console.log(`${business.name} is now on the ${plan.name} plan.`)

@@ -500,6 +500,7 @@ from a payout.
 - [ ] **Collections:** record payments (bank transfer, card or local payment methods once chosen), overdue reminders, restrict or suspend a shop after a grace period (ties to shop states in 3e)
 - [ ] **Admin billing page:** revenue, receivables, overdue shops, commission by shop and category, exports; the finance role and keys (`finance.commission.*`, `finance.payout.*`) exist
 - [ ] **Financial ledger:** an append-only record of money events behind the statements
+- [ ] **RNE on invoice PDFs (post-launch):** show the buyer's `registryNumber` (trade registry number) next to the matricule fiscal in the FACTURÉ À block of `lib/billing/invoice-pdf.ts`, once the field is confirmed required on Tunisian B2B invoices with the accountant
 - Questions to answer first: commission rate and whether it varies by category; free tier and trial; how a shop pays (transfer, card, local wallet); who issues the commercial invoice for an order; legal and tax treatment in Tunisia (needs an accountant)
 
 ---

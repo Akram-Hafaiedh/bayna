@@ -19,6 +19,7 @@
     "db:create-admin": "npx tsx scripts/create-admin.ts",
     "db:purge-accounts": "npx tsx scripts/purge-accounts.ts",
     "db:set-price": "npx tsx scripts/set-price.ts",
+    "db:set-addon-price": "npx tsx scripts/set-addon-price.ts",
     "db:normalize-emails": "npx tsx scripts/normalize-emails.ts",
     "audit:check": "npx tsx scripts/check-audit-schema.ts",
     "test:unit": "vitest run",
@@ -27,6 +28,7 @@
     "test:audit-db": "npx tsx scripts/run-audit-db-test.ts"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "@types/leaflet": "^1.9.22",
@@ -34,6 +36,7 @@
     "leaflet": "^1.9.4",
     "next": "^16.5.3",
     "next-auth": "^5.0.0-beta.32",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "prisma": "^7.10.0",
     "react": "^19.3.1",
