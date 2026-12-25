@@ -3,10 +3,13 @@
 import { useState, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import Logo from "@/components/Logo"
+import { AuthTitle, BackLink, FieldLabel, PasswordStrength, accountInputClass } from "@/components/auth/ui"
+import { pickClass } from "@/components/account/PickButton"
+import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
 function ResetPasswordForm() {
     const router = useRouter()
+    const { t } = useAuthLocale()
     const searchParams = useSearchParams()
     const token = searchParams.get("token")
 
@@ -21,17 +24,17 @@ function ResetPasswordForm() {
         setError("")
 
         if (password !== confirmPassword) {
-            setError("Passwords do not match")
+            setError(t("reset.errMatch"))
             return
         }
 
         if (password.length < 6) {
-            setError("Password must be at least 6 characters")
+            setError(t("reset.errShort"))
             return
         }
 
         if (!token) {
-            setError("Invalid reset link")
+            setError(t("reset.errInvalid"))
             return
         }
 
@@ -62,10 +65,10 @@ function ResetPasswordForm() {
 
     if (!token) {
         return (
-            <div className="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-600">
-                Invalid or missing reset token.{" "}
-                <Link href="/forgot-password" className="underline">
-                    Request a new one
+            <div className="rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
+                {t("reset.invalidTitle")}{" "}
+                <Link href="/forgot-password" className="font-bold underline">
+                    {t("reset.requestNew")}
                 </Link>
             </div>
         )
@@ -74,63 +77,55 @@ function ResetPasswordForm() {
     return (
         <>
             {success ? (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-100 px-4 py-3 text-sm text-emerald-700">
-                    Password updated successfully. Redirecting to login...
+                <div className="rounded-[18px] border border-[#BFE3CB] bg-[#E1F4E8] px-[18px] py-4 text-sm leading-[1.55] text-[#0E5C34]">
+                    {t("reset.success")}
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="space-y-5">
-                    <div className="space-y-1.5">
-                        <label
-                            htmlFor="password"
-                            className="block text-sm font-medium text-zinc-700"
-                        >
-                            New password
-                        </label>
+                <form onSubmit={handleSubmit}>
+                    <div className="mb-[18px]">
+                        <FieldLabel htmlFor="password">{t("reset.newPassword")}</FieldLabel>
                         <input
                             id="password"
                             type="password"
                             required
                             minLength={6}
                             autoComplete="new-password"
-                            placeholder="At least 6 characters"
-                            className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                            placeholder={t("reset.newPlaceholder")}
+                            className={accountInputClass}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                         />
+                        <PasswordStrength password={password} />
                     </div>
 
-                    <div className="space-y-1.5">
-                        <label
-                            htmlFor="confirmPassword"
-                            className="block text-sm font-medium text-zinc-700"
-                        >
-                            Confirm new password
-                        </label>
+                    <div className="mb-[18px]">
+                        <FieldLabel htmlFor="confirmPassword">{t("reset.confirmPassword")}</FieldLabel>
                         <input
                             id="confirmPassword"
                             type="password"
                             required
                             minLength={6}
                             autoComplete="new-password"
-                            placeholder="Repeat your password"
-                            className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                            placeholder={t("reset.confirmPlaceholder")}
+                            className={accountInputClass}
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                         />
                     </div>
 
                     {error && (
-                        <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">
+                        <div role="alert" className="mb-4 rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
                             {error}
                         </div>
                     )}
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full h-11 rounded-lg bg-zinc-900 text-white text-[15px] font-medium hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                    >
-                        {loading ? "Updating..." : "Update password"}
+                    <button type="submit" disabled={loading} className={pickClass("main", "w-full")}>
+                        {loading ? t("reset.updating") : t("reset.update")}
+                        {!loading && (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M4 12h16m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        )}
                     </button>
                 </form>
             )}
@@ -139,32 +134,14 @@ function ResetPasswordForm() {
 }
 
 export default function ResetPasswordPage() {
+    const { t } = useAuthLocale()
     return (
         <div>
-            {/* Mobile logo */}
-            <Logo variant="lockup" wordmarkClassName="text-xl" className="mb-10 lg:hidden" />
-
-            <div className="mb-8">
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-                    Reset your password
-                </h1>
-                <p className="mt-2 text-zinc-500 text-[15px]">
-                    Enter your new password below
-                </p>
-            </div>
-
-            <Suspense fallback={<div className="text-sm text-zinc-500">Loading...</div>}>
+            <BackLink href="/forgot-password">{t("common.back")}</BackLink>
+            <AuthTitle title={t("reset.title")} subtitle={t("reset.subtitle")} />
+            <Suspense fallback={<div className="text-sm text-[#5B6D6B]">Loading…</div>}>
                 <ResetPasswordForm />
             </Suspense>
-
-            <p className="mt-8 text-center text-sm text-zinc-500">
-                <Link
-                    href="/login"
-                    className="font-medium text-zinc-900 hover:underline underline-offset-2"
-                >
-                    Back to login
-                </Link>
-            </p>
         </div>
     )
 }

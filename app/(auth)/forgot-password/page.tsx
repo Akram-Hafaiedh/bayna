@@ -1,10 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import Logo from "@/components/Logo"
+import { AuthTitle, BackLink, FieldLabel, Hint, accountInputClass } from "@/components/auth/ui"
+import { pickClass } from "@/components/account/PickButton"
+import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
 export default function ForgotPasswordPage() {
+    const { t } = useAuthLocale()
     const [email, setEmail] = useState("")
     const [error, setError] = useState("")
     const [success, setSuccess] = useState(false)
@@ -39,71 +41,50 @@ export default function ForgotPasswordPage() {
 
     return (
         <div>
-            {/* Mobile logo */}
-            <Logo variant="lockup" wordmarkClassName="text-xl" className="mb-10 lg:hidden" />
-
-            <div className="mb-8">
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-                    Forgot password?
-                </h1>
-                <p className="mt-2 text-zinc-500 text-[15px]">
-                    Enter your email and we&apos;ll send you a reset link
-                </p>
-            </div>
+            <BackLink href="/login">{t("forgot.back")}</BackLink>
+            <AuthTitle title={t("forgot.title")} subtitle={t("forgot.subtitle")} />
 
             {success ? (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-100 px-4 py-3 text-sm text-emerald-700">
-                    If an account exists with this email, a reset link has been sent.
-                    <p className="mt-2 text-emerald-600/80 text-xs">
-                        (In development the link is printed in the server console)
-                    </p>
+                <div className="rounded-[18px] border border-[#BFE3CB] bg-[#E1F4E8] px-[18px] py-4 text-sm leading-[1.55] text-[#0E5C34]">
+                    {t("forgot.success")}
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="space-y-5">
-                    <div className="space-y-1.5">
-                        <label
-                            htmlFor="email"
-                            className="block text-sm font-medium text-zinc-700"
-                        >
-                            Email
-                        </label>
+                <form onSubmit={handleSubmit}>
+                    <div className="mb-[18px]">
+                        <FieldLabel htmlFor="email">{t("forgot.emailOrPhone")}</FieldLabel>
                         <input
                             id="email"
-                            type="email"
+                            type="text"
                             required
-                            autoComplete="email"
-                            placeholder="you@example.com"
-                            className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                            autoComplete="username"
+                            placeholder={t("forgot.emailPlaceholder")}
+                            className={accountInputClass}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                         />
+                        <Hint>{t("forgot.hint")}</Hint>
                     </div>
 
                     {error && (
-                        <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">
+                        <div role="alert" className="mb-4 rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
                             {error}
                         </div>
                     )}
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full h-11 rounded-lg bg-zinc-900 text-white text-[15px] font-medium hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                    >
-                        {loading ? "Sending..." : "Send reset link"}
+                    <button type="submit" disabled={loading} className={pickClass("main", "w-full")}>
+                        {loading ? t("forgot.sending") : t("forgot.send")}
+                        {!loading && (
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M4 12h16m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        )}
                     </button>
                 </form>
             )}
 
-            <p className="mt-8 text-center text-sm text-zinc-500">
-                Remember your password?{" "}
-                <Link
-                    href="/login"
-                    className="font-medium text-zinc-900 hover:underline underline-offset-2"
-                >
-                    Log in
-                </Link>
-            </p>
+            <div className="mt-7 rounded-[18px] border border-[#DAD4C6] bg-[#FBFAF6] px-[18px] py-4 text-sm leading-[1.55] text-[#5B6D6B]">
+                <b className="text-[#0A2A30]">{t("forgot.noAccessTitle")}</b> {t("forgot.noAccessBody")}
+            </div>
         </div>
     )
 }

@@ -5,13 +5,17 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { readAuthReturn } from "@/lib/auth/auth-return"
-import Logo from "@/components/Logo"
+import { AuthTitle, FieldLabel, FacebookButton, GoogleButton, Hint, PasswordStrength, StepDots, accountInputClass } from "@/components/auth/ui"
+import { pickClass } from "@/components/account/PickButton"
+import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
 export default function RegisterPage() {
     const router = useRouter()
+    const { t } = useAuthLocale()
     const [form, setForm] = useState({
         name: "",
         email: "",
+        phone: "",
         password: "",
     })
     const [accepted, setAccepted] = useState(false)
@@ -21,7 +25,9 @@ export default function RegisterPage() {
     // An invitation link brings the address it was sent to
     useEffect(() => {
         const { email } = readAuthReturn(window.location.search)
-        if (email) setForm((f) => (f.email ? f : { ...f, email }))
+        if (!email) return
+        const timer = setTimeout(() => setForm((f) => (f.email ? f : { ...f, email })), 0)
+        return () => clearTimeout(timer)
     }, [])
 
     async function handleSubmit(e: React.FormEvent) {
@@ -44,7 +50,7 @@ export default function RegisterPage() {
             }
 
             // Coming from somewhere (for example an invitation link): sign them in straight away and send
-            // them back there. Otherwise, to the login page as before.
+            // them back there.
             const { next } = readAuthReturn(window.location.search)
             if (next) {
                 const result = await signIn("credentials", { email: form.email, password: form.password, redirect: false })
@@ -54,6 +60,14 @@ export default function RegisterPage() {
                     return
                 }
                 router.push(`/login?next=${encodeURIComponent(next)}`)
+                return
+            }
+            // Fresh account: sign them in straight away and continue into onboarding
+            // (the design's step 2). Falls back to the login page if sign-in fails.
+            const result = await signIn("credentials", { email: form.email, password: form.password, redirect: false })
+            if (!result?.error) {
+                router.push("/onboarding")
+                router.refresh()
                 return
             }
             router.push("/login")
@@ -66,146 +80,126 @@ export default function RegisterPage() {
 
     return (
         <div>
-            {/* Mobile logo */}
-            <Logo variant="lockup" wordmarkClassName="text-xl" className="mb-10 lg:hidden" />
+            <StepDots done={1} total={3} label={t("register.step")} />
+            <AuthTitle title={t("register.title")} subtitle={t("register.subtitle")} />
 
-            <div className="mb-8">
-                <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-                    Create your account
-                </h1>
-                <p className="mt-2 text-zinc-500 text-[15px]">
-                    Start comparing prices across Tunisia
-                </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="space-y-1.5">
-                    <label
-                        htmlFor="name"
-                        className="block text-sm font-medium text-zinc-700"
-                    >
-                        Name
-                    </label>
+            <form onSubmit={handleSubmit}>
+                <div className="mb-[18px]">
+                    <FieldLabel htmlFor="name">{t("register.fullName")}</FieldLabel>
                     <input
                         id="name"
                         type="text"
-                        placeholder="Your name"
-                        className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                        autoComplete="name"
+                        placeholder={t("register.namePlaceholder")}
+                        className={accountInputClass}
                         value={form.name}
                         onChange={(e) => setForm({ ...form, name: e.target.value })}
                     />
                 </div>
 
-                <div className="space-y-1.5">
-                    <label
-                        htmlFor="email"
-                        className="block text-sm font-medium text-zinc-700"
-                    >
-                        Email
-                    </label>
+                <div className="mb-[18px]">
+                    <FieldLabel htmlFor="email">{t("register.email")}</FieldLabel>
                     <input
                         id="email"
                         type="email"
                         required
                         autoComplete="email"
-                        placeholder="you@example.com"
-                        className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                        placeholder={t("register.emailPlaceholder")}
+                        className={accountInputClass}
                         value={form.email}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
                     />
                 </div>
 
-                <div className="space-y-1.5">
-                    <label
-                        htmlFor="password"
-                        className="block text-sm font-medium text-zinc-700"
-                    >
-                        Password
-                    </label>
+                <div className="mb-5">
+                    <FieldLabel htmlFor="phone">{t("register.mobile")}</FieldLabel>
+                    <div className="flex gap-2.5">
+                        <span className="flex w-auto items-center gap-2 rounded-2xl border-[1.5px] border-[#CFC8B8] bg-[#FBFAF6] px-[18px] font-bold">
+                            TN <span className="font-account-mono text-[#5B6D6B]">+216</span>
+                        </span>
+                        <input
+                            id="phone"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel-national"
+                            placeholder={t("register.mobilePlaceholder")}
+                            className={`${accountInputClass} min-w-0 flex-1`}
+                            value={form.phone}
+                            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        />
+                    </div>
+                    {/* TODO: no SMS verification yet — the number is stored on the account for order alerts */}
+                    <Hint>{t("register.mobileHint")}</Hint>
+                </div>
+
+                <div className="mb-5">
+                    <FieldLabel htmlFor="password">{t("register.password")}</FieldLabel>
                     <input
                         id="password"
                         type="password"
                         required
-                        minLength={6}
+                        minLength={10}
                         autoComplete="new-password"
-                        placeholder="At least 6 characters"
-                        className="w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition"
+                        placeholder={t("register.passwordPlaceholder")}
+                        className={accountInputClass}
                         value={form.password}
                         onChange={(e) => setForm({ ...form, password: e.target.value })}
                     />
+                    <PasswordStrength password={form.password} />
                 </div>
 
-                <label className="flex items-start gap-2.5 text-sm text-zinc-600">
+                <label className="mb-6 flex items-start gap-3 text-[14.5px] leading-[1.45]">
                     <input
                         type="checkbox"
                         required
                         checked={accepted}
                         onChange={(e) => setAccepted(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+                        className="mt-0.5 h-[22px] w-[22px] flex-none accent-[#0E4F57]"
                     />
                     <span>
-                        I agree to the{" "}
-                        <Link href="/terms" target="_blank" className="font-medium text-zinc-900 underline underline-offset-2">Terms of use</Link>{" "}
-                        and the{" "}
-                        <Link href="/privacy" target="_blank" className="font-medium text-zinc-900 underline underline-offset-2">Privacy policy</Link>.
+                        {t("register.acceptPrefix")}{" "}
+                        <Link href="/terms" target="_blank" className="font-bold underline">
+                            {t("register.termsLink")}
+                        </Link>{" "}
+                        {t("register.andThe")}{" "}
+                        <Link href="/privacy" target="_blank" className="font-bold underline">
+                            {t("register.privacyLink")}
+                        </Link>
+                        .
                     </span>
                 </label>
 
                 {error && (
-                    <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">
+                    <div role="alert" className="mb-4 rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
                         {error}
                     </div>
                 )}
 
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full h-11 rounded-lg bg-zinc-900 text-white text-[15px] font-medium hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                >
-                    {loading ? (
-                        <span className="inline-flex items-center gap-2">
-                            <svg
-                                className="animate-spin h-4 w-4"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                            >
-                                <circle
-                                    className="opacity-25"
-                                    cx="12"
-                                    cy="12"
-                                    r="10"
-                                    stroke="currentColor"
-                                    strokeWidth="4"
-                                />
-                                <path
-                                    className="opacity-75"
-                                    fill="currentColor"
-                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                                />
-                            </svg>
-                            Creating account...
-                        </span>
-                    ) : (
-                        "Create account"
+                <button type="submit" disabled={loading} className={pickClass("main", "w-full")}>
+                    {loading ? t("register.creating") : t("register.createCta")}
+                    {!loading && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 12h16m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                     )}
                 </button>
             </form>
 
-            <p className="mt-8 text-center text-sm text-zinc-500">
-                Already have an account?{" "}
-                <Link
-                    href="/login"
-                    className="font-medium text-zinc-900 hover:underline underline-offset-2"
-                >
-                    Log in
-                </Link>
-            </p>
+            <div className="my-[22px] flex items-center gap-3.5 text-[13px] text-[#5B6D6B]">
+                <span className="h-px flex-1 bg-[#DAD4C6]" />
+                {t("common.or")}
+                <span className="h-px flex-1 bg-[#DAD4C6]" />
+            </div>
+            <div className="space-y-3">
+                <GoogleButton />
+                <FacebookButton />
+            </div>
 
-            <p className="mt-4 text-center text-xs text-zinc-400">
-                Want to sell on Bayna?{" "}
-                <span className="text-zinc-500">
-                    Create an account first, then open your shop.
-                </span>
+            <p className="mt-7 text-center text-[15px] text-[#5B6D6B]">
+                {t("register.alreadyHave")}{" "}
+                <Link href="/login" className="font-extrabold text-[#0E4F57] hover:underline">
+                    {t("register.signIn")}
+                </Link>
             </p>
         </div>
     )

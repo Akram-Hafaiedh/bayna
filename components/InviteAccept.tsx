@@ -7,6 +7,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { signOut, useSession } from "next-auth/react"
 import { useToast } from "@/components/ui/Toast"
+import { pickClass } from "@/components/account/PickButton"
+import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
 export default function InviteAccept({
     token,
@@ -20,36 +22,38 @@ export default function InviteAccept({
     const router = useRouter()
     const toast = useToast()
     const { update } = useSession()
+    const { t } = useAuthLocale()
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
     const back = `/invite/${token}`
-    const btn = "inline-flex h-10 items-center justify-center rounded-lg px-5 text-sm font-medium"
 
     if (!signedInEmail) {
         return (
-            <div className="flex flex-wrap gap-3 pt-2">
-                <Link href={`/login?next=${encodeURIComponent(back)}&email=${encodeURIComponent(inviteEmail)}`} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
-                    Sign in
+            <div className="space-y-3">
+                <Link href={`/register?next=${encodeURIComponent(back)}&email=${encodeURIComponent(inviteEmail)}`} className={pickClass("main", "w-full")}>
+                    {t("accept.create")}
                 </Link>
-                <Link href={`/register?next=${encodeURIComponent(back)}&email=${encodeURIComponent(inviteEmail)}`} className={`${btn} border border-zinc-300 text-zinc-800 hover:bg-zinc-50`}>
-                    Create an account
+                <Link href={`/login?next=${encodeURIComponent(back)}&email=${encodeURIComponent(inviteEmail)}`} className={pickClass("default", "w-full bg-white")}>
+                    {t("accept.haveAccount")}
                 </Link>
-                <p className="w-full text-xs text-zinc-500">Use the address {inviteEmail}: the invitation only works for it.</p>
+                <p className="text-center text-[13.5px] text-[#5B6D6B]">
+                    {t("accept.useAddress", { email: inviteEmail })}
+                </p>
             </div>
         )
     }
 
     if (signedInEmail !== inviteEmail) {
         return (
-            <div className="space-y-3">
-                <div className="rounded-lg border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
-                    You are signed in as {signedInEmail}, but this invitation was sent to {inviteEmail}.
+            <div className="space-y-4">
+                <div className="rounded-[18px] border border-[#EBD7A6] bg-[#FFF8E8] px-[18px] py-4 text-sm leading-[1.55] text-[#7A4A00]">
+                    {t("accept.wrongEmail", { current: signedInEmail, invite: inviteEmail })}
                 </div>
                 <button
                     onClick={() => void signOut({ callbackUrl: `/login?next=${encodeURIComponent(back)}&email=${encodeURIComponent(inviteEmail)}` })}
-                    className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}
+                    className={pickClass("main", "w-full")}
                 >
-                    Sign out and use {inviteEmail}
+                    {t("accept.signOutUse", { email: inviteEmail })}
                 </button>
             </div>
         )
@@ -66,7 +70,7 @@ export default function InviteAccept({
             })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) {
-                setError(data.error || "Could not accept the invitation")
+                setError(data.error || t("accept.errAccept"))
                 return
             }
             // Open the shop they were invited to (the server checks they really work there)
@@ -79,25 +83,25 @@ export default function InviteAccept({
             }
             // The account type may have changed (client to company): refresh the sign-in before moving on
             await update()
-            toast.success(`You joined ${data.where}`, { description: `Your role: ${data.role}` })
+            toast.success(t("accept.toastJoined", { where: data.where ?? "" }), { description: `Your role: ${data.role}` })
             router.push(typeof data.redirect === "string" ? data.redirect : "/shop")
             router.refresh()
         } catch {
-            setError("Something went wrong")
+            setError(t("accept.errGeneric"))
         } finally {
             setBusy(false)
         }
     }
 
     return (
-        <div className="space-y-3 pt-2">
+        <div className="space-y-3">
             {error && (
-                <div role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">
+                <div role="alert" className="rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
                     {error}
                 </div>
             )}
-            <button onClick={() => void accept()} disabled={busy} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50`}>
-                {busy ? "Joining..." : "Accept invitation"}
+            <button onClick={() => void accept()} disabled={busy} className={pickClass("main", "w-full")}>
+                {busy ? t("accept.joining") : t("accept.button")}
             </button>
         </div>
     )

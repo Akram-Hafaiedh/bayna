@@ -19,9 +19,21 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // suppressHydrationWarning on <html>: the auth locale script sets lang/dir
+  // from the bayna_locale cookie before hydration (same pattern as next-themes).
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        {/* Locale boot: applies lang/dir from the bayna_locale cookie before first
+            paint on every route — the account area is localized and the user menu's
+            language switcher can be used from any signed-in page. Lives in the root
+            layout so it is never re-rendered — and never warned about — on
+            client-side navigations. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var m=document.cookie.match(/(?:^|; )bayna_locale=(en|fr|ar)/);var l=m?m[1]:"";if(l){document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";}}catch(e){}`,
+          }}
+        />
         <Providers>{children}</Providers>
       </body>
     </html>
