@@ -70,7 +70,14 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
     const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Tunis" })
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-6">
+            <div>
+                <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-[#0A2A30]">Stock movements</h1>
+                <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-[#5B6D6B]">
+                    Every change to your stock, newest first. Nothing here is ever edited or deleted.
+                </p>
+            </div>
+            <div className="space-y-4">
             <form method="get" action={base} className="flex flex-wrap items-center gap-2">
                 {product && <input type="hidden" name="product" value={product.publicProductId} />}
                 <select name="warehouse" defaultValue={query.warehouseId ?? ""} aria-label="Warehouse" className={selectClass}>
@@ -152,6 +159,7 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
                     />
                 </>
             )}
+            </div>
         </div>
     )
 }

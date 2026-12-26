@@ -97,3 +97,19 @@ export async function inventoryCounts(shopId: string): Promise<{ products: numbe
     ])
     return { products, out, low: low.length }
 }
+
+/**
+ * What the stock on the shelves would sell for before tax: sum of quantity × price (HT) over every
+ * live warehouse. There is no purchase-cost field, so this is valued at selling price, not cost.
+ */
+export async function stockValueAtPriceHt(shopId: string): Promise<number> {
+    const rows = await prisma.$queryRaw<{ v: Prisma.Decimal | null }[]>(Prisma.sql`
+        SELECT COALESCE(SUM(sl."quantity" * p."price"), 0) AS v
+          FROM "StockLevel" sl
+          JOIN "Product" p ON p."id" = sl."productId" AND p."deletedAt" IS NULL
+          JOIN "Warehouse" w ON w."id" = sl."warehouseId"
+         WHERE w."shopId" = ${shopId}
+           AND w."archivedAt" IS NULL
+           AND sl."quantity" > 0`)
+    return Number(rows[0]?.v ?? 0)
+}

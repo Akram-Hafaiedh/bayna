@@ -7,6 +7,17 @@
 import { SeedError, type Seeder } from "../core"
 import { SHOP_NAMES } from "./users"
 
+// Deterministic pseudo-randomness (same inputs, same demo data), like the products seeder
+function hash(text: string): number {
+    let h = 2166136261
+    for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i)
+        h = Math.imul(h, 16777619)
+    }
+    return h >>> 0
+}
+const unit01 = (text: string) => hash(text) / 4294967295
+
 const SECOND_WAREHOUSE = {
     shop: SHOP_NAMES.tunis,
     name: "Demo - Ben Arous depot",
@@ -108,6 +119,23 @@ export const inventory: Seeder = {
             }
             log(`${shop.name}: second warehouse "${SECOND_WAREHOUSE.name}", ${transfers} products spread over both`)
         }
-        return `${warehouses} warehouses created, ${levels} stock levels, ${transfers} transfers`
+
+        // Reorder points for about 1 level in 5, so the "min" columns and the low-stock states have
+        // something to show. Only fills levels that have none yet; deterministic on the product id.
+        const open = await prisma.stockLevel.findMany({
+            where: { reorderPoint: null, warehouse: { shop: { name: { startsWith: "Demo - " } }, archivedAt: null } },
+            select: { id: true, productId: true, quantity: true },
+        })
+        const picked = open.filter((l) => hash(`rp:${l.productId}`) % 5 === 0)
+        for (const l of picked) {
+            const r = unit01(`rp:${l.productId}`)
+            // About 1 in 6 of them sits at or under its point (the "Low" state); the rest keep margin
+            const reorderPoint =
+                r < 0.16
+                    ? l.quantity + 1 + Math.floor(unit01(`rpb:${l.productId}`) * 10)
+                    : Math.max(1, Math.round(Math.max(l.quantity, 20) * (0.15 + r * 0.3)))
+            await prisma.stockLevel.update({ where: { id: l.id }, data: { reorderPoint } })
+        }
+        return `${warehouses} warehouses created, ${levels} stock levels, ${transfers} transfers, ${picked.length} reorder points`
     },
 }

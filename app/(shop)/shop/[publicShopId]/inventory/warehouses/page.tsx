@@ -28,10 +28,18 @@ async function Content({ params }: { params: Params }) {
     ])
     if (warehouses.length === 0) return <EnsureWarehouse />
     return (
-        <WarehousesManager
-            warehouses={warehouses}
-            historyBase={shopPath(publicShopId, "inventory/history")}
-            canManage={perms["inventory.location.manage"]}
-        />
+        <div className="space-y-6">
+            <div>
+                <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-[#0A2A30]">Warehouses</h1>
+                <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-[#5B6D6B]">
+                    The places your stock lives. Each warehouse keeps its own counts and history.
+                </p>
+            </div>
+            <WarehousesManager
+                warehouses={warehouses}
+                historyBase={shopPath(publicShopId, "inventory/history")}
+                canManage={perms["inventory.location.manage"]}
+            />
+        </div>
     )
 }

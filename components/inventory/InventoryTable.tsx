@@ -8,8 +8,21 @@ import { stockState } from "@/lib/inventory/stock-rules"
 import type { InventoryItem } from "@/lib/inventory/inventory-view"
 import StockDialog, { type DialogWarehouse } from "./StockDialog"
 
-const STATE_STYLE = { out: "text-red-700", low: "text-amber-700", ok: "text-zinc-900" } as const
-const STATE_NOTE = { out: "Out", low: "Low", ok: "" } as const
+const STATE_PILL = {
+    out: "bg-[#FCE8E6] text-[#A3231B]",
+    low: "bg-[#FFF1D6] text-[#7A4A00]",
+    ok: "",
+} as const
+const STATE_LABEL = { out: "Out", low: "Low", ok: "" } as const
+
+function Pill({ state }: { state: keyof typeof STATE_PILL }) {
+    if (!STATE_PILL[state]) return null
+    return (
+        <span className={`ml-2 inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-semibold ${STATE_PILL[state]}`}>
+            {STATE_LABEL[state]}
+        </span>
+    )
+}
 
 export default function InventoryTable({
     items,
@@ -33,26 +46,26 @@ export default function InventoryTable({
 
     return (
         <>
-            <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-                <table className="w-full text-left text-sm">
-                    <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500">
-                        <tr>
-                            <th scope="col" className="px-4 py-3 font-medium">Product</th>
+            <div className="overflow-x-auto rounded-[14px] border border-[#DAD4C6] bg-white">
+                <table className="w-full border-collapse text-left text-[14px]">
+                    <thead>
+                        <tr className="border-b border-[#DAD4C6]">
+                            <th scope="col" className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6D6B]">Product</th>
                             {shown.map((w) => (
-                                <th key={w.id} scope="col" className="px-4 py-3 text-right font-medium whitespace-nowrap">
-                                    {w.name}{w.isDefault && <span className="ml-1 text-xs font-normal text-zinc-400">default</span>}
+                                <th key={w.id} scope="col" className="px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6D6B] whitespace-nowrap">
+                                    {w.name}{w.isDefault && <span className="ml-1 font-normal normal-case tracking-normal text-[#8A9794]">default</span>}
                                 </th>
                             ))}
-                            {!selectedWarehouseId && <th scope="col" className="px-4 py-3 text-right font-medium">Total</th>}
-                            {canManage && <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>}
+                            {!selectedWarehouseId && <th scope="col" className="px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6D6B]">Total</th>}
+                            {canManage && <th scope="col" className="px-5 py-2.5"><span className="sr-only">Actions</span></th>}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100">
+                    <tbody>
                         {items.map((p) => (
-                            <tr key={p.id}>
-                                <td className="px-4 py-3">
-                                    <p className="font-medium text-zinc-900">{p.name}</p>
-                                    <p className="text-xs text-zinc-500">
+                            <tr key={p.id} className="border-b border-[#F4F1EA] transition-colors last:border-b-0 hover:bg-[#FBFAF6]">
+                                <td className="px-5 py-3.5">
+                                    <p className="font-semibold text-[#0A2A30]">{p.name}</p>
+                                    <p className="mt-0.5 text-[13px] text-[#5B6D6B]">
                                         {[p.brand, p.sku, UNIT_LABELS[p.unit]].filter(Boolean).join(" · ")}
                                     </p>
                                 </td>
@@ -61,16 +74,19 @@ export default function InventoryTable({
                                     const q = level?.quantity ?? 0
                                     const st = stockState(q, level?.reorderPoint ?? null)
                                     return (
-                                        <td key={w.id} className={`px-4 py-3 text-right tabular-nums ${STATE_STYLE[st]}`}>
-                                            {q}
-                                            {STATE_NOTE[st] && <span className="ml-1.5 rounded-full bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700">{STATE_NOTE[st]}</span>}
+                                        <td key={w.id} className="px-5 py-3.5 text-right font-mono text-[14px] tabular-nums text-[#0A2A30] whitespace-nowrap">
+                                            {q}<Pill state={st} />
                                         </td>
                                     )
                                 })}
-                                {!selectedWarehouseId && <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-900">{p.total}</td>}
+                                {!selectedWarehouseId && <td className="px-5 py-3.5 text-right font-mono text-[14px] font-medium tabular-nums text-[#0A2A30]">{p.total}</td>}
                                 {canManage && (
-                                    <td className="px-4 py-3 text-right">
-                                        <button type="button" onClick={() => setOpen(p)} className="h-8 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-700 hover:border-zinc-300">
+                                    <td className="px-5 py-3.5 text-right">
+                                        <button
+                                            type="button"
+                                            onClick={() => setOpen(p)}
+                                            className="inline-flex h-9 items-center rounded-[10px] border border-[#D3CCBB] bg-white px-3.5 text-[13px] font-semibold text-[#0A2A30] transition-colors hover:border-[#0E4F57] hover:text-[#0E4F57]"
+                                        >
                                             Manage
                                         </button>
                                     </td>
