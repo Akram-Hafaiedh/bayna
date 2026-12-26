@@ -91,9 +91,9 @@ Never expose admin promotion in the public UI.
 - [x] After password change → modal to revoke other sessions
 - [x] Active sessions list on profile
 - [x] Route protection via proxy.ts (auth + role gates)
-- [ ] Enrich LoginSession with real userAgent / IP on login (`authorize()` receives the request; today the label is hard-coded "Web browser")
+- [x] LoginSession keeps the real browser and IP (26 Dec 2026), and one device can be signed out on its own
 - [ ] Google / Facebook OAuth
-- [ ] 2FA (TOTP, authenticator app + recovery codes). **Decided 16 Oct 2026:** mandatory for SUPER_ADMIN and for any staff who can impersonate (`impersonation.session.*`), optional for shops and clients. Impersonation cannot start unless 2FA is on. SMS / WhatsApp codes stay open (see backlog A)
+- [ ] 2FA (TOTP, authenticator app + recovery codes). **Built 26 Dec 2026 as an option for everyone** (Account, Security; `lib/auth/two-factor*.ts`; lost phone and codes: `npm run db:reset-two-factor`). Still open: making it mandatory for staff, and the step-up check. **Decided 16 Oct 2026:** mandatory for SUPER_ADMIN and for any staff who can impersonate (`impersonation.session.*`), optional for shops and clients. Impersonation cannot start unless 2FA is on. SMS / WhatsApp codes stay open (see backlog A)
 
 ## Phase 3 – Shop Side
 
