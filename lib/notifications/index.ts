@@ -7,7 +7,10 @@
 //       await notify(tx, shop.applicantId, notifications.profileReviewed({ shop: shop.publicShopId }))
 //   })
 import type { Tx } from "@/lib/audit/run"
+import type { Prisma } from "@/app/generated/prisma/client"
 import { shopPath } from "@/lib/shops/shop-paths"
+import { englishText, type NotificationData } from "@/lib/i18n/notifications"
+import { groupOf, isMuted } from "./preferences"
 
 export const NOTIFICATION_TYPES = {
     applicationApproved: "shop.application.approved",
@@ -23,7 +26,12 @@ export const NOTIFICATION_TYPES = {
     teamRemoved: "team.member.removed",
     accountDeletionCancelled: "account.deletion.cancelled",
     supportViewedAccount: "account.support.viewed",
+    passwordChanged: "account.password.changed",
+    twoFactorOn: "account.two_factor.on",
+    twoFactorOff: "account.two_factor.off",
+    recoveryCodeUsed: "account.recovery.used",
     orderReceived: "order.received",
+    orderCancelled: "order.cancelled",
     orderPlaced: "order.placed",
     orderAccepted: "order.accepted",
     orderDeclined: "order.declined",
@@ -37,6 +45,8 @@ export type NotificationInput = {
     body?: string | null
     /** A path inside the app, for example "/shop/<publicShopId>/profile" */
     href?: string | null
+    /** What it is about, so it can be shown in the reader's language (lib/i18n/notifications.ts) */
+    data?: NotificationData
 }
 
 export const TITLE_MAX = 120
@@ -59,129 +69,56 @@ export async function businessPublicIds(tx: Tx, businessIds: string[]): Promise<
 // `shop` and `business` below are public ids. Where a message can be about either a shop or a
 // business (a team change) exactly one of them is set and the link goes to that area's pages.
 
-/** Ready-made messages, so wording lives in one place. */
+/** One message: its type, what it is about and where it leads. The words are in lib/i18n/notifications.ts. */
+const message = (type: string, data: NotificationData, href: string): NotificationInput => ({ type, ...englishText(type, data), data, href })
+
+const inventoryOf = (shop: string, product: string) => `${shopPath(shop, "inventory")}?q=${encodeURIComponent(product)}`
+
+/** Ready-made messages, so what is sent and where it leads lives in one place. */
 export const notifications = {
-    supportViewedAccount: (): NotificationInput => ({
-        type: NOTIFICATION_TYPES.supportViewedAccount,
-        title: "Bayna support looked at your account",
-        body: "A member of our team viewed your account to help you. They could only look; nothing was changed.",
-        href: "/profile",
-    }),
-    accountDeletionCancelled: (): NotificationInput => ({
-        type: NOTIFICATION_TYPES.accountDeletionCancelled,
-        title: "Account deletion cancelled",
-        body: "You signed in again, so your account will not be deleted.",
-        href: "/profile",
-    }),
-    applicationApproved: (a: { shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.applicationApproved,
-        title: "Your shop was approved",
-        body: "You can now add products and manage your shop.",
-        href: shopPath(a.shop, "dashboard"),
-    }),
-    applicationRejected: (): NotificationInput => ({
-        type: NOTIFICATION_TYPES.applicationRejected,
-        title: "Your application was not approved",
-        body: "You can review your details and apply again.",
-        href: "/become-shop",
-    }),
-    /** One per shop: `itemName` changed unit, `count` of the shop's products need a price check. */
-    priceReviewNeeded: (a: { shop: string; itemName: string; reason: string; count: number }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.priceReviewNeeded,
-        title: `Price check needed: ${a.itemName}`,
-        body: `${a.reason}. Confirm the price of ${a.count} product${a.count === 1 ? "" : "s"}; until then ${a.count === 1 ? "it is" : "they are"} left out of comparison.`,
-        href: `${shopPath(a.shop, "products")}?review=yes`,
-    }),
+    supportViewedAccount: (): NotificationInput => message(NOTIFICATION_TYPES.supportViewedAccount, {}, "/profile"),
+    accountDeletionCancelled: (): NotificationInput => message(NOTIFICATION_TYPES.accountDeletionCancelled, {}, "/profile"),
+    passwordChanged: (): NotificationInput => message(NOTIFICATION_TYPES.passwordChanged, {}, "/profile/security"),
+    twoFactorOn: (): NotificationInput => message(NOTIFICATION_TYPES.twoFactorOn, {}, "/profile/security"),
+    twoFactorOff: (): NotificationInput => message(NOTIFICATION_TYPES.twoFactorOff, {}, "/profile/security"),
+    recoveryCodeUsed: (a: { left: number }): NotificationInput => message(NOTIFICATION_TYPES.recoveryCodeUsed, { left: a.left }, "/profile/security"),
+    applicationApproved: (a: { shop: string }): NotificationInput => message(NOTIFICATION_TYPES.applicationApproved, {}, shopPath(a.shop, "dashboard")),
+    applicationRejected: (): NotificationInput => message(NOTIFICATION_TYPES.applicationRejected, {}, "/become-shop"),
+    /** One per shop: `itemName` changed unit (`from` and `to` are unit codes), `count` of the shop's products need a price check. */
+    priceReviewNeeded: (a: { shop: string; itemName: string; reason: string; count: number; from?: string; to?: string }): NotificationInput =>
+        message(
+            NOTIFICATION_TYPES.priceReviewNeeded,
+            { itemName: a.itemName, reason: a.reason, count: a.count, ...(a.from && a.to ? { from: a.from, to: a.to } : {}) },
+            `${shopPath(a.shop, "products")}?review=yes`
+        ),
     /** A warehouse of the shop dropped to or below the reorder point of a product. */
-    stockLow: (a: { shop: string; product: string; warehouse: string; quantity: number; reorderPoint: number }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.stockLow,
-        title: `Low stock: ${a.product}`,
-        body: `${a.warehouse} holds ${a.quantity}, at or below its reorder point of ${a.reorderPoint}.`,
-        href: `${shopPath(a.shop, "inventory")}?q=${encodeURIComponent(a.product)}`,
-    }),
+    stockLow: (a: { shop: string; product: string; warehouse: string; quantity: number; reorderPoint: number }): NotificationInput =>
+        message(NOTIFICATION_TYPES.stockLow, { product: a.product, warehouse: a.warehouse, quantity: a.quantity, reorderPoint: a.reorderPoint }, inventoryOf(a.shop, a.product)),
     /** The last unit of a product, in every warehouse, is gone. */
-    stockOut: (a: { shop: string; product: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.stockOut,
-        title: `Out of stock: ${a.product}`,
-        body: "No warehouse holds any more of it.",
-        href: `${shopPath(a.shop, "inventory")}?q=${encodeURIComponent(a.product)}`,
-    }),
+    stockOut: (a: { shop: string; product: string }): NotificationInput => message(NOTIFICATION_TYPES.stockOut, { product: a.product }, inventoryOf(a.shop, a.product)),
     /** To the person who sent the invite: `who` accepted it and now works in `where` (a shop or business name). */
-    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null; business?: string | null }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.teamJoined,
-        title: `${a.who} joined ${a.where}`,
-        body: `They now work there as ${a.role}.`,
-        href: a.shop ? shopPath(a.shop, "team") : a.business ? `/businesses/${a.business}/team` : "/business/team",
-    }),
+    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null; business?: string | null }): NotificationInput =>
+        message(
+            NOTIFICATION_TYPES.teamJoined,
+            { who: a.who, where: a.where, role: a.role },
+            a.shop ? shopPath(a.shop, "team") : a.business ? `/businesses/${a.business}/team` : "/business/team"
+        ),
     /** To the member: their role in `where` changed to `role`. */
-    teamRoleChanged: (a: { where: string; role: string; shop?: string | null }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.teamRoleChanged,
-        title: `Your role in ${a.where} changed`,
-        body: `You are now: ${a.role}.`,
-        href: a.shop ? shopPath(a.shop, "dashboard") : "/shop",
-    }),
-    teamSuspended: (a: { where: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.teamSuspended,
-        title: `Your access to ${a.where} was suspended`,
-        body: "You cannot work in it until an owner or manager reinstates you.",
-        href: "/profile",
-    }),
-    teamReinstated: (a: { where: string; shop?: string | null }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.teamReinstated,
-        title: `Your access to ${a.where} is back`,
-        body: null,
-        href: a.shop ? shopPath(a.shop, "dashboard") : "/shop",
-    }),
-    teamRemoved: (a: { where: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.teamRemoved,
-        title: `You were removed from ${a.where}`,
-        body: null,
-        href: "/profile",
-    }),
-    profileReviewed: (a: { shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.profileReviewed,
-        title: "Your profile changes were reviewed",
-        body: "An admin checked your shop name and location. Nothing more to do.",
-        href: shopPath(a.shop, "profile"),
-    }),
+    teamRoleChanged: (a: { where: string; role: string; shop?: string | null }): NotificationInput => message(NOTIFICATION_TYPES.teamRoleChanged, { where: a.where, role: a.role }, a.shop ? shopPath(a.shop, "dashboard") : "/shop"),
+    teamSuspended: (a: { where: string }): NotificationInput => message(NOTIFICATION_TYPES.teamSuspended, { where: a.where }, "/profile"),
+    teamReinstated: (a: { where: string; shop?: string | null }): NotificationInput => message(NOTIFICATION_TYPES.teamReinstated, { where: a.where }, a.shop ? shopPath(a.shop, "dashboard") : "/shop"),
+    teamRemoved: (a: { where: string }): NotificationInput => message(NOTIFICATION_TYPES.teamRemoved, { where: a.where }, "/profile"),
+    profileReviewed: (a: { shop: string }): NotificationInput => message(NOTIFICATION_TYPES.profileReviewed, {}, shopPath(a.shop, "profile")),
     /** To the shop's people who can answer orders: a buyer placed an order that includes them. */
-    orderReceived: (a: { shop: string; order: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderReceived,
-        title: `New order ${a.order}`,
-        body: "A customer ordered from your shop. Accept or decline it before it expires.",
-        href: shopPath(a.shop, "orders"),
-    }),
+    orderReceived: (a: { shop: string; order: string; number: number }): NotificationInput => message(NOTIFICATION_TYPES.orderReceived, { number: a.number }, shopPath(a.shop, "orders")),
+    /** To the same people: the buyer cancelled the shop's part. */
+    orderCancelled: (a: { shop: string; number: number }): NotificationInput => message(NOTIFICATION_TYPES.orderCancelled, { number: a.number }, shopPath(a.shop, "orders")),
     /** To the buyer: their order was placed and is waiting for the shops. */
-    orderPlaced: (a: { order: string; total: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderPlaced,
-        title: `Order ${a.order} placed`,
-        body: `Total ${a.total} TND. The shops will confirm their part soon.`,
-        href: `/orders/${a.order}`,
-    }),
-    orderAccepted: (a: { order: string; shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderAccepted,
-        title: `${a.shop} accepted order ${a.order}`,
-        body: null,
-        href: `/orders/${a.order}`,
-    }),
-    orderDeclined: (a: { order: string; shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderDeclined,
-        title: `${a.shop} could not take order ${a.order}`,
-        body: "You can order the same items from another shop.",
-        href: `/orders/${a.order}`,
-    }),
-    orderReady: (a: { order: string; shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderReady,
-        title: `${a.shop} says order ${a.order} is ready`,
-        body: null,
-        href: `/orders/${a.order}`,
-    }),
-    orderCompleted: (a: { order: string; shop: string }): NotificationInput => ({
-        type: NOTIFICATION_TYPES.orderCompleted,
-        title: `${a.shop} completed order ${a.order}`,
-        body: null,
-        href: `/orders/${a.order}`,
-    }),
+    orderPlaced: (a: { order: string; number: number; total: string }): NotificationInput => message(NOTIFICATION_TYPES.orderPlaced, { number: a.number, total: a.total }, `/orders/${a.order}`),
+    orderAccepted: (a: { order: string; number: number; shop: string }): NotificationInput => message(NOTIFICATION_TYPES.orderAccepted, { number: a.number, shop: a.shop }, `/orders/${a.order}`),
+    orderDeclined: (a: { order: string; number: number; shop: string }): NotificationInput => message(NOTIFICATION_TYPES.orderDeclined, { number: a.number, shop: a.shop }, `/orders/${a.order}`),
+    orderReady: (a: { order: string; number: number; shop: string }): NotificationInput => message(NOTIFICATION_TYPES.orderReady, { number: a.number, shop: a.shop }, `/orders/${a.order}`),
+    orderCompleted: (a: { order: string; number: number; shop: string }): NotificationInput => message(NOTIFICATION_TYPES.orderCompleted, { number: a.number, shop: a.shop }, `/orders/${a.order}`),
 }
 
 export type NotificationRow = {
@@ -190,6 +127,7 @@ export type NotificationRow = {
     title: string
     body: string | null
     href: string | null
+    data?: Prisma.InputJsonObject
 }
 
 /**
@@ -209,11 +147,18 @@ export function buildNotifications(recipients: string | (string | null | undefin
         title,
         body: body || null,
         href: href && href.startsWith("/") && !href.startsWith("//") ? href : null,
+        ...(input.data ? { data: input.data } : {}),
     }))
 }
 
 export async function notify(tx: Tx, recipients: string | (string | null | undefined)[], input: NotificationInput) {
-    const rows = buildNotifications(recipients, input)
+    let rows = buildNotifications(recipients, input)
+    // Leave out the people who switched this kind off (Account, Notifications)
+    if (rows.length > 0 && groupOf(input.type)) {
+        const people = await tx.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, preferences: true } })
+        const muted = new Set(people.filter((p) => isMuted(p.preferences, input.type)).map((p) => p.id))
+        rows = rows.filter((r) => !muted.has(r.userId))
+    }
     if (rows.length === 0) return 0
     const { count } = await tx.notification.createMany({ data: rows })
     return count

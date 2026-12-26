@@ -7,7 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { LOCALE_EVENT } from "@/lib/i18n/use-switch-locale"
 import { timeAgo } from "@/lib/shared/time-ago"
+import { accountT, type AccountLocale } from "@/lib/i18n/account"
 
 type Item = {
     id: string
@@ -28,6 +30,9 @@ export default function NotificationBell({ className, dot = false }: { className
     const [unread, setUnread] = useState(0)
     const [open, setOpen] = useState(false)
     const [loaded, setLoaded] = useState(false)
+    // The API answers in the reader's language; the bell's own words follow it
+    const [lang, setLang] = useState<AccountLocale>("en")
+    const t = (key: string, vars?: Record<string, string>) => accountT(lang, key, vars)
     const ref = useRef<HTMLDivElement>(null)
     const lastUnread = useRef<number | null>(null)
 
@@ -35,7 +40,8 @@ export default function NotificationBell({ className, dot = false }: { className
         try {
             const res = await fetch("/api/notifications?limit=15", { cache: "no-store" })
             if (!res.ok) return
-            const data = (await res.json()) as { items: Item[]; unreadCount: number }
+            const data = (await res.json()) as { items: Item[]; unreadCount: number; lang: AccountLocale }
+            setLang(data.lang)
             setItems(data.items)
             setUnread(data.unreadCount)
             // More unread than last time: something new arrived (not on the very first load)
@@ -57,10 +63,12 @@ export default function NotificationBell({ className, dot = false }: { className
         }
         const timer = setInterval(tick, POLL_MS)
         document.addEventListener("visibilitychange", tick)
+        window.addEventListener(LOCALE_EVENT, load)
         return () => {
             clearTimeout(first)
             clearInterval(timer)
             document.removeEventListener("visibilitychange", tick)
+            window.removeEventListener(LOCALE_EVENT, load)
         }
     }, [load])
 
@@ -112,7 +120,7 @@ export default function NotificationBell({ className, dot = false }: { className
                     setOpen((v) => !v)
                     if (!open) load()
                 }}
-                aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+                aria-label={unread > 0 ? t("bell.unread", { n: String(unread) }) : t("bell.title")}
                 aria-expanded={open}
                 className={
                     className ??
@@ -134,21 +142,21 @@ export default function NotificationBell({ className, dot = false }: { className
             </button>
 
             {open && (
-                <div className="absolute right-0 mt-2 w-[380px] max-w-[calc(100vw-2rem)] rounded-[14px] border border-[#DAD4C6] bg-white shadow-[0_12px_40px_rgba(10,42,48,0.18)]">
+                <div className="absolute end-0 z-40 mt-2 w-[380px] max-w-[calc(100vw-2rem)] rounded-[14px] border border-[#DAD4C6] bg-white shadow-[0_12px_40px_rgba(10,42,48,0.18)]">
                     <div className="flex items-center justify-between border-b border-[#EFEAE0] px-4 py-3">
-                        <p className="text-sm font-semibold text-[#0A2A30]">Notifications</p>
+                        <p className="text-sm font-semibold text-[#0A2A30]">{t("bell.title")}</p>
                         {unread > 0 && (
                             <button type="button" onClick={markAll} className="text-xs font-medium text-[#0E4F57] hover:underline">
-                                Mark all as read
+                                {t("bell.markAll")}
                             </button>
                         )}
                     </div>
 
                     <div className="max-h-96 overflow-y-auto">
                         {!loaded ? (
-                            <p className="px-4 py-6 text-center text-sm text-[#8A9794]">Loading...</p>
+                            <p className="px-4 py-6 text-center text-sm text-[#8A9794]">{t("common.loading")}</p>
                         ) : items.length === 0 ? (
-                            <p className="px-4 py-6 text-center text-sm text-[#8A9794]">You have no notifications yet.</p>
+                            <p className="px-4 py-6 text-center text-sm text-[#8A9794]">{t("bell.empty")}</p>
                         ) : (
                             <ul className="divide-y divide-[#EFEAE0]">
                                 {items.map((n) => (
@@ -156,13 +164,13 @@ export default function NotificationBell({ className, dot = false }: { className
                                         <button
                                             type="button"
                                             onClick={() => openItem(n)}
-                                            className={`flex w-full gap-2.5 px-4 py-3 text-left hover:bg-[#FBFAF6] ${n.readAt ? "" : "bg-[#FBFAF6]/60"}`}
+                                            className={`flex w-full gap-2.5 px-4 py-3 text-start hover:bg-[#FBFAF6] ${n.readAt ? "" : "bg-[#FBFAF6]/60"}`}
                                         >
                                             <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-red-500"}`} />
                                             <span className="min-w-0">
                                                 <span className={`block text-sm ${n.readAt ? "text-[#5B6D6B]" : "font-medium text-[#0A2A30]"}`}>{n.title}</span>
                                                 {n.body && <span className="mt-0.5 block text-xs text-[#8A9794]">{n.body}</span>}
-                                                <span className="mt-1 block text-[11px] text-[#8A9794]">{timeAgo(n.createdAt)}</span>
+                                                <span className="mt-1 block text-[11px] text-[#8A9794]">{timeAgo(n.createdAt, undefined, lang)}</span>
                                             </span>
                                         </button>
                                     </li>
@@ -173,7 +181,7 @@ export default function NotificationBell({ className, dot = false }: { className
 
                     <div className="border-t border-[#EFEAE0] px-4 py-2.5">
                         <Link href="/profile/notifications" onClick={() => setOpen(false)} className="text-xs font-medium text-[#0E4F57] hover:underline">
-                            Notification settings
+                            {t("bell.settings")}
                         </Link>
                     </div>
                 </div>
