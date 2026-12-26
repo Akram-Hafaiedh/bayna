@@ -1,6 +1,6 @@
 # Bayna design mockups
 
-Exported from the Claude design project on 26 Dec 2026. 98 screens, reference only: the app never imports them.
+Exported from the Claude design project on 26 Dec 2026. Reference only: the app never imports them.
 
 **Keep this folder flat.** The mockups link to each other by file name and load `./_runtime`, so moving one into a subfolder breaks it. File prefixes and the tables below do the grouping.
 
@@ -13,6 +13,19 @@ node docs/design/serve.mjs
 ```
 
 Then open <http://127.0.0.1:4100/>. Opening a file directly may not work, because some browsers block its scripts. `canvas.json` holds the original canvas positions and section titles.
+
+## Which mockups match the website
+
+These were remade from the finished pages on 26 Dec 2026, so they show exactly what the site shows, with sample names. They share `site.css`, the site's own styles, and also fit a phone when the window is narrow:
+
+- **Public:** `Home`, `Search`, `Plans`, `Contact`, `Loader`
+- **Storefront:** `Storefront-B`, `Storefront-Product-B`, `Storefront-Request-B`, `Phone-Store`, `Phone-Product`, `Phone-Request`
+- **Account:** every `Account-` mockup except `Account-Menu`, plus `Phone-Account`
+- **Sign-in:** `Auth-Verify`
+
+`Loader` is the logo loader (`components/LogoLoader.tsx`): the first load of a section, and right after signing in. A Google or Facebook sign-in can use it too, once those exist.
+
+All other mockups are the original export: a plan for pages that may differ or not exist yet. The original versions of the remade ones are in the git history.
 
 ## Read first
 
@@ -78,8 +91,11 @@ Then open <http://127.0.0.1:4100/>. Opening a file directly may not work, becaus
 | `Account-Subscription` | `/profile/subscription` |
 | `Account-Orders` | `/orders` |
 | `Account-Order` | `/orders/[publicOrderId]` |
-| `Account-Cart` | `/cart` |
-| `Account-Menu`, `Account-Bell` | shared menus, not pages |
+| `Account-Cart` | `/cart` with nothing in it (the filled page is `Storefront-Request-B`) |
+| `Account-BecomeShop` | `/become-shop` |
+| `Phone-Account` | `/orders` on a phone |
+| `Account-Bell` | the notifications panel, open |
+| `Account-Menu` | the avatar menu, now only in the back office |
 
 ### Sign-in and onboarding
 
@@ -91,7 +107,7 @@ Then open <http://127.0.0.1:4100/>. Opening a file directly may not work, becaus
 | `Auth-Onboarding-Business` | `/onboarding/business` |
 | `Auth-Onboarding-Type` | `/onboarding` |
 | `Auth-Invite` | `/invite/[token]` |
-| `Auth-Verify` | — |
+| `Auth-Verify` | `/login`, second step (code from the authenticator app) |
 
 ### Storefront
 
@@ -103,7 +119,7 @@ Three versions exist. **Direction B with the side cart was chosen (December 2026
 | Product and compare | `Storefront-Product` | `Storefront-Product-B` |
 | Send request | `Storefront-Request` | `Storefront-Request-B` |
 
-Built from Direction B: `/stores/[publicShopId]` (shop page, side cart) and `/compare/[slug]` (product and compare). `/cart` and `/checkout` still have the old style. `Storefront-Product-B` was changed after the export: the shops and the map are side by side.
+Built from Direction B: `/stores/[publicShopId]` (shop page, side cart) and `/compare/[slug]` (product and compare). `/cart` is the send request page; `/checkout` leads to it.
 
 ### Help
 
@@ -119,3 +135,5 @@ Built from Direction B: `/stores/[publicShopId]` (shop page, side cart) and `/co
 ## Not covered
 
 There are no mockups for the platform admin pages (`/admin/...`).
+
+The terms, privacy and "page not found" pages have no mockups either. They share the storefront's header and footer (`components/storefront/StoreFrame.tsx`).

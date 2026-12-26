@@ -7,6 +7,8 @@ const root = import.meta.dirname;
 const port = 4100;
 const types = {
   ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".jpg": "image/jpeg",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
 };

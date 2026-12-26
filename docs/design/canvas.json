@@ -965,6 +965,75 @@
       "title": "Journals",
       "expand": "fill",
       "is_interactive": true
+    },
+    {
+      "file": "Home.dc.html",
+      "x": 0,
+      "y": 64700,
+      "w": 1440,
+      "h": 2600,
+      "title": "Public · Home",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Search.dc.html",
+      "x": 1520,
+      "y": 64700,
+      "w": 1440,
+      "h": 2400,
+      "title": "Public · Search",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Plans.dc.html",
+      "x": 3040,
+      "y": 64700,
+      "w": 1440,
+      "h": 2200,
+      "title": "Public · Plans for shops",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Contact.dc.html",
+      "x": 4560,
+      "y": 64700,
+      "w": 1440,
+      "h": 1400,
+      "title": "Public · Contact and help",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-BecomeShop.dc.html",
+      "x": 6080,
+      "y": 64700,
+      "w": 1440,
+      "h": 2240,
+      "title": "Account · Open your shop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Account.dc.html",
+      "x": 1410,
+      "y": 20960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · My orders",
+      "is_interactive": true
+    },
+    {
+      "file": "Loader.dc.html",
+      "x": 7600,
+      "y": 64700,
+      "w": 1440,
+      "h": 900,
+      "title": "Public · Logo loader",
+      "expand": "fill",
+      "is_interactive": true
     }
   ],
   "annotations": [
