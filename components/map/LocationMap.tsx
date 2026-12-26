@@ -5,8 +5,10 @@
 // Props are plain data so the same component can later show many shops on the public map.
 import { useEffect, useMemo, useRef, useState } from "react"
 import L from "leaflet"
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet"
+import { MapContainer, Marker, useMap, useMapEvents } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
+import BaseMap from "./BaseMap"
 import type { LatLng } from "@/lib/shared/geo"
 
 const PIN = L.divIcon({
@@ -53,6 +55,7 @@ function Follow({ target, zoom }: { target: LatLng; zoom: number }) {
 }
 
 export default function LocationMap({ centre, pin, zoom, onPick, height = 320 }: LocationMapProps) {
+    const { lang } = useAccountLocale()
     // Leaflet takes over a DOM node and cannot be re-attached once React hides or re-shows the page
     // (Strict Mode, and Next cached pages when you navigate away and back). So the map is created
     // only while the component is shown, with a fresh key each time.
@@ -74,20 +77,18 @@ export default function LocationMap({ centre, pin, zoom, onPick, height = 320 }:
         [onPick]
     )
 
-    if (instance === 0) return <div style={{ height, width: "100%", borderRadius: 8 }} className="animate-pulse bg-zinc-100" />
+    if (instance === 0) return <div style={{ height, width: "100%", borderRadius: 8 }} className="animate-pulse bg-warm" />
 
     return (
         <MapContainer
             key={instance}
             center={[target.latitude, target.longitude]}
             zoom={z}
+            maxZoom={18}
             scrollWheelZoom={false}
             style={{ height, width: "100%", borderRadius: 8, zIndex: 0 }}
         >
-            <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
+            <BaseMap lang={lang} />
             <Clicks onPick={onPick} />
             <Follow target={target} zoom={z} />
             {pin && (

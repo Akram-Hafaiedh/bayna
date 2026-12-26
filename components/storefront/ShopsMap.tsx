@@ -4,6 +4,7 @@
 // Pointing at a shop in the list highlights its pin.
 import { useState } from "react"
 import dynamic from "next/dynamic"
+import type { MapLang } from "@/lib/map/basemap"
 import type { LatLng } from "@/lib/shared/geo"
 
 export type ShopPin = {
@@ -24,6 +25,7 @@ export type ShopPin = {
 export type ShopsMapProps = {
     pins: ShopPin[]
     buyer: LatLng | null
+    lang: MapLang
     /** The shop the buyer is pointing at in the list */
     activeId: string | null
     texts: { visit: string; fit: string; buyer: string }
@@ -43,7 +45,7 @@ type Props = Omit<ShopsMapProps, "activeId"> & {
     children: React.ReactNode
 }
 
-export default function ShopsWithMap({ pins, buyer, texts, title, hint, missing, children }: Props) {
+export default function ShopsWithMap({ pins, buyer, lang, texts, title, hint, missing, children }: Props) {
     const [activeId, setActiveId] = useState<string | null>(null)
     const point = (target: EventTarget) => setActiveId((target as Element).closest<HTMLElement>("[data-offer-id]")?.dataset.offerId ?? null)
     if (pins.length === 0) return children
@@ -53,14 +55,14 @@ export default function ShopsWithMap({ pins, buyer, texts, title, hint, missing,
             <div onPointerOver={(e) => point(e.target)} onPointerLeave={() => setActiveId(null)} onFocus={(e) => point(e.target)} onBlur={() => setActiveId(null)}>
                 {children}
             </div>
-            <section aria-labelledby="map-title" className="order-first flex flex-col overflow-hidden rounded-[20px] border border-line bg-card lg:sticky lg:top-4 lg:order-none lg:h-[min(calc(100vh-2rem),760px)]">
+            <section aria-labelledby="map-title" className="order-first flex flex-col overflow-hidden rounded-[20px] border border-line bg-card lg:sticky lg:top-24 lg:order-none lg:h-[min(calc(100vh-7.5rem),760px)]">
                 <div className="px-5 py-4">
                     <h2 id="map-title" className="font-account-title text-xl font-bold tracking-[-0.01em]">{title}</h2>
                     <p className="mt-1 text-[13.5px] text-muted">{hint}</p>
                 </div>
                 {/* Left to right even in Arabic: Leaflet places everything from the left edge */}
                 <div dir="ltr" className="relative h-[340px] md:h-[420px] lg:h-auto lg:min-h-0 lg:flex-1">
-                    <View pins={pins} buyer={buyer} texts={texts} activeId={activeId} />
+                    <View pins={pins} buyer={buyer} lang={lang} texts={texts} activeId={activeId} />
                 </div>
                 {missing && <p className="px-5 py-3 text-[13px] text-muted">{missing}</p>}
             </section>

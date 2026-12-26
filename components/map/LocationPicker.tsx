@@ -9,7 +9,7 @@ import type { LocationMapProps } from "./LocationMap"
 
 const LocationMap = dynamic<LocationMapProps>(() => import("./LocationMap"), {
     ssr: false,
-    loading: () => <div className="h-80 w-full animate-pulse rounded-lg bg-zinc-100" />,
+    loading: () => <div className="h-80 w-full animate-pulse rounded-lg bg-warm" />,
 })
 
 export type PinSource = "PIN" | "GEOCODED"
@@ -26,7 +26,7 @@ type Props = {
 
 const TUNISIA_CENTRE: LatLng = { latitude: 34.0, longitude: 9.5 }
 const btn =
-    "h-9 px-3 rounded-lg border border-zinc-250 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
+    "h-9 px-3 rounded-lg border border-input-line bg-white text-sm font-medium text-ink hover:bg-warm disabled:opacity-50 disabled:cursor-not-allowed"
 
 export default function LocationPicker({ centre, pin, searchText, onChange, disabled }: Props) {
     const [busy, setBusy] = useState(false)
@@ -103,7 +103,7 @@ export default function LocationPicker({ centre, pin, searchText, onChange, disa
                 zoom={centre || pin ? undefined : 6}
                 onPick={disabled ? undefined : (p) => pick(p, "PIN")}
             />
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
                 {pin
                     ? `Pin at ${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}. Click the map or drag the pin to adjust it.`
                     : "Choose a governorate, then click the map to place your shop."}

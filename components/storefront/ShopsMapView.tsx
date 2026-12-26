@@ -5,8 +5,9 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import L from "leaflet"
-import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet"
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, useMap } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
+import BaseMap from "@/components/map/BaseMap"
 import { distanceKm, type LatLng } from "@/lib/shared/geo"
 import type { ShopPin, ShopsMapProps } from "./ShopsMap"
 
@@ -45,7 +46,7 @@ function Fit({ points, request }: { points: LatLng[]; request: number }) {
 
 let mounts = 0
 
-export default function ShopsMapView({ pins, buyer, texts, activeId }: ShopsMapProps) {
+export default function ShopsMapView({ pins, buyer, texts, activeId, lang }: ShopsMapProps) {
     // A fresh map each time the page is shown: Leaflet cannot be re-attached to a node React hid (see LocationMap)
     const [instance, setInstance] = useState(0)
     const [fit, setFit] = useState(0)
@@ -66,11 +67,8 @@ export default function ShopsMapView({ pins, buyer, texts, activeId }: ShopsMapP
 
     return (
         <>
-            <MapContainer key={instance} center={at(points[0])} zoom={8} scrollWheelZoom={false} style={{ height: "100%", width: "100%", zIndex: 0, fontFamily: "inherit" }}>
-                <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
+            <MapContainer key={instance} center={at(points[0])} zoom={8} maxZoom={18} scrollWheelZoom={false} style={{ height: "100%", width: "100%", zIndex: 0, fontFamily: "inherit" }}>
+                <BaseMap lang={lang} />
                 <Fit points={points} request={fit} />
                 {buyer && pins.map((p) => (
                     <Polyline key={p.id} positions={[at(buyer), at(p.point)]} interactive={false} pathOptions={{ color: p.best ? "#C9830F" : "#0E4F57", weight: 3, opacity: p.muted ? 0.35 : 0.8, dashArray: "1 8", lineCap: "round" }} />

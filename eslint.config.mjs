@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Design mockups: reference only.
     "docs/design/**",
+    "public/map/**", // third-party file, served as it is
   ]),
 ]);
 
