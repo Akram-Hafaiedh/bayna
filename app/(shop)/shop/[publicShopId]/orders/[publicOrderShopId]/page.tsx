@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma"
 import { ORDER_SHOP_STATUS_LABEL, ORDER_SHOP_STATUS_TONE, actionsFor } from "@/lib/orders/order-status"
 import type { StatusTone } from "@/lib/shops/shop-status"
 import type { ShopPermission } from "@/lib/access/catalogue"
+import { SHOP_ACTION_PERMISSION } from "@/lib/orders/order-permissions"
 import ShopOrderActions from "@/components/orders/ShopOrderActions"
 import { timeAgo } from "@/lib/shared/time-ago"
 
@@ -22,15 +23,6 @@ const TONE_CLASS: Record<StatusTone, string> = {
     green: "bg-emerald-50 text-emerald-700",
     zinc: "bg-zinc-100 text-zinc-600",
     red: "bg-red-50 text-red-600",
-}
-
-const ACTION_PERMISSION: Partial<Record<string, ShopPermission>> = {
-    accept: "order.request.accept",
-    decline: "order.request.reject",
-    start: "order.request.update_status",
-    ready: "order.request.update_status",
-    complete: "order.request.update_status",
-    cancel: "order.request.cancel",
 }
 
 const ACTOR_LABEL: Record<string, string> = { BUYER: "Customer", SHOP: "Shop", PLATFORM: "Bayna", SYSTEM: "System" }
@@ -49,6 +41,10 @@ async function OrderContent({ params }: { params: Params }) {
     await connection()
     const { publicShopId, publicOrderShopId } = await params
     const shop = await requireShopPage(publicShopId)
+    const access = await shopCan(shop.id, ["order.request.view_all"] as const)
+    if (!access["order.request.view_all"]) {
+        return <p className="text-sm text-[#5B6D6B]">You do not have access to orders.</p>
+    }
 
     const slice = await prisma.orderShop.findFirst({
         where: { publicOrderShopId, shopId: shop.id },
@@ -60,7 +56,7 @@ async function OrderContent({ params }: { params: Params }) {
     })
     if (!slice) notFound()
 
-    const keys = Object.values(ACTION_PERMISSION)
+    const keys = Object.values(SHOP_ACTION_PERMISSION)
     const perms = await shopCan(shop.id, [...new Set(keys), "product.stock.edit"] as ShopPermission[])
     const warehouses = await prisma.warehouse.findMany({
         where: { shopId: shop.id, archivedAt: null },
@@ -81,7 +77,7 @@ async function OrderContent({ params }: { params: Params }) {
 
     const allowed = actionsFor(slice.status, "SHOP")
         .filter((m) => {
-            const key = ACTION_PERMISSION[m.action]
+            const key = SHOP_ACTION_PERMISSION[m.action]
             return key ? perms[key] : false
         })
         .map((m) => ({ action: m.action, label: m.label }))
@@ -114,7 +110,7 @@ async function OrderContent({ params }: { params: Params }) {
                                         {i.productName} <span className="text-zinc-400">× {i.quantity}</span>
                                         {i.sku && <span className="ml-2 text-xs text-zinc-400">{i.sku}</span>}
                                         {perms["product.stock.edit"] && i.productId && (
-                                            <span className={`ml-2 text-xs ${stockByProduct.get(i.productId) ?? 0} < i.quantity ? "text-red-600" : "text-emerald-700"}`}>
+                                            <span className={`ml-2 text-xs ${(stockByProduct.get(i.productId) ?? 0) < i.quantity ? "text-red-600" : "text-emerald-700"}`}>
                                                 · {stockByProduct.get(i.productId) ?? 0} in stock
                                             </span>
                                         )}

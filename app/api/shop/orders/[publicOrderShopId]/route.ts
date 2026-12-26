@@ -8,20 +8,11 @@ import { withAudit } from "@/lib/audit/run";
 import { applyOrderMove, actionsFor, type OrderAction } from "@/lib/orders/order-actions";
 import { OrderError } from "@/lib/orders/create-order";
 import type { ShopPermission } from "@/lib/access/catalogue";
+import { SHOP_ACTION_PERMISSION } from "@/lib/orders/order-permissions";
 
 const failed = () => NextResponse.json({ error: "Something went wrong" }, { status: 500 });
 
 type Ctx = { params: Promise<{ publicOrderShopId: string }> };
-
-/** Which permission each action needs. */
-const ACTION_PERMISSION: Record<string, ShopPermission> = {
-    accept: "order.request.accept",
-    decline: "order.request.reject",
-    start: "order.request.update_status",
-    ready: "order.request.update_status",
-    complete: "order.request.update_status",
-    cancel: "order.request.cancel",
-};
 
 async function loadSlice(publicOrderShopId: string, shopId: string) {
     return prisma.orderShop.findFirst({
@@ -65,8 +56,8 @@ function present(s: NonNullable<Awaited<ReturnType<typeof loadSlice>>>, can: (k:
             lineTotalTtc: Number(i.lineTotalTtc),
         })),
         history: s.history,
-        actions: (Object.keys(ACTION_PERMISSION) as OrderAction[])
-            .filter((act) => can(ACTION_PERMISSION[act]) && actionsFor(s.status, "SHOP").some((m) => m.action === act))
+        actions: (Object.keys(SHOP_ACTION_PERMISSION) as OrderAction[])
+            .filter((act) => can(SHOP_ACTION_PERMISSION[act]!) && actionsFor(s.status, "SHOP").some((m) => m.action === act))
             .map((act) => ({ action: act, label: actionsFor(s.status, "SHOP").find((m) => m.action === act)!.label })),
     };
 }
@@ -90,7 +81,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
         const { publicOrderShopId } = await ctx.params;
         const body = (await req.json().catch(() => null)) as { action?: unknown; warehouseId?: unknown; note?: unknown } | null;
         const action = typeof body?.action === "string" ? body.action : "";
-        const needed = ACTION_PERMISSION[action];
+        const needed = SHOP_ACTION_PERMISSION[action];
         if (!needed) return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 
         const guard = await requireShop(needed, req);

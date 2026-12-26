@@ -4,6 +4,11 @@
 // thousands separator, comma as decimal, always 3 decimals, always labelled HT/TTC.
 // Example: formatMoney(1284.5) → "1 284,500 DT TTC"
 export function formatMoney(amountDt: number, taxIncluded: boolean = true): string {
+  return `${formatAmount(amountDt)} DT ${taxIncluded ? "TTC" : "HT"}`
+}
+
+// The number alone, for table columns whose heading already says HT or TTC: "1 284,500"
+export function formatAmount(amountDt: number): string {
   const formatted = new Intl.NumberFormat("fr-TN", {
     minimumFractionDigits: 3,
     maximumFractionDigits: 3,
@@ -11,9 +16,7 @@ export function formatMoney(amountDt: number, taxIncluded: boolean = true): stri
 
   // fr-TN already uses a narrow no-break space for grouping and a comma for decimals;
   // normalize the grouping to a regular space for consistency across browsers.
-  const withSpace = formatted.replace(/[\u00A0\u202F]/g, " ")
-
-  return `${withSpace} DT ${taxIncluded ? "TTC" : "HT"}`
+  return formatted.replace(/[\u00A0\u202F]/g, " ")
 }
 
 // Example pair for UI hints (the profile "Prices" row shows one of these)

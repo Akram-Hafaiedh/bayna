@@ -17,11 +17,14 @@ export default function ShopOrderActions({
     sliceId,
     actions,
     warehouses,
+    bare = false,
 }: {
     publicShopId: string
     sliceId: string
     actions: Action[]
     warehouses: Warehouse[]
+    /** Inside the side panel: no card and no heading of its own */
+    bare?: boolean
 }) {
     const router = useRouter()
     const confirm = useConfirm()
@@ -77,16 +80,16 @@ export default function ShopOrderActions({
     }
 
     return (
-        <section className="rounded-xl border border-zinc-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-zinc-900">Actions</h2>
+        <section aria-label="Actions" className={bare ? "" : "rounded-[14px] border border-[#DAD4C6] bg-white p-5"}>
+            {!bare && <h2 className="mb-3 text-sm font-semibold text-[#0A2A30]">Actions</h2>}
 
             {needsWarehouse && warehouses.length > 0 && (
-                <label className="mt-3 block text-xs font-medium text-zinc-600">
+                <label className="mb-3 block text-[12.5px] font-semibold text-[#5B6D6B]">
                     Stock comes from
                     <select
                         value={warehouseId}
                         onChange={(e) => setWarehouseId(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg border border-zinc-300 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                        className="mt-1 h-[38px] w-full rounded-lg border border-[#D3CCBB] bg-white px-2 text-sm font-medium text-[#0A2A30] focus:outline-none focus:ring-2 focus:ring-[#0E4F57]/30"
                     >
                         {warehouses.map((w) => (
                             <option key={w.publicWarehouseId} value={w.publicWarehouseId}>
@@ -104,11 +107,12 @@ export default function ShopOrderActions({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Note for the customer (optional)"
-                    className="mt-3 h-9 w-full rounded-lg border border-zinc-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                    aria-label="Note for the customer (optional)"
+                    className="mb-3 h-[38px] w-full rounded-lg border border-[#D3CCBB] bg-white px-3 text-sm text-[#0A2A30] placeholder:text-[#8A9794] focus:outline-none focus:ring-2 focus:ring-[#0E4F57]/30"
                 />
             )}
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
                 {actions.map((a) => {
                     const danger = a.action === "decline" || a.action === "cancel"
                     const primary = a.action === "accept"
@@ -120,10 +124,10 @@ export default function ShopOrderActions({
                             onClick={() => void act(a.action)}
                             className={
                                 primary
-                                    ? "rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                                    ? "h-11 flex-1 whitespace-nowrap rounded-[10px] border border-[#0E4F57] bg-[#0E4F57] px-[18px] text-sm font-semibold text-white hover:bg-[#0b3f45] disabled:opacity-50"
                                     : danger
-                                      ? "rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                                      : "rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                                      ? "h-11 flex-1 whitespace-nowrap rounded-[10px] border border-[#D3CCBB] bg-white px-[18px] text-sm font-semibold text-[#A3231B] hover:bg-[#FCE8E6] disabled:opacity-50"
+                                      : "h-11 flex-1 whitespace-nowrap rounded-[10px] border border-[#D3CCBB] bg-white px-[18px] text-sm font-semibold text-[#0A2A30] hover:bg-[#F4F1EA] disabled:opacity-50"
                             }
                         >
                             {busy === a.action ? "Working…" : a.label}
@@ -132,7 +136,7 @@ export default function ShopOrderActions({
                 })}
             </div>
 
-            {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+            {error && <p role="alert" className="mt-3 rounded-lg bg-[#FCE8E6] px-3 py-2 text-sm text-[#A3231B]">{error}</p>}
         </section>
     )
 }
