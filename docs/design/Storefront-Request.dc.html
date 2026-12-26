@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send your request</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0E1A2B;background:#F3F5F7}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+.mono{font-family:'Geist Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid #E2E6EB;border-radius:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:10px;font-size:14px;font-weight:600;border:1px solid #CFD6E0;background:#fff;color:#0E1A2B;box-sizing:border-box;white-space:nowrap}
+.btn-primary{background:#1F44D1;border-color:#1F44D1;color:#fff}
+.btn-sm{height:36px;padding:0 14px;font-size:13px}
+.pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-amber{background:#FFF1D6;color:#7A4A00}
+.p-blue{background:#E8EDFC;color:#1737AE}
+.p-violet{background:#EEE9FA;color:#4F34A0}
+.p-green{background:#E1F4E8;color:#0E5C34}
+.p-red{background:#FCE8E6;color:#A3231B}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5A6577;padding:10px 20px;border-bottom:1px solid #E2E6EB;white-space:nowrap}
+.tbl td{padding:14px 20px;border-bottom:1px solid #EEF1F4;white-space:nowrap}
+.tbl tr:last-child td{border-bottom:0}
+.navlink:hover{background:#17284A}
+@media (max-width:720px){.side{max-width:none !important;flex-basis:100% !important}.search{display:none !important}}
+.row-h:hover{background:#F7F8FA}
+.p-red{background:#FCE8E6;color:#A3231B}
+input[type=checkbox]{width:20px;height:20px;accent-color:#1F44D1;margin:0;flex:none}
+.field{display:flex;flex-direction:column;gap:6px;flex:1 1 260px;min-width:0}
+.field label{font-size:13.5px;font-weight:600}
+.field .in{height:44px;border:1px solid #CFD6E0;border-radius:10px;padding:0 14px;display:flex;align-items:center;font-size:15px;background:#fff;box-sizing:border-box;color:#0E1A2B}
+.field .hint{font-size:13px;color:#5A6577;line-height:1.45}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;border:1px solid #CFD6E0;background:#fff;font-size:13.5px;font-weight:600;color:#3E4A5C}
+.chip.on{background:#0E1A2B;border-color:#0E1A2B;color:#fff}
+.th{display:flex;gap:16px;padding:12px 20px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5A6577;font-weight:600;flex-wrap:wrap}
+.w{max-width:1560px;margin:0 auto;width:100%;box-sizing:border-box;padding-left:40px;padding-right:40px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.navs a{white-space:nowrap}
+@media (max-width:1100px){.cartcol{position:static!important;flex:1 1 100%!important;max-width:none!important}.catcol{flex:1 1 100%!important}.catcol-list{flex-direction:row!important;flex-wrap:wrap}}
+@media (max-width:720px){.w{padding-left:16px;padding-right:16px}.hsearch{flex:1 1 100%!important;order:5;max-width:none!important}.pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.hero-actions{padding-top:0!important}}
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="m3 8 9 5 9-5"></path><path d="M12 13v8"></path></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3-9 5 9 5 9-5z"></path><path d="m3 13 9 5 9-5"></path></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"></path><circle cx="9.5" cy="7" r="3.5"></circle><path d="M21 20v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"></path></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></symbol>
+<symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"></path><circle cx="7" cy="7" r="2"></circle><circle cx="17" cy="17" r="2"></circle></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="m3 9 2-5h14l2 5M3 9h18M5 9v11h14V9M10 20v-5h4v5"></path></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01"></path></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"></path></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></symbol>
+<symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"></path></symbol>
+<symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></symbol>
+<symbol id="i-arrowur" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"></path></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18"></path></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20z"></path><path d="M12 10v5M12 18h.01"></path></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"></path></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"></path></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"></path></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 6h18v12H3z"></path><path d="m3 7 9 7 9-7"></path></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></symbol>
+</defs></svg>
+
+<div style="min-height:1250px;background:#F3F5F7;display:flex;flex-direction:column">
+<header style="background:#fff;border-bottom:1px solid #E2E6EB"><div class="w" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding-top:12px;padding-bottom:12px">
+  <a href="Storefront.dc.html" style="font-size:26px;font-weight:700;letter-spacing:-0.03em;color:#1F44D1;margin-right:8px">bayna</a>
+  <label class="hsearch" style="display:flex;align-items:center;gap:10px;height:46px;flex:1 1 300px;max-width:640px;box-sizing:border-box;padding:0 16px;border:1px solid #D6DCE5;border-radius:12px;background:#F7F8FA;color:#5A6577;font-size:15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"></use></svg><input type="search" placeholder="Search ciment, sable, fer à béton" aria-label="Search" style="flex:1;min-width:0;border:0;background:transparent;font:inherit;color:#0E1A2B;outline:none"></label>
+  <span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#3E4A5C;min-height:44px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-pin"></use></svg>Sfax</span>
+  <span style="flex:1"></span>
+  <a class="btn" href="Storefront-Request.dc.html" style="height:44px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-bag"></use></svg>Your request <b class="mono" style="background:#F5B642;color:#3A2500;border-radius:999px;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;padding:0 6px;box-sizing:border-box">3</b></a>
+  <a class="btn" href="#main" style="height:44px">Sign in</a></div>
+<div style="border-top:1px solid #EEF1F4"><div class="w navs" style="display:flex;gap:28px;overflow:hidden"><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Cement and mortar</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Steel</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Bricks and blocks</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Sand and aggregates</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Tiling</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Paint</a><a href="Storefront.dc.html" style="display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:#3E4A5C">Tools</a></div></div></header><main id="main" class="w" style="padding-top:28px;padding-bottom:56px;display:flex;flex-direction:column;gap:24px;flex:1">
+  <div><h1 style="margin:0;font-size:30px;font-weight:650;letter-spacing:-0.02em">Send your request</h1><p style="margin:6px 0 0;font-size:15px;color:#5A6577">Sfax Centre will confirm stock and price, then tell you when it is ready.</p></div>
+  <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+    <div style="flex:2 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px">
+      <section class="card" style="padding:22px"><h2 style="margin:0 0 6px;font-size:17px;font-weight:650">Items</h2><div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #EEF1F4;flex-wrap:wrap"><div style="width:44px;height:44px;border-radius:10px;background:#E8EDFC;color:#1737AE;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-box"></use></svg></div><div style="flex:2 1 180px"><div style="font-size:15px;font-weight:600">Gravier 8/15, big bag</div><div style="font-size:13px;color:#5A6577">Sfax Centre</div></div><span style="display:inline-flex;align-items:center;height:40px;border:1px solid #CFD6E0;border-radius:10px;background:#fff"><span style="width:36px;text-align:center">−</span><span class="mono" style="width:30px;text-align:center">4</span><span style="width:36px;text-align:center">+</span></span><span class="mono" style="width:110px;text-align:right;font-size:14.5px">448,000 DT</span></div><div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #EEF1F4;flex-wrap:wrap"><div style="width:44px;height:44px;border-radius:10px;background:#E8EDFC;color:#1737AE;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-box"></use></svg></div><div style="flex:2 1 180px"><div style="font-size:15px;font-weight:600">Colle carrelage, 25 kg</div><div style="font-size:13px;color:#5A6577">Sfax Centre</div></div><span style="display:inline-flex;align-items:center;height:40px;border:1px solid #CFD6E0;border-radius:10px;background:#fff"><span style="width:36px;text-align:center">−</span><span class="mono" style="width:30px;text-align:center">6</span><span style="width:36px;text-align:center">+</span></span><span class="mono" style="width:110px;text-align:right;font-size:14.5px">147,000 DT</span></div><div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #EEF1F4;flex-wrap:wrap"><div style="width:44px;height:44px;border-radius:10px;background:#E8EDFC;color:#1737AE;display:flex;align-items:center;justify-content:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-box"></use></svg></div><div style="flex:2 1 180px"><div style="font-size:15px;font-weight:600">Fer à béton Ø12, 12 m</div><div style="font-size:13px;color:#5A6577">Sfax Centre</div></div><span style="display:inline-flex;align-items:center;height:40px;border:1px solid #CFD6E0;border-radius:10px;background:#fff"><span style="width:36px;text-align:center">−</span><span class="mono" style="width:30px;text-align:center">10</span><span style="width:36px;text-align:center">+</span></span><span class="mono" style="width:110px;text-align:right;font-size:14.5px">119,500 DT</span></div></section>
+      <section class="card" style="padding:22px"><h2 style="margin:0 0 14px;font-size:17px;font-weight:650">Getting it</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:12px"><label style="flex:1 1 260px;display:flex;gap:12px;padding:16px;border:2px solid #1F44D1;background:#F2F6FF;border-radius:12px;align-items:flex-start;min-height:44px"><input type="radio" name="g" checked="" style="margin-top:3px;accent-color:#1F44D1"><span><b style="font-weight:600">Pickup at the shop</b><br><span style="font-size:13.5px;color:#5A6577">Route de Tunis km 3, Sfax. Free.</span></span></label>
+          <label style="flex:1 1 260px;display:flex;gap:12px;padding:16px;border:1px solid #CFD6E0;border-radius:12px;align-items:flex-start;min-height:44px"><input type="radio" name="g" style="margin-top:3px;accent-color:#1F44D1"><span><b style="font-weight:600">Delivery</b><br><span style="font-size:13.5px;color:#5A6577">The shop quotes the price once it has your address.</span></span></label></div></section>
+      <section class="card" style="padding:22px"><h2 style="margin:0 0 14px;font-size:17px;font-weight:650">Your details</h2><div style="display:flex;flex-wrap:wrap;gap:16px"><div class="field"><label>Full name</label><div class="in">Slim Trabelsi</div></div><div class="field"><label>Phone</label><div class="in mono">22 40 18 77</div><div class="hint">The shop calls or texts this number.</div></div><div class="field" style="flex:1 1 100%"><label>Note for the shop</label><div class="in" style="color:#8A94A6;height:84px;align-items:flex-start;padding-top:12px">Anything the shop should know</div></div></div></section>
+    </div>
+    <aside style="flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:20px">
+      <section class="card" style="padding:22px"><h2 style="margin:0 0 14px;font-size:17px;font-weight:650">Summary</h2>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:14.5px"><span style="color:#5A6577">Items</span><span class="mono">714,500 DT</span></div><div style="display:flex;justify-content:space-between;padding:6px 0;font-size:14.5px"><span style="color:#5A6577">Pickup</span><span class="mono">Free</span></div><div style="display:flex;justify-content:space-between;padding:12px 0 0;margin-top:8px;border-top:2px solid #0E1A2B;font-size:18px;font-weight:650"><span>Total</span><span class="mono">714,500 DT</span></div>
+        <a class="btn btn-primary" href="#main" style="width:100%;box-sizing:border-box;margin-top:18px;height:48px">Send request</a><p style="margin:12px 0 0;font-size:13px;color:#5A6577;line-height:1.5">Nothing is charged now. You pay the shop when you collect.</p></section>
+      <section class="card" style="padding:22px"><h3 style="margin:0 0 14px;font-size:15px;font-weight:650">What happens next</h3><div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;gap:12px;align-items:flex-start"><span style="width:22px;height:22px;border-radius:50%;border:2px solid #AEB8C8;color:#AEB8C8;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px"></span><div><div style="font-size:14px;font-weight:600">Request sent</div><div style="font-size:13px;color:#5A6577">Sfax Centre is notified</div></div></div><div style="display:flex;gap:12px;align-items:flex-start"><span style="width:22px;height:22px;border-radius:50%;border:2px solid #AEB8C8;color:#AEB8C8;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px"></span><div><div style="font-size:14px;font-weight:600">Shop confirms</div><div style="font-size:13px;color:#5A6577">Usually within a few hours</div></div></div><div style="display:flex;gap:12px;align-items:flex-start"><span style="width:22px;height:22px;border-radius:50%;border:2px solid #AEB8C8;color:#AEB8C8;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px"></span><div><div style="font-size:14px;font-weight:600">Ready for pickup</div><div style="font-size:13px;color:#5A6577">You get a text</div></div></div></div></section>
+    </aside>
+  </div></main><footer style="background:#0E1A2B;color:#C9D3E3;margin-top:auto"><div class="w" style="padding-top:40px;padding-bottom:32px;display:flex;flex-wrap:wrap;gap:32px 48px"><div style="flex:2 1 260px"><div style="font-size:26px;font-weight:700;letter-spacing:-0.03em;color:#fff">bayna</div><p style="margin:10px 0 0;font-size:14px;line-height:1.55;color:#8E9BB3;max-width:34ch">Compare building materials by what they really cost to get.</p></div>
+<div style="flex:1 1 150px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8E9BB3;font-weight:600;margin-bottom:10px">Buyers</div><div style="display:flex;flex-direction:column;gap:4px;font-size:14.5px"><a href="#main" style="min-height:32px">How it works</a><a href="#main" style="min-height:32px">Compare shops</a><a href="#main" style="min-height:32px">Your requests</a></div></div>
+<div style="flex:1 1 150px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8E9BB3;font-weight:600;margin-bottom:10px">Shops</div><div style="display:flex;flex-direction:column;gap:4px;font-size:14.5px"><a href="Main.dc.html" style="min-height:32px">Sell on Bayna</a><a href="#main" style="min-height:32px">Plans</a><a href="#main" style="min-height:32px">Help for shops</a></div></div>
+<div style="flex:1 1 150px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8E9BB3;font-weight:600;margin-bottom:10px">Contact</div><div style="display:flex;flex-direction:column;gap:4px;font-size:14.5px"><a href="#main" style="min-height:32px">Support</a><a href="#main" style="min-height:32px">Terms</a><a href="#main" style="min-height:32px">Privacy</a></div></div></div>
+<div style="border-top:1px solid #1B2B45"><div class="w" style="padding-top:16px;padding-bottom:16px;font-size:13px;color:#8E9BB3">2026 Bayna. Prices in Tunisian dinars, VAT included.</div></div></footer>
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

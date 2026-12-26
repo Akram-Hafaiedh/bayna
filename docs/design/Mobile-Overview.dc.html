@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shop overview on a phone</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0A2A30;background:#F1EEE5}
+a{color:inherit;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-amber{background:#FFF1D6;color:#7A4A00}
+.p-blue{background:#DCEBEA;color:#0A3A41}
+.p-green{background:#E1F4E8;color:#0E5C34}
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="m3 8 9 5 9-5"></path><path d="M12 13v8"></path></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3-9 5 9 5 9-5z"></path><path d="m3 13 9 5 9-5"></path></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></symbol>
+<symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"></path><circle cx="7" cy="7" r="2"></circle><circle cx="17" cy="17" r="2"></circle></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"></path></symbol>
+<symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></symbol>
+</defs></svg>
+
+<div style="position:relative;width:390px;height:844px;overflow:hidden;background:#F1EEE5">
+
+  <header style="position:absolute;left:0;right:0;top:0;height:60px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid #DAD4C6">
+    <a href="#top" aria-label="Switch shop or company. Now in Sfax Centre" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px">
+      <div style="width:36px;height:36px;border-radius:9px;background:#0E4F57;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">SC</div>
+      <div style="min-width:0">
+        <div style="font-size:15px;font-weight:600;line-height:1.2">Sfax Centre</div>
+        <div style="font-size:12px;color:#5B6D6B;line-height:1.3">Matériaux Ben Salah</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-updown"></use></svg>
+    </a>
+    <button aria-label="Notifications, 2 unread" style="position:relative;width:44px;height:44px;border-radius:10px;border:1px solid #D8D2C3;background:#fff;color:#0A2A30;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-bell"></use></svg>
+      <span style="position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:#D9362B;border:2px solid #fff"></span>
+    </button>
+  </header>
+
+  <main id="top" style="position:absolute;left:0;right:0;top:60px;bottom:68px;overflow:hidden;padding:20px 16px 0;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+
+    <div>
+      <div class="mono" style="font-size:12.5px;color:#5B6D6B">Saturday 19 December</div>
+      <h1 style="margin:4px 0 0;font-size:26px;line-height:1.15;font-weight:650;letter-spacing:-0.02em">Good afternoon, Akram</h1>
+    </div>
+
+    <section style="background:#fff;border:1px solid #DAD4C6;border-radius:14px" aria-labelledby="m-needs">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px">
+        <h2 id="m-needs" style="margin:0;font-size:16px;font-weight:650">Needs you</h2>
+        <span class="pill p-amber">3 to do</span>
+      </div>
+      <a href="Phone-Orders.dc.html" style="display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:44px;border-top:1px solid #DAD4C6">
+        <div style="width:40px;height:40px;border-radius:10px;background:#FFF1D6;color:#7A4A00;display:flex;align-items:center;justify-content:center;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-bag"></use></svg></div>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">3 orders waiting</div><div style="font-size:13px;color:#5B6D6B;margin-top:1px">Next one expires in 5 hours</div></div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevr"></use></svg>
+      </a>
+      <a href="#top" style="display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:44px;border-top:1px solid #DAD4C6">
+        <div style="width:40px;height:40px;border-radius:10px;background:#FCE8E6;color:#A3231B;display:flex;align-items:center;justify-content:center;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-layers"></use></svg></div>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">8 products low on stock</div><div style="font-size:13px;color:#5B6D6B;margin-top:1px">3 are out, including Ciment CPJ 45</div></div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevr"></use></svg>
+      </a>
+      <a href="#top" style="display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:44px;border-top:1px solid #DAD4C6">
+        <div style="width:40px;height:40px;border-radius:10px;background:#DCEBEA;color:#0A3A41;display:flex;align-items:center;justify-content:center;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-percent"></use></svg></div>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">2 prices need a check</div><div style="font-size:13px;color:#5B6D6B;margin-top:1px">Unit changed for Fer à béton Ø12</div></div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevr"></use></svg>
+      </a>
+    </section>
+
+    <section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px" aria-label="This week">
+      <div style="background:#fff;border:1px solid #DAD4C6;border-radius:14px;padding:14px 16px">
+        <div style="font-size:13px;color:#5B6D6B">Orders this week</div>
+        <div class="mono" style="font-size:26px;font-weight:500;margin-top:2px;letter-spacing:-0.02em">18</div>
+      </div>
+      <div style="background:#fff;border:1px solid #DAD4C6;border-radius:14px;padding:14px 16px">
+        <div style="font-size:13px;color:#5B6D6B">Sales this week</div>
+        <div class="mono" style="font-size:26px;font-weight:500;margin-top:2px;letter-spacing:-0.02em">4 820 DT</div>
+      </div>
+    </section>
+
+    <section style="background:#fff;border:1px solid #DAD4C6;border-radius:14px" aria-labelledby="m-orders">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px">
+        <h2 id="m-orders" style="margin:0;font-size:16px;font-weight:650">Recent orders</h2>
+        <a href="#top" style="font-size:14px;font-weight:600;color:#0A3A41;min-height:44px;display:inline-flex;align-items:center">See all</a>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #DAD4C6">
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Slim Trabelsi</div><div class="mono" style="font-size:12.5px;color:#5B6D6B;margin-top:1px">BN-20871 · 12 min ago</div></div>
+        <div style="text-align:right"><div class="mono" style="font-size:14px">1 284,500 DT</div><div style="margin-top:4px"><span class="pill p-amber">Requested</span></div></div>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Shop sections" style="position:absolute;left:0;right:0;bottom:0;height:68px;box-sizing:border-box;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#0A2A30;padding:0 4px">
+    <a href="#top" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-size:12px;font-weight:600;min-height:44px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-home"></use></svg>Overview
+    </a>
+    <a href="Phone-Orders.dc.html" style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#BFC9C5;font-size:12px;font-weight:500;min-height:44px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-bag"></use></svg>Orders
+      <span class="mono" style="position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#E9A23B;color:#3A2500;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">3</span>
+    </a>
+    <a href="Phone-Products.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#BFC9C5;font-size:12px;font-weight:500;min-height:44px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-box"></use></svg>Products
+    </a>
+    <a href="Phone-Stock.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#BFC9C5;font-size:12px;font-weight:500;min-height:44px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-layers"></use></svg>Stock
+    </a>
+    <a href="Mobile-Menu.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#BFC9C5;font-size:12px;font-weight:500;min-height:44px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-menu"></use></svg>Menu
+    </a>
+  </nav>
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

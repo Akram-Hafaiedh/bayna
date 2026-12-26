@@ -1,0 +1,1173 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Overview",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Overview.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1160,
+      "title": "Company · Overview",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Nav-Map.dc.html",
+      "x": 0,
+      "y": 1560,
+      "w": 1440,
+      "h": 1500,
+      "title": "Where everything goes",
+      "expand": "fill"
+    },
+    {
+      "file": "Switcher.dc.html",
+      "x": 1520,
+      "y": 1560,
+      "w": 760,
+      "h": 640,
+      "title": "Switcher open"
+    },
+    {
+      "file": "Mobile-Overview.dc.html",
+      "x": 2360,
+      "y": 1560,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Mobile-Menu.dc.html",
+      "x": 2830,
+      "y": 1560,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Menu",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Shops.dc.html",
+      "x": 0,
+      "y": 3200,
+      "w": 1440,
+      "h": 1100,
+      "title": "Company · Shops",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Team.dc.html",
+      "x": 1520,
+      "y": 3200,
+      "w": 1440,
+      "h": 1100,
+      "title": "Company · Team",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Roles.dc.html",
+      "x": 3040,
+      "y": 3200,
+      "w": 1440,
+      "h": 1400,
+      "title": "Company · Roles",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Profile.dc.html",
+      "x": 1520,
+      "y": 4660,
+      "w": 1440,
+      "h": 1500,
+      "title": "Company · Profile",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Company-Activity.dc.html",
+      "x": 3040,
+      "y": 4660,
+      "w": 1440,
+      "h": 1200,
+      "title": "Company · Activity",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Orders.dc.html",
+      "x": 0,
+      "y": 6340,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Orders",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Products.dc.html",
+      "x": 1520,
+      "y": 6340,
+      "w": 1440,
+      "h": 1150,
+      "title": "Shop · Products",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Inventory.dc.html",
+      "x": 3040,
+      "y": 6340,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Inventory",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Taxes.dc.html",
+      "x": 0,
+      "y": 7600,
+      "w": 1440,
+      "h": 1000,
+      "title": "Shop · Taxes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Profile.dc.html",
+      "x": 1520,
+      "y": 7600,
+      "w": 1440,
+      "h": 1250,
+      "title": "Shop · Profile",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Team.dc.html",
+      "x": 3040,
+      "y": 7600,
+      "w": 1440,
+      "h": 900,
+      "title": "Shop · Team",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Roles.dc.html",
+      "x": 0,
+      "y": 8900,
+      "w": 1440,
+      "h": 800,
+      "title": "Shop · Roles",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Activity.dc.html",
+      "x": 1520,
+      "y": 8900,
+      "w": 1440,
+      "h": 1000,
+      "title": "Shop · Activity",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Clients.dc.html",
+      "x": 3040,
+      "y": 10660,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Clients",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Providers.dc.html",
+      "x": 1520,
+      "y": 12300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Shop · Providers",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Expenses.dc.html",
+      "x": 3040,
+      "y": 12300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Shop · Expenses",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Reports.dc.html",
+      "x": 0,
+      "y": 13700,
+      "w": 1440,
+      "h": 1300,
+      "title": "Shop · Reports",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Payments.dc.html",
+      "x": 3040,
+      "y": 13700,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Payments",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Movements.dc.html",
+      "x": 1520,
+      "y": 13700,
+      "w": 1440,
+      "h": 1100,
+      "title": "Shop · Stock movements",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront.dc.html",
+      "x": 0,
+      "y": 15520,
+      "w": 1440,
+      "h": 1700,
+      "title": "Storefront · Shop page (first version)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-Product.dc.html",
+      "x": 1520,
+      "y": 15520,
+      "w": 1440,
+      "h": 1450,
+      "title": "Storefront · Product and compare (first version)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-Request.dc.html",
+      "x": 3040,
+      "y": 15520,
+      "w": 1440,
+      "h": 1350,
+      "title": "Storefront · Send request (first version)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Overview-Empty.dc.html",
+      "x": 0,
+      "y": 17260,
+      "w": 1440,
+      "h": 1000,
+      "title": "Empty · New shop overview",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Orders-Empty.dc.html",
+      "x": 1520,
+      "y": 17260,
+      "w": 1440,
+      "h": 800,
+      "title": "Empty · Orders",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Products-Empty.dc.html",
+      "x": 3040,
+      "y": 17260,
+      "w": 1440,
+      "h": 900,
+      "title": "Empty · Products",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Documents-Empty.dc.html",
+      "x": 0,
+      "y": 18500,
+      "w": 1440,
+      "h": 900,
+      "title": "Empty · Quotes and invoices",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Clients-Empty.dc.html",
+      "x": 1520,
+      "y": 18500,
+      "w": 1440,
+      "h": 800,
+      "title": "Empty · Clients",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Orders.dc.html",
+      "x": 0,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Orders",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Order.dc.html",
+      "x": 470,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Order detail",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Products.dc.html",
+      "x": 940,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Products",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Stock.dc.html",
+      "x": 1410,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Stock",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Quote.dc.html",
+      "x": 1880,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Quote",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Company.dc.html",
+      "x": 2350,
+      "y": 19960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Company",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Store.dc.html",
+      "x": 0,
+      "y": 20960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Storefront",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Product.dc.html",
+      "x": 470,
+      "y": 20960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Product and compare",
+      "is_interactive": true
+    },
+    {
+      "file": "Phone-Request.dc.html",
+      "x": 940,
+      "y": 20960,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · Send request",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-Product-B.dc.html",
+      "x": 0,
+      "y": 22160,
+      "w": 1440,
+      "h": 2800,
+      "title": "Direction B · Product and compare",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-B.dc.html",
+      "x": 0,
+      "y": 25260,
+      "w": 1440,
+      "h": 2400,
+      "title": "Direction B · Shop page, side cart",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-Request-B.dc.html",
+      "x": 1520,
+      "y": 25260,
+      "w": 1440,
+      "h": 1750,
+      "title": "Direction B · Send request",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Storefront-B2.dc.html",
+      "x": 3040,
+      "y": 25260,
+      "w": 1440,
+      "h": 2400,
+      "title": "Direction B · Shop page, no side cart",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Signin.dc.html",
+      "x": 0,
+      "y": 28260,
+      "w": 1440,
+      "h": 900,
+      "title": "Sign in",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Signup.dc.html",
+      "x": 1520,
+      "y": 28260,
+      "w": 1440,
+      "h": 1000,
+      "title": "Create account",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Verify.dc.html",
+      "x": 3040,
+      "y": 28260,
+      "w": 1440,
+      "h": 900,
+      "title": "Verify the code",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Forgot.dc.html",
+      "x": 0,
+      "y": 29560,
+      "w": 1440,
+      "h": 800,
+      "title": "Forgot password",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Onboarding-Type.dc.html",
+      "x": 1520,
+      "y": 29560,
+      "w": 1440,
+      "h": 900,
+      "title": "Onboarding · what brings you here",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Onboarding-Business.dc.html",
+      "x": 3040,
+      "y": 29560,
+      "w": 1440,
+      "h": 1000,
+      "title": "Onboarding · set up the business",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Auth-Invite.dc.html",
+      "x": 0,
+      "y": 30760,
+      "w": 1440,
+      "h": 900,
+      "title": "Accept an invitation",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Profile.dc.html",
+      "x": 0,
+      "y": 32000,
+      "w": 1440,
+      "h": 1200,
+      "title": "Account · Profile",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Security.dc.html",
+      "x": 1520,
+      "y": 32000,
+      "w": 1440,
+      "h": 1300,
+      "title": "Account · Security",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Notifications.dc.html",
+      "x": 3040,
+      "y": 32000,
+      "w": 1440,
+      "h": 1100,
+      "title": "Account · Notifications",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Businesses.dc.html",
+      "x": 0,
+      "y": 33500,
+      "w": 1440,
+      "h": 800,
+      "title": "Account · My businesses",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Product-Edit.dc.html",
+      "x": 1520,
+      "y": 34960,
+      "w": 1440,
+      "h": 1800,
+      "title": "Create or edit a product",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Help-Center.dc.html",
+      "x": 0,
+      "y": 37160,
+      "w": 1440,
+      "h": 1400,
+      "title": "Help center",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Help-Article.dc.html",
+      "x": 1520,
+      "y": 37160,
+      "w": 1440,
+      "h": 1500,
+      "title": "Help article",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Help-Contact.dc.html",
+      "x": 3040,
+      "y": 37160,
+      "w": 1440,
+      "h": 1450,
+      "title": "Contact support",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Help-Sent.dc.html",
+      "x": 0,
+      "y": 38800,
+      "w": 1440,
+      "h": 1250,
+      "title": "Request sent",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Help-Ticket.dc.html",
+      "x": 1520,
+      "y": 38800,
+      "w": 1440,
+      "h": 1300,
+      "title": "Support request",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Orders.dc.html",
+      "x": 0,
+      "y": 40700,
+      "w": 1440,
+      "h": 1050,
+      "title": "Account · Your orders",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Order.dc.html",
+      "x": 1520,
+      "y": 40700,
+      "w": 1440,
+      "h": 1150,
+      "title": "Account · Order detail",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Cart.dc.html",
+      "x": 3040,
+      "y": 40700,
+      "w": 1440,
+      "h": 1000,
+      "title": "Account · Your request (cart)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Menu.dc.html",
+      "x": 0,
+      "y": 42000,
+      "w": 1440,
+      "h": 700,
+      "title": "Avatar menu",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Bell.dc.html",
+      "x": 1520,
+      "y": 42000,
+      "w": 1440,
+      "h": 700,
+      "title": "Notifications panel",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Quotes.dc.html",
+      "x": 0,
+      "y": 45000,
+      "w": 1440,
+      "h": 1100,
+      "title": "Quotes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Invoices.dc.html",
+      "x": 1520,
+      "y": 45000,
+      "w": 1440,
+      "h": 1100,
+      "title": "Invoices",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-DeliveryNotes.dc.html",
+      "x": 3040,
+      "y": 45000,
+      "w": 1440,
+      "h": 1100,
+      "title": "Delivery notes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-CreditNotes.dc.html",
+      "x": 0,
+      "y": 46300,
+      "w": 1440,
+      "h": 1100,
+      "title": "Credit notes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Receipts.dc.html",
+      "x": 1520,
+      "y": 46300,
+      "w": 1440,
+      "h": 1100,
+      "title": "Receipts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Quote-Edit.dc.html",
+      "x": 0,
+      "y": 47600,
+      "w": 1440,
+      "h": 1500,
+      "title": "Create or edit a quote",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Invoice.dc.html",
+      "x": 1520,
+      "y": 47600,
+      "w": 1440,
+      "h": 1500,
+      "title": "Create or edit an invoice",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-DeliveryNote-Edit.dc.html",
+      "x": 3040,
+      "y": 47600,
+      "w": 1440,
+      "h": 1500,
+      "title": "Create or edit a delivery note",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-CreditNote-Edit.dc.html",
+      "x": 0,
+      "y": 49300,
+      "w": 1440,
+      "h": 1300,
+      "title": "Create or edit a credit note",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Receipt-Edit.dc.html",
+      "x": 1520,
+      "y": 49300,
+      "w": 1440,
+      "h": 1250,
+      "title": "Create or edit a receipt",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Purchases.dc.html",
+      "x": 0,
+      "y": 51260,
+      "w": 1440,
+      "h": 1100,
+      "title": "Purchase orders",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-GoodsReceipts.dc.html",
+      "x": 1520,
+      "y": 51260,
+      "w": 1440,
+      "h": 1100,
+      "title": "Goods receipts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-ProviderInvoices.dc.html",
+      "x": 3040,
+      "y": 51260,
+      "w": 1440,
+      "h": 1100,
+      "title": "Provider invoices",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-ProviderCreditNotes.dc.html",
+      "x": 0,
+      "y": 52560,
+      "w": 1440,
+      "h": 1100,
+      "title": "Provider credit notes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Purchase-Edit.dc.html",
+      "x": 0,
+      "y": 53860,
+      "w": 1440,
+      "h": 1500,
+      "title": "Create or edit a purchase order",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Receiving.dc.html",
+      "x": 1520,
+      "y": 53860,
+      "w": 1440,
+      "h": 1300,
+      "title": "Create or edit a goods receipt",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-ProviderInvoice-Edit.dc.html",
+      "x": 3040,
+      "y": 53860,
+      "w": 1440,
+      "h": 1450,
+      "title": "Record a provider invoice",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-ProviderCreditNote-Edit.dc.html",
+      "x": 0,
+      "y": 55560,
+      "w": 1440,
+      "h": 1300,
+      "title": "Ask for a credit note",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Account-Subscription.dc.html",
+      "x": 1520,
+      "y": 33500,
+      "w": 1440,
+      "h": 1400,
+      "title": "Account · Subscription",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-PaymentsMade.dc.html",
+      "x": 1520,
+      "y": 52560,
+      "w": 1440,
+      "h": 1100,
+      "title": "Payments made",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-PaymentMade-Edit.dc.html",
+      "x": 1520,
+      "y": 55560,
+      "w": 1440,
+      "h": 1300,
+      "title": "Create or edit a payment to a provider",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Warehouses.dc.html",
+      "x": 0,
+      "y": 57360,
+      "w": 1440,
+      "h": 1100,
+      "title": "Warehouses",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Warehouse-Edit.dc.html",
+      "x": 1520,
+      "y": 57360,
+      "w": 1440,
+      "h": 1200,
+      "title": "Create or edit a warehouse",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Banks.dc.html",
+      "x": 0,
+      "y": 58900,
+      "w": 1440,
+      "h": 1100,
+      "title": "Bank accounts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Bank-Edit.dc.html",
+      "x": 1520,
+      "y": 58900,
+      "w": 1440,
+      "h": 1150,
+      "title": "Create or edit an account",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-DocDesign.dc.html",
+      "x": 0,
+      "y": 60500,
+      "w": 1440,
+      "h": 2300,
+      "title": "Document design",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Numbering.dc.html",
+      "x": 1520,
+      "y": 60500,
+      "w": 1440,
+      "h": 1250,
+      "title": "Document numbering",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Accounting.dc.html",
+      "x": 3040,
+      "y": 60500,
+      "w": 1440,
+      "h": 1700,
+      "title": "Default accounts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-ChartOfAccounts.dc.html",
+      "x": 0,
+      "y": 62500,
+      "w": 1440,
+      "h": 1700,
+      "title": "Chart of accounts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shop-Journals.dc.html",
+      "x": 1520,
+      "y": 62500,
+      "w": 1440,
+      "h": 1250,
+      "title": "Journals",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -260,
+      "w": 240,
+      "maxW": 2960,
+      "text": "One sidebar, one shell: company and shop are only context",
+      "kind": "title1"
+    },
+    {
+      "id": "t2",
+      "x": 0,
+      "y": 1300,
+      "w": 240,
+      "maxW": 3220,
+      "text": "How it maps, switches and fits a phone",
+      "kind": "title1"
+    },
+    {
+      "id": "t3",
+      "x": 0,
+      "y": 2940,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Company context: same shell, only the middle crumb and the enabled items change",
+      "kind": "title1"
+    },
+    {
+      "id": "t4",
+      "x": 0,
+      "y": 6080,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Shop context: every page in the shell",
+      "kind": "title1"
+    },
+    {
+      "id": "t5",
+      "x": 0,
+      "y": 10400,
+      "w": 240,
+      "maxW": 4480,
+      "text": "The business suite: documents, clients, stock in, money out",
+      "kind": "title1"
+    },
+    {
+      "id": "t6",
+      "x": 0,
+      "y": 15260,
+      "w": 240,
+      "maxW": 4480,
+      "text": "What buyers see: the storefront",
+      "kind": "title1"
+    },
+    {
+      "id": "t7",
+      "x": 0,
+      "y": 17000,
+      "w": 240,
+      "maxW": 4480,
+      "text": "A new shop: first-run and empty states",
+      "kind": "title1"
+    },
+    {
+      "id": "t8",
+      "x": 0,
+      "y": 19700,
+      "w": 240,
+      "maxW": 2740,
+      "text": "On a phone: back-office, then storefront",
+      "kind": "title1"
+    },
+    {
+      "id": "t10",
+      "x": 0,
+      "y": 21900,
+      "w": 240,
+      "maxW": 2000,
+      "text": "Direction B: the same screen with a less generic identity",
+      "kind": "title1"
+    },
+    {
+      "id": "t11",
+      "x": 0,
+      "y": 25000,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Direction B: shop page and send request",
+      "kind": "title1"
+    },
+    {
+      "id": "t12",
+      "x": 0,
+      "y": 28000,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Getting in: sign in, sign up, onboarding and invitations",
+      "kind": "title1"
+    },
+    {
+      "id": "t13",
+      "x": 0,
+      "y": 31740,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Your account: profile, security, notifications, businesses",
+      "kind": "title1"
+    },
+    {
+      "id": "t14",
+      "x": 0,
+      "y": 34700,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Create and edit: documents and products",
+      "kind": "title1"
+    },
+    {
+      "id": "t15",
+      "x": 0,
+      "y": 36900,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Help center: find an answer, read it, or reach a person",
+      "kind": "title1"
+    },
+    {
+      "id": "t16",
+      "x": 0,
+      "y": 38540,
+      "w": 240,
+      "maxW": 4480,
+      "text": "After the contact form: confirmation, then the conversation",
+      "kind": "title1"
+    },
+    {
+      "id": "t17",
+      "x": 0,
+      "y": 40440,
+      "w": 240,
+      "maxW": 4480,
+      "text": "The buyer account area: same bar, warm background, no sidebar",
+      "kind": "title1"
+    },
+    {
+      "id": "t19",
+      "x": 0,
+      "y": 44740,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Sales documents: each one has its own list and its own editor",
+      "kind": "title1"
+    },
+    {
+      "id": "t20",
+      "x": 0,
+      "y": 51000,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Purchase documents: the same, for what you buy",
+      "kind": "title1"
+    },
+    {
+      "id": "t21",
+      "x": 0,
+      "y": 57100,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Stock: warehouses and zones",
+      "kind": "title1"
+    },
+    {
+      "id": "t22",
+      "x": 0,
+      "y": 58640,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Money: bank accounts and cash",
+      "kind": "title1"
+    },
+    {
+      "id": "t23",
+      "x": 0,
+      "y": 60240,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Business: document design (PDF layout, header, signature)",
+      "kind": "title1"
+    },
+    {
+      "id": "t24",
+      "x": 0,
+      "y": 62240,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Accounting: chart of accounts and journals",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone · Product</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0A2A30;background:#F1EEE5}
+a{color:inherit;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-amber{background:#FFF1D6;color:#7A4A00}
+.p-blue{background:#DCEBEA;color:#0A3A41}
+.p-green{background:#E1F4E8;color:#0E5C34}
+.p-red{background:#FCE8E6;color:#A3231B}
+.p-grey{background:#F4F1EA;color:#43524F}
+.card{background:#fff;border:1px solid #DAD4C6;border-radius:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:12px;font-size:15px;font-weight:600;border:1px solid #D3CCBB;background:#fff;color:#0A2A30;box-sizing:border-box;white-space:nowrap}
+.btn-primary{background:#0E4F57;border-color:#0E4F57;color:#fff}
+.meter{height:6px;border-radius:999px;background:#F4F1EA;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;border:1px solid #D3CCBB;background:#fff;font-size:13.5px;font-weight:600;color:#43524F;flex:none}
+.chip.on{background:#0A2A30;border-color:#0A2A30;color:#fff}
+.nolink{display:none}
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="m3 8 9 5 9-5"></path><path d="M12 13v8"></path></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3-9 5 9 5 9-5z"></path><path d="m3 13 9 5 9-5"></path></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></symbol>
+<symbol id="i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"></path><circle cx="7" cy="7" r="2"></circle><circle cx="17" cy="17" r="2"></circle></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"></path></symbol>
+<symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="m3 9 2-5h14l2 5M3 9h18M5 9v11h14V9M10 20v-5h4v5"></path></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01"></path></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"></path><circle cx="9.5" cy="7" r="3.5"></circle><path d="M21 20v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"></path></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18"></path></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"></path></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"></path><path d="M12 10v5M12 18h.01"></path></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"></path></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></symbol>
+</defs></svg>
+
+<div style="position:relative;width:390px;height:844px;overflow:hidden;background:#F1EEE5">
+<header style="position:absolute;left:0;right:0;top:0;height:60px;box-sizing:border-box;padding:0 12px 0 16px;display:flex;align-items:center;gap:8px;background:#fff;border-bottom:1px solid #DAD4C6"><a href="Phone-Store.dc.html" style="font-size:24px;font-weight:700;letter-spacing:-0.03em;color:#0E4F57">bayna</a><span style="flex:1"></span><a href="#top" aria-label="Search" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-search"></use></svg></a><a href="Phone-Request.dc.html" aria-label="Your request, 3 items" style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-bag"></use></svg><span class="mono" style="position:absolute;top:4px;right:2px;min-width:18px;height:18px;border-radius:999px;background:#E9A23B;color:#3A2500;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">3</span></a></header>
+<main id="top" style="position:absolute;left:0;right:0;top:60px;bottom:84px;overflow:hidden;padding:16px 16px 0;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+<div style="aspect-ratio:16/10;border-radius:16px;background:#F4F1EA;color:#8A9794;display:flex;align-items:center;justify-content:center;flex:none"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-box"></use></svg></div><div><h1 style="margin:0;font-size:24px;font-weight:650;letter-spacing:-0.02em">Gravier 8/15, big bag</h1><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="mono" style="font-size:22px;font-weight:500">112,000 DT</span><span class="pill p-green">18 in stock</span></div></div><div><h2 style="margin:4px 0 4px;font-size:16px;font-weight:650">What it costs to get it</h2><div style="font-size:13px;color:#5B6D6B;margin-bottom:10px">Price plus delivery to Sfax, for 4 big bags.</div><div style="display:flex;flex-direction:column;gap:10px"><div style="border:2px solid #0E4F57;background:#EAF3F2;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:14.5px;font-weight:600">Sfax Centre <span class="pill p-blue">Lowest total</span></div><div style="font-size:12.5px;color:#5B6D6B;margin-top:2px">Pickup · free · 3 km</div></div><div style="text-align:right"><div class="mono" style="font-size:16px;font-weight:500">448,000 DT</div><div style="font-size:12px;color:#5B6D6B">for 4, all in</div></div></div><div style="border:1px solid #DAD4C6;background:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:14.5px;font-weight:600">Sousse Port </div><div style="font-size:12.5px;color:#5B6D6B;margin-top:2px">Delivery 45,000 · 130 km</div></div><div style="text-align:right"><div class="mono" style="font-size:16px;font-weight:500">485,000 DT</div><div style="font-size:12px;color:#5B6D6B">for 4, all in</div></div></div><div style="border:1px solid #DAD4C6;background:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:14.5px;font-weight:600">Mahdia Dépôt </div><div style="font-size:12.5px;color:#5B6D6B;margin-top:2px">Delivery 60,000 · 100 km</div></div><div style="text-align:right"><div class="mono" style="font-size:16px;font-weight:500">492,000 DT</div><div style="font-size:12px;color:#5B6D6B">for 4, all in</div></div></div></div></div>
+</main>
+<div style="position:absolute;left:0;right:0;bottom:0;height:84px;box-sizing:border-box;padding:14px 16px;background:#fff;border-top:1px solid #DAD4C6;display:flex;gap:10px"><span style="display:inline-flex;align-items:center;height:48px;border:1px solid #D3CCBB;border-radius:12px;background:#fff"><span style="width:40px;text-align:center;font-size:20px">−</span><span class="mono" style="width:28px;text-align:center">4</span><span style="width:40px;text-align:center;font-size:20px">+</span></span><a class="btn btn-primary" href="Phone-Request.dc.html" style="flex:1">Add to your request</a></div>
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

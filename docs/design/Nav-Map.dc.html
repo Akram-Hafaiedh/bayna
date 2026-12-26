@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where everything goes</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0A2A30;background:#F1EEE5}
+a{color:#0A3A41}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid #DAD4C6;border-radius:14px}
+.pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-amber{background:#FFF1D6;color:#7A4A00}
+.p-blue{background:#DCEBEA;color:#0A3A41}
+.p-green{background:#E1F4E8;color:#0E5C34}
+.p-grey{background:#F4F1EA;color:#43524F}
+.p-red{background:#FCE8E6;color:#A3231B}
+.map{width:100%;min-width:980px;border-collapse:collapse;table-layout:fixed;font-size:14.5px;line-height:1.5}
+.map th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5B6D6B;padding:12px 20px;border-bottom:1px solid #DAD4C6;background:#FBFAF6}
+.map td{padding:16px 20px;border-bottom:1px solid #F4F1EA;vertical-align:top}
+.map tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+
+<main style="max-width:1280px;margin:0 auto;padding:48px 40px 64px;box-sizing:border-box;display:flex;flex-direction:column;gap:32px">
+
+  <div>
+    <div class="mono" style="font-size:13px;color:#5B6D6B;letter-spacing:.04em">NAVIGATION · CURRENT APP TO NEW SHELL</div>
+    <h1 style="margin:10px 0 0;font-size:36px;line-height:1.12;font-weight:650;letter-spacing:-0.025em;text-wrap:balance;max-width:20ch">Where everything goes</h1>
+    <p style="margin:12px 0 0;font-size:16px;line-height:1.55;color:#4D5E5B;max-width:64ch">Every page you have today keeps a home. Two things change: the marketplace bar leaves the back-office, and there is one sidebar for the whole product, and company or shop is only the context.</p>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:20px">
+    <section class="card" style="flex:1 1 300px;padding:22px">
+      <h2 style="margin:0 0 8px;font-size:17px;font-weight:650">Shop is the outlet</h2>
+      <p style="margin:0;font-size:14.5px;line-height:1.55;color:#4D5E5B">Orders, products, stock, prices and the people who work in that one shop. Open it every day.</p>
+    </section>
+    <section class="card" style="flex:1 1 300px;padding:22px">
+      <h2 style="margin:0 0 8px;font-size:17px;font-weight:650">Company is the entity</h2>
+      <p style="margin:0;font-size:14.5px;line-height:1.55;color:#4D5E5B">Legal details, the plan you pay for, people who work across shops, and the list of shops. Open it when something changes.</p>
+    </section>
+    <section class="card" style="flex:1 1 300px;padding:22px">
+      <h2 style="margin:0 0 8px;font-size:17px;font-weight:650">Groups follow the job</h2>
+      <p style="margin:0;font-size:14.5px;line-height:1.55;color:#4D5E5B">Sell, Stock and Money hold today's pages and the planned invoices, clients, purchases and expenses. New modules slot in without a redesign.</p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="map-title" style="overflow:hidden">
+    <div style="padding:20px 20px 16px"><h2 id="map-title" style="margin:0;font-size:17px;font-weight:650">Page by page</h2></div>
+    <div style="overflow-x:auto;border-top:1px solid #DAD4C6">
+      <table class="map">
+        <colgroup><col style="width:17%"><col style="width:27%"><col style="width:33%"><col style="width:23%"></colgroup>
+        <thead><tr><th>Area</th><th>Today</th><th>New</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><div style="font-weight:600">Top bar</div><div style="margin-top:6px"><span class="pill p-red">Replaced</span></div></td>
+            <td>The marketplace bar with search and cart, plus a Workspace menu that repeats the sidebar.</td>
+            <td>A slim workspace bar: breadcrumb, search across the back-office, storefront link, notifications, profile.</td>
+            <td>A shop owner never needs the buyer's cart while managing stock.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Moving between levels</div><div style="margin-top:6px"><span class="pill p-green">New</span></div></td>
+            <td>One "Business" link in the shop sidebar. Shops are only listed inside the business area.</td>
+            <td>One sidebar, no Shop | Company switch. The name block at the top opens a workspace switcher, and the top bar shows a Company › Shop › Page breadcrumb.</td>
+            <td>One click to change level, and you always see where you are.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Overview, Orders</div><div style="margin-top:6px"><span class="pill p-grey">Stays</span></div></td>
+            <td>Top group of the shop sidebar.</td>
+            <td>Same place. Overview becomes a "Needs you" list: orders waiting, low stock, prices to check.</td>
+            <td>Opening the app should answer "what do I do now?"</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Products, Inventory</div><div style="margin-top:6px"><span class="pill p-blue">Moved</span></div></td>
+            <td>Both under Sell.</td>
+            <td>Products under Sell. Inventory under Stock, with its warehouses and history as tabs.</td>
+            <td>Purchases and providers will join Stock.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Taxes</div><div style="margin-top:6px"><span class="pill p-blue">Moved</span></div></td>
+            <td>Under Settings.</td>
+            <td>Under Money, next to expenses and reports.</td>
+            <td>Taxes shape prices and invoices. They are not a one-time setup.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Shop profile</div><div style="margin-top:6px"><span class="pill p-blue">Moved</span></div></td>
+            <td>Under Settings.</td>
+            <td>Last group, called Shop, with Team, Roles and Activity.</td>
+            <td>Set-up pages go at the bottom, away from daily work.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Team, Roles, Activity</div><div style="margin-top:6px"><span class="pill p-grey">Stays</span> <span class="pill p-green">Clearer</span></div></td>
+            <td>Exist in the shop and again in the business area, with no hint of how they relate.</td>
+            <td>Shop lists people of that shop and shows company-wide members as read-only "From company". Company lists everyone and their reach.</td>
+            <td>One answer to "who can do what, where".</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Business overview</div><div style="margin-top:6px"><span class="pill p-blue">Renamed</span></div></td>
+            <td>Separate area with its own shell. Called Business.</td>
+            <td>Company › Overview: shops with this week's sales, profile progress, plan usage, team, activity.</td>
+            <td>"Company" is already the word in your account menu.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Subscription, Company profile</div><div style="margin-top:6px"><span class="pill p-blue">Moved</span></div></td>
+            <td>Both under Account.</td>
+            <td>Subscription under Billing. Company profile under Company, with a progress bar for missing legal details.</td>
+            <td>Missing matricule fiscal blocks invoices, so it should nag.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Invoices, clients, providers, purchases, expenses, reports</div><div style="margin-top:6px"><span class="pill p-green">Planned</span></div></td>
+            <td>Not in the app yet.</td>
+            <td>Each sits in its group, shown with a Soon tag in the mockup and hidden in the real app until built and included in the plan.</td>
+            <td>The ERP arrives without another navigation redesign.</td>
+          </tr>
+          <tr>
+            <td><div style="font-weight:600">Phone</div><div style="margin-top:6px"><span class="pill p-blue">Changed</span></div></td>
+            <td>A strip of pills that scrolls sideways.</td>
+            <td>Bottom bar with Overview, Orders, Products, Stock and Menu. Menu opens the full list and the switcher.</td>
+            <td>Thumb reach, and nothing hidden off-screen.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

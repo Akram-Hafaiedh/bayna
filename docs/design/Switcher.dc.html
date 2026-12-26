@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Company and shop switcher</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0A2A30;background:#F1EEE5}
+a{color:inherit;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-green{background:#E1F4E8;color:#0E5C34}
+.opt:hover{background:#F1EEE5}
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="m3 9 2-5h14l2 5M3 9h18M5 9v11h14V9M10 20v-5h4v5"></path></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01"></path></symbol>
+<symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"></path></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"></path></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></symbol>
+</defs></svg>
+
+<div style="position:relative;width:760px;height:640px;overflow:hidden;background:#F1EEE5">
+
+  <!-- Sidebar behind -->
+  <div style="position:absolute;left:0;top:0;bottom:0;width:272px;box-sizing:border-box;background:#0A2A30;padding:16px 12px">
+    <div style="display:flex;align-items:center;gap:12px;padding:6px 8px 14px;border-radius:10px;background:#0F3A41">
+      <div style="width:40px;height:40px;border-radius:10px;background:#0E4F57;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none">SC</div>
+      <div style="flex:1;min-width:0;padding-bottom:0">
+        <div style="font-size:15px;font-weight:600;color:#fff;line-height:1.25">Sfax Centre</div>
+        <div style="font-size:12.5px;color:#97A3A0;line-height:1.3;margin-top:2px">Matériaux Ben Salah</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CFC8B8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-updown"></use></svg>
+    </div>
+    
+  </div>
+
+  <!-- Popover -->
+  <div role="dialog" aria-label="Switch company or shop" style="position:absolute;left:24px;top:84px;width:360px;box-sizing:border-box;background:#fff;border:1px solid #D8D2C3;border-radius:14px;box-shadow:0 18px 48px rgba(10,42,48,0.22);padding:8px;display:flex;flex-direction:column">
+
+    <div style="padding:10px 12px 6px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#5B6D6B;font-weight:600">Company</div>
+
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 12px;border-radius:10px">
+      <div style="width:36px;height:36px;border-radius:9px;background:#E9A23B;color:#3A2500;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">BS</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Matériaux Ben Salah</div><div style="font-size:13px;color:#5B6D6B">Pro plan · 2 shops</div></div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A3A41" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-label="Current company" role="img"><use href="#i-check"></use></svg>
+    </a>
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 12px;border-radius:10px">
+      <div style="width:36px;height:36px;border-radius:9px;background:#EEE9FA;color:#4F34A0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">AK</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Atelier Karray</div><div style="font-size:13px;color:#5B6D6B">You are the accountant · 1 shop</div></div>
+    </a>
+
+    <div style="height:1px;background:#DAD4C6;margin:8px 4px"></div>
+
+    <div style="padding:6px 12px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#5B6D6B;font-weight:600">Shops in Matériaux Ben Salah</div>
+
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 12px;border-radius:10px;background:#F1EEE5">
+      <div style="width:36px;height:36px;border-radius:9px;background:#0E4F57;color:#fff;display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-store"></use></svg>
+      </div>
+      <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Sfax Centre</div><div style="font-size:13px;color:#5B6D6B">3 orders waiting</div></div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A3A41" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-label="Current shop" role="img"><use href="#i-check"></use></svg>
+    </a>
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 12px;border-radius:10px">
+      <div style="width:36px;height:36px;border-radius:9px;background:#DCEBEA;color:#0A3A41;display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-store"></use></svg>
+      </div>
+      <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">Sousse Port</div><div style="font-size:13px;color:#5B6D6B">Nothing waiting</div></div>
+      <span class="pill p-green">Live</span>
+    </a>
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px;border-radius:10px;color:#0A3A41;font-size:14.5px;font-weight:600">
+      <div style="width:36px;height:36px;border-radius:9px;border:1.5px dashed #B4B9AE;display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-plus"></use></svg>
+      </div>
+      <div style="flex:1">Add a shop<span style="font-weight:400;color:#5B6D6B"> · 1 left on your plan</span></div>
+    </a>
+
+    <div style="height:1px;background:#DAD4C6;margin:8px 4px"></div>
+
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-radius:10px;font-size:14.5px;font-weight:600">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-building"></use></svg>
+      <span style="flex:1">Manage the company</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-chevr"></use></svg>
+    </a>
+    <a class="opt" href="#sw" style="display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border-radius:10px;font-size:14.5px;font-weight:600">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6D6B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-plus"></use></svg>
+      <span style="flex:1">Create another company</span>
+    </a>
+  </div>
+
+  <!-- Reading notes -->
+  <div style="position:absolute;left:424px;top:88px;width:296px;display:flex;flex-direction:column;gap:20px">
+    <div>
+      <div style="font-size:15px;font-weight:600">One switcher for both levels</div>
+      <p style="margin:6px 0 0;font-size:14px;line-height:1.55;color:#4D5E5B">Pick a company, then a shop inside it. The sidebar stays the same: only the breadcrumb and the enabled items change. A company opens its Overview, a shop opens that shop's Overview.</p>
+    </div>
+    <div>
+      <div style="font-size:15px;font-weight:600">People can belong to several companies</div>
+      <p style="margin:6px 0 0;font-size:14px;line-height:1.55;color:#4D5E5B">An accountant who works for two traders sees both here, and only the shops their role reaches.</p>
+    </div>
+    <div>
+      <div style="font-size:15px;font-weight:600">The plan limit shows up where you add</div>
+      <p style="margin:6px 0 0;font-size:14px;line-height:1.55;color:#4D5E5B">"1 left on your plan" appears at the moment you want a new shop, not only on the Subscription page.</p>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

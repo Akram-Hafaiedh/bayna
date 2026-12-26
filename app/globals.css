@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Design mockups are reference only: do not generate classes from them */
+@source not "../docs/design";
 
 :root {
   --background: #ffffff;
