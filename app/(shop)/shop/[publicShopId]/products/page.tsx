@@ -107,7 +107,7 @@ async function ProductsContent({ params, searchParams }: { params: Params; searc
                 </div>
 
                 {/* Tabs */}
-                <div role="tablist" aria-label="Status" className="flex gap-0.5 overflow-x-auto border-b border-[#DAD4C6] px-5 pt-2.5">
+                <div role="tablist" aria-label="Status" className="flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-[#DAD4C6] px-5 pt-2.5">
                     {tabs.map((t) => (
                         <Link
                             key={t.key}

@@ -219,7 +219,7 @@ export default function ProductsTable({
                     <span className="text-[#9DC9CB]">Esc to clear</span>
                 </div>
             )}
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
                 <table className="w-full border-collapse text-[13.5px]">
                     <thead>
                         <tr className="bg-[#F4F1EA]">
