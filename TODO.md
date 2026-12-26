@@ -323,8 +323,11 @@ data and code, and what is still open.
 - The stamp duty is charged per invoice, not per product, so it belongs to invoicing for business clients (backlog C). The Tunisian rates, which taxes stack on which, and the invoice rules must be confirmed with an accountant before presets are written
 - Open: whether a shop may mark a product as tax-exempt explicitly (no taxes selected means no tax); whether the same tax may apply differently by unit
 
-### 3. Image storage: deferred
-Neither candidate is free with good coverage for Tunisia. Nothing is built; products show a placeholder. Revisit once the number of shops justifies a paid service. When revisited: compare Vercel Blob, Cloudinary and an S3-compatible bucket on price, delivery speed from Tunisia and image resizing.
+### 3. Product photos: built, storage to switch before launch
+- **Built 26 Dec 2026:** up to 5 photos per product, sent by the shop. A catalogue item can have standard photos, shown for every linked product without its own. Each photo is made small in the browser and saved in two sizes; the code is in `lib/photos`
+- **Storage:** a folder on the server (`.data/photos`) while developing. A host that wipes its disk would lose them, so before launch set `PHOTOS_STORAGE=r2` and the `R2_*` and `PHOTOS_URL` values of `.env.example`
+- **Why Cloudflare R2:** 10 GB free and no charge for viewing. Not tried yet with a real account, nor its speed from Tunisia
+- Photos already in the folder are not moved by the switch: copy the folder's files to the bucket with the same names
 
 ### 4. Revenue: free tier and subscriptions with limits
 - **Decided 16 Oct 2026:** a **free plan** with limits and **paid plans** that raise them and unlock more features, so the subscription is worth buying. Commission on completed orders stays a possible later add-on
