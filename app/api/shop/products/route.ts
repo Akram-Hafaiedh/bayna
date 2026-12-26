@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { Unit } from "@/app/generated/prisma/enums"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
+import { parsePhotos, shopFolder } from "@/lib/photos/photo-rules"
 import { listProducts } from "@/lib/shops/shop-products"
 import { SHOP_CHOICES } from "@/lib/products/product-status"
 import { limitBlock } from "@/lib/plans/plan-limits"
@@ -176,6 +177,14 @@ export async function POST(req: Request) {
         const status = body.status === undefined ? "ACTIVE" : SHOP_CHOICES.find((s) => s === body.status)
         if (!status) return bad("Status must be draft, active or hidden")
 
+        let images: string[] = []
+        if (body.images !== undefined) {
+            const { publicShopId } = await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { publicShopId: true } })
+            const photos = parsePhotos(body.images, shopFolder(publicShopId))
+            if (!photos.ok) return bad(photos.error)
+            images = photos.value
+        }
+
         const product = await withAudit(guard.actor, async (tx) => {
             const created = await tx.product.create({
                 data: {
@@ -196,7 +205,7 @@ export async function POST(req: Request) {
                     categoryId,
                     status,
                     priceUpdatedAt: new Date(),
-                    images: [],
+                    images,
                     ...(wantsSuggestion && categoryId
                         ? {
                             suggestion: {

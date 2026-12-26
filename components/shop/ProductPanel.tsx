@@ -102,6 +102,20 @@ export default function ProductPanel({
                 </span>
             </div>
 
+            {product.photo ? (
+                <Link href={`${shopBase}/products/${product.id}/edit`} title="Edit photos" className="block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={product.photo} alt="" className="aspect-[3/2] w-full rounded-[10px] border border-[#DAD4C6] bg-white object-cover" />
+                    <span className="mt-1.5 block text-[12.5px] text-[#5B6D6B]">
+                        {product.ownPhotos === 0 ? "Catalogue photo. Add your own on the edit page." : `${product.ownPhotos} ${product.ownPhotos === 1 ? "photo" : "photos"}`}
+                    </span>
+                </Link>
+            ) : (
+                <Link href={`${shopBase}/products/${product.id}/edit`} className="flex h-16 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-[#D3CCBB] text-[13px] font-semibold text-[#0A3A41] hover:bg-white">
+                    {canEditListing ? "Add photos" : "No photos yet"}
+                </Link>
+            )}
+
             {product.needsPriceReview && (
                 <div className="rounded-lg bg-[#FFF1D6] px-3 py-2.5 text-[13px] leading-relaxed text-[#7A4A00]">
                     <b>The catalogue unit changed.</b> {product.priceReviewReason ?? "The unit this product is sold by changed."} Your

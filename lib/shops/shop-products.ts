@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma"
 import { taxState, type TaxState } from "@/lib/pricing/price-rules"
 import type { ProductFilters } from "@/lib/products/product-filters"
 import { lowStockProductIds } from "@/lib/inventory/inventory-view"
+import { editablePhotos, mainPhoto } from "@/lib/photos/photos"
 import { isPublicId } from "@/lib/shared/public-id"
 
 /** JSON-safe row (Decimal -> string, Date -> ISO) so it can cross into client components. */
@@ -39,6 +40,8 @@ export type ProductRow = {
     needsPriceReview: boolean
     priceReviewReason: string | null
     category: { id: string; name: string } | null
+    /** The product's main photo, else the catalogue's */
+    photo: string | null
 }
 
 export type ProductPage = {
@@ -75,14 +78,17 @@ const rowSelect = {
     needsPriceReview: true,
     priceReviewReason: true,
     category: { select: { id: true, name: true } },
+    images: true,
+    catalogItem: { select: { images: true } },
 } satisfies Prisma.ProductSelect
 
 type RowRecord = Prisma.ProductGetPayload<{ select: typeof rowSelect }>
 
 function toRow(p: RowRecord, low: ReadonlySet<string>): ProductRow {
-    const { stockLevels, taxes, taxExempt, publicProductId, ...rest } = p
+    const { stockLevels, taxes, taxExempt, publicProductId, images, catalogItem, ...rest } = p
     return {
         ...rest,
+        photo: mainPhoto(images, catalogItem?.images),
         id: publicProductId, // the database id stays on the server
         priceTtc: p.priceTtc.toString(),
         taxState: taxState({ taxExempt, activeTaxCount: taxes.length }),
@@ -355,6 +361,7 @@ export type ProductDetail = {
     catalogItem: { id: string; name: string } | null
     /** Latest request to add this product to the shared catalogue, if any. */
     suggestion: { status: SuggestionStatus; reviewNote: string | null } | null
+    photos: { key: string; url: string }[]
 }
 
 /** Returns null when the product does not exist or belongs to another shop. */
@@ -387,11 +394,12 @@ export async function getShopProduct(
             priceReviewReason: true,
             catalogItem: { select: { id: true, name: true } },
             suggestion: { select: { status: true, reviewNote: true } },
+            images: true,
         },
     })
     if (!p) return null
-    const { taxes, publicProductId: id, ...rest } = p
-    return { ...rest, id, taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), costPrice: p.costPrice === null ? null : p.costPrice.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
+    const { taxes, images, publicProductId: id, ...rest } = p
+    return { ...rest, id, photos: editablePhotos(images), taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), costPrice: p.costPrice === null ? null : p.costPrice.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
 }
 
 // ---------------------------------------------------------------------------
@@ -422,6 +430,10 @@ export type ProductPanelData = {
     priceUpdatedAt: string | null
     /** Stock per live warehouse, with its reorder point */
     levels: { warehouse: string; quantity: number; reorderPoint: number | null }[]
+    /** The product's main photo, else the catalogue's */
+    photo: string | null
+    /** How many photos the shop added itself */
+    ownPhotos: number
 }
 
 /** The panel's data; null when the product is not this shop's. */
@@ -447,7 +459,8 @@ export async function getProductPanel(shopId: string, publicProductId: string): 
             priceReviewReason: true,
             priceUpdatedAt: true,
             category: { select: { id: true, name: true } },
-            catalogItem: { select: { name: true } },
+            images: true,
+            catalogItem: { select: { name: true, images: true } },
             stockLevels: {
                 where: { warehouse: { archivedAt: null } },
                 select: { quantity: true, reorderPoint: true, warehouse: { select: { publicWarehouseId: true, name: true } } },
@@ -462,11 +475,14 @@ export async function getProductPanel(shopId: string, publicProductId: string): 
         select: { publicWarehouseId: true, name: true },
     })
     const byWarehouse = new Map(p.stockLevels.map((l) => [l.warehouse.publicWarehouseId, l]))
-    const { taxes, stockLevels: _levels, publicProductId: id, ...rest } = p
+    const { taxes, images, catalogItem, stockLevels: _levels, publicProductId: id, ...rest } = p
     void _levels
     return {
         ...rest,
         id,
+        catalogItem: catalogItem && { name: catalogItem.name },
+        photo: mainPhoto(images, catalogItem?.images),
+        ownPhotos: images.length,
         price: p.price.toString(),
         priceTtc: p.priceTtc.toString(),
         costPrice: p.costPrice === null ? null : p.costPrice.toString(),

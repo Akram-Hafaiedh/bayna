@@ -16,6 +16,7 @@ import {
     type FormValues,
     type SetField,
 } from "./ProductFormParts"
+import PhotosField, { sendPhotos, type PhotoDraft } from "@/components/photos/PhotosField"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 import { useShopHref } from "@/lib/shops/use-shop"
 import type { TaxRow } from "@/lib/pricing/taxes"
@@ -91,6 +92,7 @@ export default function ProductForm({
         mode === "edit" && !product?.catalogItem ? "custom" : "catalogue"
     )
     const [tax, setTax] = useState<TaxFormValue>({ taxIds: product?.taxIds ?? [], taxExempt: product?.taxExempt ?? false })
+    const [photos, setPhotos] = useState<PhotoDraft[]>(product?.photos ?? [])
     const [suggest, setSuggest] = useState(true)
     const [suggestNote, setSuggestNote] = useState("")
     const [error, setError] = useState("")
@@ -156,11 +158,21 @@ export default function ProductForm({
                         : tax.taxIds.length > 0
                             ? { taxIds: tax.taxIds }
                             : {}
+            // Photos are sent first. A photo that is already on the server is not sent again.
+            let sent: (PhotoDraft & { key: string })[]
+            try {
+                sent = await sendPhotos(photos, "/api/shop/photos", shopFetch as typeof fetch)
+            } catch (e) {
+                setError(e instanceof Error && e.message ? e.message : "A photo could not be sent. Try again.")
+                return
+            }
+            const images = sent.map((p) => p.key)
             const payload = isEdit
-                ? { ...form, ...taxPayload }
+                ? { ...form, ...taxPayload, images }
                 : {
                     ...form,
                     ...taxPayload,
+                    images,
                     catalogItemId: catalog?.id,
                     ...(source === "custom" && suggest
                         ? { suggestToCatalogue: true, suggestionNote: suggestNote }
@@ -271,6 +283,17 @@ export default function ProductForm({
                         />
                     )}
                 </>
+            )}
+
+            {!picking && (
+                <Section title="Photos" description="Up to 5. The first one is what buyers see in lists.">
+                    <PhotosField
+                        photos={photos}
+                        onChange={setPhotos}
+                        disabled={loading}
+                        hint={isLinked ? "Optional. Without your own photos, buyers see the catalogue's photo when there is one." : "JPG or PNG. Photos are made smaller for you before they are sent."}
+                    />
+                </Section>
             )}
 
             {error && (

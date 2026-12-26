@@ -26,6 +26,8 @@ export const RATE = {
     viewAsPassword: { name: "viewas:password", limit: 5, windowMs: 15 * MINUTE },
     /** Two-step verification settings, per person (wrong password or code only). At sign-in a wrong code counts as a failed sign-in. */
     twoFactorUser: { name: "twofactor:user", limit: 8, windowMs: 15 * MINUTE },
+    /** Product photos sent, per shop: enough to fill a shop, not to fill the disk. */
+    photoShop: { name: "photo:shop", limit: 300, windowMs: 60 * MINUTE },
 } as const satisfies Record<string, RatePolicy>
 
 export const RATE_LIMITED_CODE = "too_many_attempts"

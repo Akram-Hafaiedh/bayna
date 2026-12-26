@@ -17,6 +17,8 @@ import {
     parseUnit,
 } from "@/lib/products/product-input"
 import { isProductStatus, shopMayChange } from "@/lib/products/product-status"
+import { deleteUnused } from "@/lib/photos/photos"
+import { parsePhotos, shopFolder } from "@/lib/photos/photo-rules"
 import { productDto } from "@/lib/products/product-dto"
 import { resolveTaxIds } from "@/lib/pricing/taxes"
 import { isPublicId } from "@/lib/shared/public-id"
@@ -32,6 +34,7 @@ async function getOwnedProduct(publicProductId: string, key: ShopPermission, req
         where: { publicProductId, shopId: guard.shop.id, deletedAt: null },
         include: {
             category: { select: { id: true, name: true } },
+            shop: { select: { publicShopId: true } },
             catalogItem: { select: { id: true, name: true, slug: true } },
         },
     })
@@ -48,7 +51,9 @@ export async function GET(
         const { publicProductId } = await params
         const result = await getOwnedProduct(publicProductId, "product.listing.view", req)
         if (!result.ok) return bad(result.error, result.status)
-        return NextResponse.json({ product: productDto(result.product) })
+        const { shop: _shop, ...product } = result.product
+        void _shop
+        return NextResponse.json({ product: productDto(product) })
     } catch (error) {
         console.error("Get product error:", error)
         return bad("Something went wrong", 500)
@@ -127,6 +132,12 @@ export async function PATCH(
                 return bad(current.status === "BLOCKED" ? "The platform team removed this product from sale" : "Only the platform team can block a product", 403)
             }
             data.status = body.status
+        }
+
+        if (body.images !== undefined) {
+            const photos = parsePhotos(body.images, shopFolder(current.shop.publicShopId), current.images)
+            if (!photos.ok) return bad(photos.error)
+            data.images = photos.value
         }
 
         // Unit and category come from the catalogue for linked products
@@ -218,6 +229,7 @@ export async function PATCH(
             }
             return touched ? tx.product.findUniqueOrThrow({ where: { id: current.id } }) : updated
         })
+        await deleteUnused(current.images, product.images)
         return NextResponse.json({ product: productDto(product) })
     } catch (error) {
         if (error instanceof StockError) return bad(error.message, error.status)

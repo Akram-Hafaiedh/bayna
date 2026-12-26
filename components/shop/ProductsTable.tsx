@@ -270,13 +270,18 @@ export default function ProductsTable({
                                     </td>
                                     <td className={TD}>
                                         <span className="flex items-center gap-2.5">
-                                            <span
-                                                className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] text-[10px] font-bold text-[#0A3A41]"
-                                                style={{ background: avatarColor(p.name) }}
-                                                aria-hidden
-                                            >
-                                                {initialsOf(p.name)}
-                                            </span>
+                                            {p.photo ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={p.photo} alt="" loading="lazy" className="h-[26px] w-[26px] shrink-0 rounded-[7px] object-cover" />
+                                            ) : (
+                                                <span
+                                                    className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] text-[10px] font-bold text-[#0A3A41]"
+                                                    style={{ background: avatarColor(p.name) }}
+                                                    aria-hidden
+                                                >
+                                                    {initialsOf(p.name)}
+                                                </span>
+                                            )}
                                             <Link
                                                 href={productHref(p.id)}
                                                 className="font-semibold text-[#0A2A30] hover:underline"
