@@ -6,6 +6,7 @@ import WorkspaceSwitcherLoader from "@/components/backoffice/WorkspaceSwitcherLo
 import { backofficeGroups, type BusinessNavPerm } from "@/lib/backoffice/sidebar-nav"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { visibleSections } from "@/lib/shops/shop-sections"
+import { storePath } from "@/lib/catalogue/store-query"
 import { auth } from "@/auth"
 import { loadAccess } from "@/lib/access/load"
 import { can, effective, has } from "@/lib/access/evaluate"
@@ -121,6 +122,7 @@ async function ShopShell({ params, children }: { params: Params; children: React
                     userName={session?.user?.name ?? null}
                     userEmail={session?.user?.email ?? null}
                     navItems={navItems}
+                    storefrontHref={shop.status === "ACTIVE" ? storePath(publicShopId) : null}
                 />
             }
         >
