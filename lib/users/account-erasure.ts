@@ -2,7 +2,7 @@
 // Anonymises accounts whose grace period is over. Run by `npm run db:purge-accounts` (put it on a daily
 // schedule once there is a place to run one). Relative imports only, so the script can use it.
 //
-// What goes: name, email, phone, password, picture, preferences, sign-in methods, sessions, notifications,
+// What goes: name, email, phone, password, picture, preferences, sign-in methods, two-step verification, sessions, notifications,
 // team and staff roles, reset and invitation links, and messages sent from the Contact page. What stays: the
 // account row itself (shops, products and records still point at it) with the address
 // deleted-<id>@deleted.invalid and the name "Deleted user", and the activity log, with the person's name,
@@ -32,6 +32,8 @@ export async function anonymiseAccount(tx: Tx, userId: string): Promise<void> {
 
     await tx.loginSession.deleteMany({ where: { userId } })
     await tx.notification.deleteMany({ where: { userId } })
+    await tx.userTwoFactor.deleteMany({ where: { userId } })
+    await tx.userPhoto.deleteMany({ where: { userId } })
     await tx.accessAssignment.deleteMany({ where: { userId } })
     await tx.passwordResetToken.deleteMany({ where: { email: oldEmail } })
     await tx.accessInvite.deleteMany({ where: { email: oldEmail } })
