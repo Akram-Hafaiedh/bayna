@@ -87,3 +87,50 @@ body {
   direction: rtl;
 }
 
+
+/* Keeps a map's own layers under the sticky header */
+.leaflet-container {
+  isolation: isolate;
+}
+
+/* The logo loader (components/LogoLoader.tsx) */
+.logo-loader {
+  animation: logo-loader-in 0.25s ease-out 0.2s both;
+}
+[data-loader] body .logo-loader:not([data-first]) {
+  animation-delay: 0s;
+  animation-duration: 0s;
+}
+.logo-loader-mark {
+  animation: logo-loader-breathe 1.6s ease-in-out infinite;
+}
+.logo-loader-line {
+  animation: logo-loader-slide 1.3s ease-in-out infinite;
+}
+@keyframes logo-loader-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes logo-loader-breathe {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes logo-loader-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader-mark,
+  .logo-loader-line {
+    animation: none;
+  }
+  .logo-loader-line {
+    width: 100%;
+  }
+}
