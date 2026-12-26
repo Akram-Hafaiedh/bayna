@@ -1,6 +1,6 @@
 "use client"
 // components/shop/InlineEdit.tsx
-// Edit one number (price or stock) in place, in the products table. Enter saves, Escape cancels.
+// Edit one number (price, cost or stock) in place, in the products table. Enter saves, Escape cancels.
 // It sends only that field, so it needs only that field's permission (product.price.edit or
 // product.stock.edit); the server checks it again.
 import { useState } from "react"
@@ -8,34 +8,47 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/ui/Toast"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 
+type Field = "price" | "costPrice" | "stock"
+
 type Props = {
     productId: string
-    field: "price" | "stock"
-    /** The current value as shown: a price string like "12.500" or a whole number */
-    value: string | number
+    field: Field
+    /** The current value as shown: a price string like "12.500" or a whole number; null = not set */
+    value: string | number | null
     canEdit: boolean
     /** What to show when not editing */
     children: React.ReactNode
+    /** Stretch to the container's width (the panel's field boxes); tables leave it off */
+    fill?: boolean
 }
 
-export default function InlineEdit({ productId, field, value, canEdit, children }: Props) {
+const LABELS: Record<Field, { title: string; aria: string; done: (v: string) => string }> = {
+    price: { title: "Edit price", aria: "New price in TND", done: (v) => `Price set to ${v} TND` },
+    costPrice: { title: "Edit cost price", aria: "New cost price in TND", done: (v) => `Cost set to ${v} TND` },
+    stock: { title: "Edit stock", aria: "New stock", done: (v) => `Stock set to ${v}` },
+}
+
+export default function InlineEdit({ productId, field, value, canEdit, children, fill = false }: Props) {
     const router = useRouter()
     const toast = useToast()
     const [editing, setEditing] = useState(false)
-    const [draft, setDraft] = useState(String(value))
+    const [draft, setDraft] = useState(String(value ?? ""))
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState("")
+    const label = LABELS[field]
+    const isDecimal = field !== "stock"
 
     if (!canEdit) return <>{children}</>
 
     function open() {
-        setDraft(field === "price" ? Number(value).toFixed(3) : String(value))
+        setDraft(isDecimal ? (value === null || value === "" ? "" : Number(value).toFixed(3)) : String(value ?? 0))
         setError("")
         setEditing(true)
     }
 
     async function save() {
-        const unchanged = Number(draft) === Number(value)
+        const next = draft === "" ? null : draft
+        const unchanged = next !== null && Number(next) === Number(value ?? NaN)
         if (unchanged) {
             setEditing(false)
             return
@@ -46,7 +59,7 @@ export default function InlineEdit({ productId, field, value, canEdit, children 
             const res = await shopFetch(`/api/shop/products/${productId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ [field]: draft }),
+                body: JSON.stringify({ [field]: next }),
             })
             const data = await res.json().catch(() => ({}))
             if (!res.ok) {
@@ -54,7 +67,7 @@ export default function InlineEdit({ productId, field, value, canEdit, children 
                 return
             }
             setEditing(false)
-            toast.success(field === "price" ? `Price set to ${Number(draft).toFixed(3)} TND` : `Stock set to ${Number(draft)}`)
+            toast.success(next === null ? `${label.title.replace("Edit ", "")} cleared` : label.done(Number(next).toFixed(isDecimal ? 3 : 0)))
             router.refresh()
         } catch {
             setError("Something went wrong")
@@ -68,44 +81,41 @@ export default function InlineEdit({ productId, field, value, canEdit, children 
             <button
                 type="button"
                 onClick={open}
-                title={field === "price" ? "Edit price" : "Edit stock"}
-                className="group inline-flex items-baseline gap-1.5 rounded text-left hover:bg-zinc-100 -mx-1 px-1"
+                title={label.title}
+                className={`group inline-flex items-baseline gap-1 rounded text-left hover:bg-[#F4F1EA] -mx-1 px-1 ${fill ? "w-full" : ""}`}
             >
-                <span>{children}</span>
-                <span aria-hidden className="text-[11px] text-zinc-300 group-hover:text-zinc-500">
-                    edit
-                </span>
+                <span className={fill ? "flex w-full min-w-0" : undefined}>{children}</span>
             </button>
         )
     }
 
     return (
-        <div className="min-w-28">
+        <div className={fill ? "w-full" : "min-w-28"}>
             <input
                 autoFocus
                 type="number"
-                inputMode={field === "price" ? "decimal" : "numeric"}
-                step={field === "price" ? "0.001" : "1"}
-                min={field === "price" ? "0.001" : "0"}
+                inputMode={isDecimal ? "decimal" : "numeric"}
+                step={isDecimal ? "0.001" : "1"}
+                min={isDecimal ? "0" : "0"}
                 value={draft}
                 disabled={saving}
-                aria-label={field === "price" ? "New price in TND" : "New stock"}
+                aria-label={label.aria}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                     if (e.key === "Enter") save()
                     if (e.key === "Escape") setEditing(false)
                 }}
-                className="h-8 w-28 rounded-md border border-zinc-300 bg-white px-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                className={`h-8 rounded-md border border-[#D3CCBB] bg-white px-2 font-mono text-sm text-[#0A2A30] focus:outline-none focus:ring-2 focus:ring-[#0E4F57]/30 ${fill ? "w-full" : "w-28"}`}
             />
             <div className="mt-1 flex items-center gap-2 text-xs">
-                <button type="button" onClick={save} disabled={saving} className="font-medium text-zinc-900 hover:underline disabled:opacity-50">
+                <button type="button" onClick={save} disabled={saving} className="font-medium text-[#0A2A30] hover:underline disabled:opacity-50">
                     {saving ? "Saving..." : "Save"}
                 </button>
-                <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-zinc-500 hover:text-zinc-900">
+                <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-[#5B6D6B] hover:text-[#0A2A30]">
                     Cancel
                 </button>
             </div>
-            {error && <p className="mt-1 max-w-48 text-xs text-red-600">{error}</p>}
+            {error && <p className="mt-1 max-w-48 text-xs text-[#A3231B]">{error}</p>}
         </div>
     )
 }

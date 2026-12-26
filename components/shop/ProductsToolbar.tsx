@@ -10,8 +10,11 @@ import {
 import { UNIT_OPTIONS } from "@/lib/catalogue/units"
 import type { CategoryOption } from "@/lib/shops/shop-products"
 
+// The filter row of the products board: one search box and chip selects.
+// Status and stock live on the tab bar above, so they are not repeated here.
+
 const selectClass =
-    "h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
+    "h-[34px] rounded-[8px] border border-[#D3CCBB] bg-white px-3 text-[13px] font-medium text-[#0A2A30] focus:outline-none focus:ring-2 focus:ring-[#0E4F57]/30"
 
 export default function ProductsToolbar({
     filters,
@@ -61,116 +64,100 @@ export default function ProductsToolbar({
     }
 
     return (
-        <div className="space-y-3" aria-busy={isPending}>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 px-5 py-2.5" aria-busy={isPending}>
+            <label className="flex h-[34px] w-[260px] max-w-full items-center gap-2 rounded-[8px] border border-[#D3CCBB] bg-white px-2.5 text-[#5B6D6B]">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-4-4" />
+                </svg>
                 <input
                     type="search"
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    placeholder="Search name, brand or SKU"
+                    placeholder="Name, reference or barcode"
                     aria-label="Search products"
-                    className="h-10 w-full sm:w-72 rounded-lg border border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
+                    className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#0A2A30] outline-none placeholder:text-[#8A9794]"
                 />
+            </label>
 
-                <select
-                    aria-label="Category"
-                    value={filters.categoryId ?? ""}
-                    onChange={(e) => go({ categoryId: e.target.value || null })}
-                    className={selectClass}
-                >
-                    <option value="">All categories</option>
-                    {categories.map((root) =>
-                        root.children.length > 0 ? (
-                            <optgroup key={root.id} label={root.name}>
-                                <option value={root.id}>
-                                    All {root.name} ({root.count})
-                                </option>
-                                {root.children.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name} ({c.count})
-                                    </option>
-                                ))}
-                            </optgroup>
-                        ) : (
-                            <option key={root.id} value={root.id}>
-                                {root.name} ({root.count})
+            <select
+                aria-label="Category"
+                value={filters.categoryId ?? ""}
+                onChange={(e) => go({ categoryId: e.target.value || null })}
+                className={selectClass}
+            >
+                <option value="">Category · All</option>
+                {categories.map((root) =>
+                    root.children.length > 0 ? (
+                        <optgroup key={root.id} label={root.name}>
+                            <option value={root.id}>
+                                All {root.name} ({root.count})
                             </option>
-                        )
-                    )}
-                </select>
-
-                <select
-                    aria-label="Status"
-                    value={filters.status}
-                    onChange={(e) => go({ status: e.target.value as ProductFilters["status"] })}
-                    className={selectClass}
-                >
-                    <option value="all">Any status</option>
-                    <option value="draft">Draft</option>
-                    <option value="active">Active</option>
-                    <option value="hidden">Hidden</option>
-                    <option value="blocked">Blocked</option>
-                </select>
-
-                <select
-                    aria-label="Stock"
-                    value={filters.stock}
-                    onChange={(e) => go({ stock: e.target.value as ProductFilters["stock"] })}
-                    className={selectClass}
-                >
-                    <option value="all">Any stock</option>
-                    <option value="low">Low stock</option>
-                    <option value="out">Out of stock</option>
-                </select>
-
-                <select
-                    aria-label="Tax"
-                    value={filters.tax}
-                    onChange={(e) => go({ tax: e.target.value as ProductFilters["tax"] })}
-                    className={selectClass}
-                >
-                    <option value="all">Any tax</option>
-                    <option value="unset">Tax to set</option>
-                </select>
-
-                <select
-                    aria-label="Catalogue link"
-                    value={filters.linked}
-                    onChange={(e) => go({ linked: e.target.value as ProductFilters["linked"] })}
-                    className={selectClass}
-                >
-                    <option value="all">Catalogue + custom</option>
-                    <option value="yes">Catalogue items</option>
-                    <option value="no">Custom products</option>
-                </select>
-
-                <select
-                    aria-label="Unit"
-                    value={filters.unit ?? ""}
-                    onChange={(e) =>
-                        go({ unit: (e.target.value || null) as ProductFilters["unit"] })
-                    }
-                    className={selectClass}
-                >
-                    <option value="">Any unit</option>
-                    {UNIT_OPTIONS.map((u) => (
-                        <option key={u.value} value={u.value}>
-                            {u.label}
+                            {root.children.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name} ({c.count})
+                                </option>
+                            ))}
+                        </optgroup>
+                    ) : (
+                        <option key={root.id} value={root.id}>
+                            {root.name} ({root.count})
                         </option>
-                    ))}
-                </select>
-
-                {(hasActiveFilters(filters) || q) && (
-                    <button
-                        type="button"
-                        onClick={clearAll}
-                        className="h-10 px-3 text-sm text-zinc-500 hover:text-zinc-900"
-                    >
-                        Clear filters
-                    </button>
+                    )
                 )}
-                {isPending && <span className="text-xs text-zinc-400">Updating...</span>}
-            </div>
+            </select>
+
+            <select
+                aria-label="Tax"
+                value={filters.tax}
+                onChange={(e) => go({ tax: e.target.value as ProductFilters["tax"] })}
+                className={selectClass}
+            >
+                <option value="all">Tax · Any</option>
+                <option value="unset">Tax · to set</option>
+            </select>
+
+            <select
+                aria-label="Catalogue link"
+                value={filters.linked}
+                onChange={(e) => go({ linked: e.target.value as ProductFilters["linked"] })}
+                className={selectClass}
+            >
+                <option value="all">Source · All</option>
+                <option value="yes">Source · catalogue</option>
+                <option value="no">Source · custom</option>
+            </select>
+
+            <select
+                aria-label="Unit"
+                value={filters.unit ?? ""}
+                onChange={(e) =>
+                    go({ unit: (e.target.value || null) as ProductFilters["unit"] })
+                }
+                className={selectClass}
+            >
+                <option value="">Unit · Any</option>
+                {UNIT_OPTIONS.map((u) => (
+                    <option key={u.value} value={u.value}>
+                        {u.label}
+                    </option>
+                ))}
+            </select>
+
+            {(hasActiveFilters(filters) || q) && (
+                <button
+                    type="button"
+                    onClick={clearAll}
+                    className="h-[34px] px-2 text-[13px] font-medium text-[#5B6D6B] hover:text-[#0A2A30]"
+                >
+                    Clear
+                </button>
+            )}
+            <div className="flex-1" />
+            <span className="hidden text-[12.5px] text-[#5B6D6B] md:inline">
+                Prices in DT · <b className="text-[#0A2A30]">HT</b> and <b className="text-[#0A2A30]">TTC</b> shown together
+            </span>
+            {isPending && <span className="text-xs text-[#8A9794]">Updating…</span>}
         </div>
     )
 }

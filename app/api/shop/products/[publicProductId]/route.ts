@@ -102,6 +102,15 @@ export async function PATCH(
             if (!r.ok) return bad(r.error)
             data.price = r.value
         }
+        if (body.costPrice !== undefined) {
+            if (body.costPrice === null) {
+                data.costPrice = null
+            } else {
+                const r = parsePrice(body.costPrice)
+                if (!r.ok) return bad(r.error)
+                data.costPrice = r.value
+            }
+        }
         if (body.stock !== undefined) {
             const r = parseStock(body.stock)
             if (!r.ok) return bad(r.error)
@@ -165,6 +174,9 @@ export async function PATCH(
         // Price and stock have their own permissions. Only a real change is checked, so an edit form
         // that resends the unchanged values still works for someone without them.
         if (data.price !== undefined && Number(data.price) !== Number(current.price) && !result.guard.can("product.price.edit")) {
+            return bad("You do not have permission to change prices", 403)
+        }
+        if (data.costPrice !== undefined && Number(data.costPrice ?? -1) !== Number(current.costPrice ?? -1) && !result.guard.can("product.price.edit")) {
             return bad("You do not have permission to change prices", 403)
         }
         if (newStock !== undefined && newStock !== current.stock && !result.guard.can("product.stock.edit")) {

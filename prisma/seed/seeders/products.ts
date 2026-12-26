@@ -79,6 +79,14 @@ function offerPrice(shop: { key: string; priceFactor: number }, base: number, it
     return rounded.toFixed(3) // Decimal(12,3)
 }
 
+// What the shop pays for one unit: ~80% of the catalogue price with its own jitter,
+// so margins land mostly in the 10–27% band (a few below the mockup's 20% "low" mark).
+function offerCost(shop: { key: string; priceFactor: number }, base: number, itemSlug: string): string {
+    const jitter = 0.95 + 0.1 * unit01(`${shop.key}:costjitter:${itemSlug}`)
+    const raw = base * shop.priceFactor * 0.8 * jitter
+    return Math.max(0.05, Math.round(raw * 20) / 20).toFixed(3)
+}
+
 function minOrderFor(unit: Unit): number | null {
     if (unit === Unit.BAG) return 10
     if (unit === Unit.TON) return 1
@@ -126,16 +134,19 @@ export const products: Seeder = {
                 if (unit01(`${p.key}:has:${item.slug}`) >= coverage) return []
 
                 const outOfStock = unit01(`${p.key}:oos:${item.slug}`) < 0.08
+                const base = basePrice(item, categorySlug)
                 return [
                     {
                         catalogItemId: item.id,
                         name: item.name,
                         unit: item.unit,
                         categoryId: item.categoryId,
-                        price: offerPrice(p, basePrice(item, categorySlug), item.slug),
+                        price: offerPrice(p, base, item.slug),
+                        costPrice: offerCost(p, base, item.slug),
                         stock: outOfStock ? 0 : Math.floor(unit01(`${p.key}:stock:${item.slug}`) * 400) + 1,
                         minOrderQty: minOrderFor(item.unit),
-                        sku: `DEMO-${p.key.toUpperCase()}-${hash(item.slug).toString(36).toUpperCase()}`,
+                        // Short shop-prefixed reference, like the design mockups (CART-3K9F2)
+                        sku: `${p.key.split("-")[0].slice(0, 4).toUpperCase()}-${hash(item.slug).toString(36).toUpperCase().slice(0, 5)}`,
                         status: ProductStatus.ACTIVE,
                     },
                 ]
@@ -169,6 +180,7 @@ export const products: Seeder = {
                 description: "Example of a shop product that is not linked to the catalogue.",
                 unit: Unit.PIECE,
                 price: "25.000",
+                costPrice: "18.000",
                 stock: 10,
                 status: ProductStatus.ACTIVE,
                 categoryId: customCategory?.id ?? null,

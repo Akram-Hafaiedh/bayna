@@ -20,12 +20,16 @@ export type ProductRow = {
     price: string
     /** The price with tax: what a buyer sees */
     priceTtc: string
+    /** What the shop pays per unit, before tax; null when not set. Back office only — never shown to buyers */
+    costPrice: string | null
     taxState: TaxState
     stock: number
     /** At or below the reorder point in a warehouse (set from the Inventory page); false when no point is set */
     low: boolean
     /** Where the stock is, when it is in more than one place */
     warehouses: { name: string; quantity: number }[]
+    /** The highest reorder point set in any warehouse; null when none is set */
+    reorderPoint: number | null
     status: ProductStatus
     minOrderQty: number | null
     catalogItemId: string | null
@@ -58,10 +62,11 @@ const rowSelect = {
     unit: true,
     price: true,
     priceTtc: true,
+    costPrice: true,
     taxExempt: true,
     taxes: { where: { taxRate: { isActive: true } }, select: { taxRateId: true } },
     stock: true,
-    stockLevels: { where: { quantity: { gt: 0 }, warehouse: { archivedAt: null } }, select: { quantity: true, warehouse: { select: { name: true } } } },
+    stockLevels: { where: { warehouse: { archivedAt: null } }, select: { quantity: true, reorderPoint: true, warehouse: { select: { name: true } } } },
     status: true,
     minOrderQty: true,
     catalogItemId: true,
@@ -82,8 +87,10 @@ function toRow(p: RowRecord, low: ReadonlySet<string>): ProductRow {
         priceTtc: p.priceTtc.toString(),
         taxState: taxState({ taxExempt, activeTaxCount: taxes.length }),
         low: low.has(p.id),
-        warehouses: stockLevels.map((l) => ({ name: l.warehouse.name, quantity: l.quantity })),
+        warehouses: stockLevels.filter((l) => l.quantity > 0).map((l) => ({ name: l.warehouse.name, quantity: l.quantity })),
+        reorderPoint: stockLevels.reduce<number | null>((max, l) => (l.reorderPoint !== null && (max === null || l.reorderPoint > max) ? l.reorderPoint : max), null),
         price: p.price.toString(),
+        costPrice: p.costPrice === null ? null : p.costPrice.toString(),
         updatedAt: p.updatedAt.toISOString(),
         priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null,
     }
@@ -334,6 +341,8 @@ export type ProductDetail = {
     categoryId: string | null
     price: string
     priceTtc: string
+    /** What the shop pays per unit, before tax; null when not set */
+    costPrice: string | null
     taxExempt: boolean
     /** Ids of the taxes the product carries (active or not) */
     taxIds: string[]
@@ -367,6 +376,7 @@ export async function getShopProduct(
             categoryId: true,
             price: true,
             priceTtc: true,
+            costPrice: true,
             taxExempt: true,
             taxes: { select: { taxRate: { select: { publicTaxId: true } } } },
             stock: true,
@@ -381,5 +391,91 @@ export async function getShopProduct(
     })
     if (!p) return null
     const { taxes, publicProductId: id, ...rest } = p
-    return { ...rest, id, taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
+    return { ...rest, id, taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), costPrice: p.costPrice === null ? null : p.costPrice.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
+}
+
+// ---------------------------------------------------------------------------
+// The side panel of the products board (?product=<publicProductId>)
+// ---------------------------------------------------------------------------
+export type ProductPanelData = {
+    /** The public id — what links and the PATCH route use */
+    id: string
+    name: string
+    nameAr: string | null
+    brand: string | null
+    sku: string | null
+    unit: Unit
+    category: { id: string; name: string } | null
+    catalogItem: { name: string } | null
+    price: string
+    priceTtc: string
+    /** What the shop pays per unit, before tax; null when not set */
+    costPrice: string | null
+    taxState: TaxState
+    stock: number
+    status: ProductStatus
+    needsPriceReview: boolean
+    priceReviewReason: string | null
+    /** Active taxes on the product, by name ("TVA 19%") */
+    taxes: { name: string }[]
+    /** When the price was last set or confirmed; null for products from before this was tracked */
+    priceUpdatedAt: string | null
+    /** Stock per live warehouse, with its reorder point */
+    levels: { warehouse: string; quantity: number; reorderPoint: number | null }[]
+}
+
+/** The panel's data; null when the product is not this shop's. */
+export async function getProductPanel(shopId: string, publicProductId: string): Promise<ProductPanelData | null> {
+    if (!isPublicId(publicProductId)) return null
+    const p = await prisma.product.findFirst({
+        where: { publicProductId, shopId, deletedAt: null },
+        select: {
+            publicProductId: true,
+            name: true,
+            nameAr: true,
+            brand: true,
+            sku: true,
+            unit: true,
+            price: true,
+            priceTtc: true,
+            taxExempt: true,
+            taxes: { where: { taxRate: { isActive: true } }, select: { taxRate: { select: { name: true } } } },
+            costPrice: true,
+            stock: true,
+            status: true,
+            needsPriceReview: true,
+            priceReviewReason: true,
+            priceUpdatedAt: true,
+            category: { select: { id: true, name: true } },
+            catalogItem: { select: { name: true } },
+            stockLevels: {
+                where: { warehouse: { archivedAt: null } },
+                select: { quantity: true, reorderPoint: true, warehouse: { select: { publicWarehouseId: true, name: true } } },
+            },
+        },
+    })
+    if (!p) return null
+    // Every live warehouse gets a row, even at zero — the panel lists them all like the mockup
+    const warehouses = await prisma.warehouse.findMany({
+        where: { shopId, archivedAt: null },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+        select: { publicWarehouseId: true, name: true },
+    })
+    const byWarehouse = new Map(p.stockLevels.map((l) => [l.warehouse.publicWarehouseId, l]))
+    const { taxes, stockLevels: _levels, publicProductId: id, ...rest } = p
+    void _levels
+    return {
+        ...rest,
+        id,
+        price: p.price.toString(),
+        priceTtc: p.priceTtc.toString(),
+        costPrice: p.costPrice === null ? null : p.costPrice.toString(),
+        taxState: taxState({ taxExempt: p.taxExempt, activeTaxCount: taxes.length }),
+        taxes: taxes.map((t) => ({ name: t.taxRate.name })),
+        priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null,
+        levels: warehouses.map((w) => {
+            const l = byWarehouse.get(w.publicWarehouseId)
+            return { warehouse: w.name, quantity: l?.quantity ?? 0, reorderPoint: l?.reorderPoint ?? null }
+        }),
+    }
 }
