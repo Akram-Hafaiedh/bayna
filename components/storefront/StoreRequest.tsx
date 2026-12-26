@@ -8,16 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { AuthLocale } from "@/lib/i18n/auth"
 import { storefrontT } from "@/lib/i18n/storefront"
 import { formatAmount } from "@/lib/money"
-
-type Line = {
-    productId: string | null
-    name: string
-    nameAr: string | null
-    shopPublicId: string | null
-    priceTtc: number | null
-    quantity: number
-    buyable: boolean
-}
+import type { RequestLine as Line } from "@/lib/orders/request"
 
 type RequestState = {
     lang: AuthLocale
@@ -31,11 +22,13 @@ type RequestState = {
     busy: string | null
     /** Sets the quantity (null removes the line). Resolves to an error message, or null when it worked */
     setQuantity: (productId: string, quantity: number | null) => Promise<string | null>
+    /** Reads the request again, when stock or prices may have changed */
+    reload: () => Promise<void>
 }
 
 const RequestContext = createContext<RequestState | null>(null)
 
-function useRequest(): RequestState {
+export function useRequest(): RequestState {
     const value = useContext(RequestContext)
     if (!value) throw new Error("StoreRequestProvider is missing")
     return value
@@ -45,7 +38,9 @@ export function StoreRequestProvider({ lang, signedIn, children }: { lang: AuthL
     const router = useRouter()
     const pathname = usePathname()
     const search = useSearchParams().toString()
-    const signInHref = `/login?next=${encodeURIComponent(`${pathname}${search ? `?${search}` : ""}`)}`
+    const here = `${pathname}${search ? `?${search}` : ""}`
+    // From the home page, signing in leads to the account's own start page
+    const signInHref = here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`
     const [lines, setLines] = useState<Line[]>([])
     const [loading, setLoading] = useState(signedIn)
     const [error, setError] = useState("")
@@ -105,9 +100,15 @@ export function StoreRequestProvider({ lang, signedIn, children }: { lang: AuthL
         [signedIn, signInHref, router, t]
     )
 
+    const reload = useCallback(async () => {
+        const res = await fetch("/api/cart", { cache: "no-store" }).catch(() => null)
+        const json = res?.ok ? await res.json().catch(() => null) : null
+        if (json) setLines(json.lines)
+    }, [])
+
     const value = useMemo(
-        () => ({ lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity }),
-        [lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity]
+        () => ({ lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity, reload }),
+        [lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity, reload]
     )
     return <RequestContext.Provider value={value}>{children}</RequestContext.Provider>
 }
@@ -123,13 +124,23 @@ function BagIcon() {
     )
 }
 
+/** Header link: the account, or signing in and coming back to this page. */
+export function AccountLink() {
+    const { t, signedIn, signInHref } = useRequest()
+    return (
+        <Link href={signedIn ? "/profile" : signInHref} className="font-semibold hover:text-white hover:underline">
+            {t(signedIn ? "header.account" : "header.signIn")}
+        </Link>
+    )
+}
+
 /** Header button: every product in the request, whichever shop it is from. */
 export function RequestButton() {
     const { t, lines } = useRequest()
     return (
-        <Link href="/cart" className="inline-flex h-[50px] items-center gap-2 whitespace-nowrap rounded-full bg-ink px-6 text-[15px] font-bold text-white hover:bg-teal">
+        <Link href="/cart" className="inline-flex h-[50px] items-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 text-[15px] font-bold text-white hover:bg-teal sm:px-6">
             <BagIcon />
-            {t("header.request")}
+            <span className="max-[479px]:sr-only">{t("header.request")}</span>
             {lines.length > 0 && (
                 <span className="font-account-mono inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-amber px-1 text-xs font-medium text-ink">
                     {lines.length}
@@ -222,7 +233,7 @@ export function RequestPanel({ publicShopId, shopName }: { publicShopId: string;
     const mainButton = "flex h-[50px] w-full items-center justify-center rounded-full bg-ink px-6 text-[15px] font-bold text-white hover:bg-teal"
 
     return (
-        <aside id="request" aria-label={t("cart.title")} className="w-full rounded-3xl border border-line bg-card p-6 lg:sticky lg:top-4 lg:w-[340px] lg:shrink-0">
+        <aside id="request" aria-label={t("cart.title")} className="w-full scroll-mt-24 rounded-3xl border border-line bg-card p-6 lg:sticky lg:top-24 lg:w-[340px] lg:shrink-0">
             <h2 className="font-account-title text-2xl font-bold tracking-[-0.01em]">{t("cart.title")}</h2>
             <p className="mt-1 text-sm text-muted">{t("cart.from", { shop: shopName })}</p>
 

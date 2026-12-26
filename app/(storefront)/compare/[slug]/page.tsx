@@ -8,12 +8,13 @@ import { notFound } from "next/navigation"
 import { connection } from "next/server"
 import { auth } from "@/auth"
 import { getAuthLocale } from "@/lib/i18n/server-locale"
+import { categoryName } from "@/lib/i18n/categories"
 import { storefrontT } from "@/lib/i18n/storefront"
 import { GOVERNORATES, findGovernorate } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
-import { compareHref, comparePath, MAX_COMPARE_QUANTITY, parseCompareQuery, rankOffers, startQuantity } from "@/lib/catalogue/compare"
+import { compareOffer, comparePath, MAX_COMPARE_QUANTITY, parseCompareQuery, rankOffers, startQuantity } from "@/lib/catalogue/compare"
 import { storePath } from "@/lib/catalogue/store-query"
-import { getCatalogItem, listOffers } from "@/lib/catalogue/public-catalogue"
+import { getCatalogItem, listOffersOf } from "@/lib/catalogue/public-catalogue"
 import { STORE_SURFACE, STORE_WIDTH, StoreShell } from "@/components/storefront/StoreFrame"
 import { NoPhoto } from "@/components/storefront/StoreProductCard"
 import { OrderButton } from "@/components/storefront/StoreRequest"
@@ -49,18 +50,7 @@ async function CompareContent({ params, searchParams }: Props) {
 
     const t = (key: string, vars?: Record<string, string | number>) => storefrontT(lang, key, vars)
     const asked = parseCompareQuery(sp)
-    const offers = (await listOffers(item.id, asked.near)).map((o) => ({
-        id: o.publicProductId,
-        shop: o.shop,
-        priceTtc: Number(o.priceTtc),
-        priceHt: Number(o.price),
-        stock: o.stock,
-        minOrderQty: Math.max(1, o.minOrderQty ?? 1),
-        needsPriceReview: o.needsPriceReview,
-        distanceKm: o.shop.distanceKm,
-        travel: o.cost.travel,
-        deliveryFee: o.shop.deliversToGovernorate ? o.cost.deliveryFee : null,
-    }))
+    const offers = (await listOffersOf([item.id], asked.near)).map(compareOffer)
     const query = { near: asked.near, quantity: asked.quantity ?? startQuantity(offers) }
     const rows = rankOffers(offers, query)
     const best = rows[0]?.extra === 0 ? rows[0] : null
@@ -88,18 +78,17 @@ async function CompareContent({ params, searchParams }: Props) {
             : []
     )
     const signedIn = Boolean(session?.user?.id)
-    const signInHref = `/login?next=${encodeURIComponent(compareHref(slug, asked))}`
     const eyebrow = "text-[13px] font-semibold text-muted"
     const field = "h-[50px] w-full rounded-[14px] border-[1.5px] border-[#B9B4A4] bg-white px-4 text-base font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mint"
     const pill = "inline-flex min-h-[50px] items-center justify-center rounded-full border-[1.5px] border-ink px-6 text-[15px] font-bold hover:bg-white"
 
     return (
-        <StoreShell lang={lang} signedIn={signedIn} signInHref={signInHref}>
+        <StoreShell lang={lang} signedIn={signedIn} role={session?.user?.role}>
             <main className={`${STORE_WIDTH} flex flex-1 flex-col gap-10 pb-[72px] pt-7`}>
                 <nav aria-label={t("compare.breadcrumb")} className={`${eyebrow} -mb-4 flex flex-wrap gap-2.5`}>
                     <Link href="/search" className="hover:underline">{t("compare.search")}</Link>
                     <span aria-hidden="true">/</span>
-                    <Link href={`/search?category=${encodeURIComponent(item.category.slug)}`} className="hover:underline">{local(item.category)}</Link>
+                    <Link href={`/search?category=${encodeURIComponent(item.category.slug)}`} className="hover:underline">{categoryName(lang, item.category)}</Link>
                     <span aria-hidden="true">/</span>
                     <span aria-current="page" className="text-ink">{name}</span>
                 </nav>
@@ -178,6 +167,7 @@ async function CompareContent({ params, searchParams }: Props) {
                     </div>
                 ) : (
                     <ShopsWithMap
+                        lang={lang}
                         pins={pins}
                         buyer={near ? { latitude: near.latitude, longitude: near.longitude } : null}
                         texts={{ visit: t("compare.visit"), fit: t("map.fit"), buyer: near ? t("map.buyer", { place }) : "" }}
@@ -185,7 +175,7 @@ async function CompareContent({ params, searchParams }: Props) {
                         hint={near ? t("map.hint", { place }) : t("map.hintPlain")}
                         missing={pins.length < rows.length ? t("map.missing", { n: rows.length - pins.length }) : null}
                     >
-                        <section id="shops" aria-labelledby="shops-title" className="scroll-mt-6">
+                        <section id="shops" aria-labelledby="shops-title" className="scroll-mt-28">
                             <h2 id="shops-title" className="font-account-title text-[clamp(26px,2.6vw,32px)] font-bold tracking-[-0.02em]">{t(near ? "compare.title" : "compare.titlePlain")}</h2>
                             <p className="mb-8 mt-2 max-w-[80ch] text-[14.5px] leading-relaxed text-muted">{near ? t("compare.hint", { place }) : t("compare.hintPlain")}</p>
                             <ol className="flex flex-col gap-6">

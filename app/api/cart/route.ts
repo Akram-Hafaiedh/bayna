@@ -5,6 +5,8 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import type { RequestLine } from "@/lib/orders/request"
+import { deliveryFeesOf } from "@/lib/shops/delivery"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 
@@ -17,6 +19,8 @@ const PRODUCT_SELECT = {
     name: true,
     nameAr: true,
     unit: true,
+    images: true,
+    price: true,
     priceTtc: true,
     stock: true,
     minOrderQty: true,
@@ -25,8 +29,8 @@ const PRODUCT_SELECT = {
     deletedAt: true,
     shop: {
         select: {
-            id: true, publicShopId: true, name: true, status: true, deletedAt: true,
-            offersDelivery: true, deliveryFee: true, deliveryGovernorates: true,
+            id: true, publicShopId: true, name: true, address: true, city: true, status: true, deletedAt: true,
+            offersDelivery: true, deliveryFee: true, deliveryFees: true, deliveryGovernorates: true,
         },
     },
 } as const
@@ -44,7 +48,7 @@ async function cartOf(userId: string) {
 }
 
 function present(cart: Awaited<ReturnType<typeof cartOf>>) {
-    const lines = (cart?.lines ?? []).map((l) => {
+    const lines = (cart?.lines ?? []).map((l): RequestLine => {
         const p = l.product
         const buyable =
             p &&
@@ -59,13 +63,16 @@ function present(cart: Awaited<ReturnType<typeof cartOf>>) {
             name: p?.name ?? "Removed product",
             nameAr: p?.nameAr ?? null,
             unit: p?.unit ?? null,
+            image: p?.images[0] ?? null,
             shopName: p?.shop.name ?? null,
             shopPublicId: p?.shop.publicShopId ?? null,
-            offersDelivery: p?.shop.offersDelivery ?? false,
-            deliveryGovernorates: p?.shop.deliveryGovernorates ?? [],
-            deliveryFee: p?.shop.deliveryFee == null ? null : Number(p.shop.deliveryFee),
+            pickupAddress: p ? [p.shop.address, p.shop.city].filter(Boolean).join(", ") : null,
+            /** Governorate -> fee (0 = free); empty when the shop does not deliver */
+            deliveryFees: p ? deliveryFeesOf(p.shop) : {},
+            priceHt: p ? Number(p.price) : null,
             priceTtc: p ? Number(p.priceTtc) : null,
             stock: p?.stock ?? 0,
+            minOrderQty: Math.max(1, p?.minOrderQty ?? 1),
             quantity: l.quantity,
             buyable: buyable === true,
             unavailableReason: !p

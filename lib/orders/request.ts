@@ -1,0 +1,65 @@
+// lib/orders/request.ts
+// Pure logic of the "send your request" page: the cart split by shop, what stops a line from being ordered, and the sums.
+export type RequestLine = {
+    productId: string | null
+    name: string
+    nameAr: string | null
+    unit: string | null
+    image: string | null
+    shopName: string | null
+    shopPublicId: string | null
+    /** Where the buyer collects */
+    pickupAddress: string | null
+    /** Governorate -> fee (0 = free); empty when the shop does not deliver */
+    deliveryFees: Record<string, number>
+    priceHt: number | null
+    priceTtc: number | null
+    stock: number
+    minOrderQty: number
+    quantity: number
+    buyable: boolean
+    unavailableReason: string | null
+}
+
+export type RequestShop = { publicId: string; name: string; pickupAddress: string | null; deliveryFees: Record<string, number>; lines: RequestLine[] }
+export type Fulfilment = "PICKUP" | "DELIVERY"
+
+export function groupByShop(lines: readonly RequestLine[]): RequestShop[] {
+    const shops = new Map<string, RequestShop>()
+    for (const l of lines) {
+        const publicId = l.shopPublicId ?? ""
+        const shop = shops.get(publicId) ?? { publicId, name: l.shopName ?? "", pickupAddress: l.pickupAddress, deliveryFees: l.deliveryFees, lines: [] }
+        shop.lines.push(l)
+        shops.set(publicId, shop)
+    }
+    return [...shops.values()]
+}
+
+/** Why the shop could not sell this line as it is, or null. Stock and minimums can change after the product was added. */
+export function lineProblem(l: RequestLine): "gone" | "stock" | "min" | null {
+    if (!l.buyable) return "gone"
+    if (l.quantity > l.stock) return "stock"
+    if (l.quantity < l.minOrderQty) return "min"
+    return null
+}
+
+/** The fee to a governorate (0 = free), or null when the shop does not deliver there or none is chosen. */
+export const feeTo = (shop: RequestShop, governorate: string | null): number | null =>
+    governorate !== null && Object.hasOwn(shop.deliveryFees, governorate) ? shop.deliveryFees[governorate] : null
+
+const round = (n: number) => Math.round(n * 1000) / 1000
+
+export function requestTotals(shops: readonly RequestShop[], choice: Record<string, Fulfilment>, governorate: string | null) {
+    let ht = 0
+    let goods = 0
+    let delivery = 0
+    for (const s of shops) {
+        for (const l of s.lines) {
+            if (!l.buyable) continue
+            ht += (l.priceHt ?? 0) * l.quantity
+            goods += (l.priceTtc ?? 0) * l.quantity
+        }
+        if (choice[s.publicId] === "DELIVERY") delivery += feeTo(s, governorate) ?? 0
+    }
+    return { ht: round(ht), tax: round(goods - ht), delivery: round(delivery), total: round(goods + delivery) }
+}

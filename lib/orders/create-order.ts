@@ -7,6 +7,7 @@
 //   const order = await withAudit(actor, (tx) => createOrder(tx, userId, input))
 import type { Tx } from "@/lib/audit/run"
 import { computePrice, toMillimes, fromMillimes } from "@/lib/pricing/price-rules"
+import { deliveryFeeTo } from "@/lib/shops/delivery"
 import { findGovernorate } from "@/lib/shared/governorates"
 import { loadShopMembersWith } from "@/lib/access/members"
 import { notify, notifications, shopPublicIds } from "@/lib/notifications"
@@ -41,7 +42,7 @@ const PRODUCT_INCLUDE = {
         select: {
             id: true, publicShopId: true, name: true, phone: true, whatsapp: true,
             address: true, city: true, governorate: true, status: true, deletedAt: true,
-            offersDelivery: true, deliveryFee: true, deliveryGovernorates: true,
+            offersDelivery: true, deliveryFee: true, deliveryFees: true, deliveryGovernorates: true,
         },
     },
     taxes: {
@@ -74,6 +75,7 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
         if (p.shop.status !== "ACTIVE" || p.shop.deletedAt !== null) {
             throw new OrderError(`"${p.name}" is sold by a shop that is not open`, 409)
         }
+        if (p.minOrderQty !== null && line.quantity < p.minOrderQty) throw new OrderError(`"${p.name}" is sold from ${p.minOrderQty}`, 409)
         if (p.stock < line.quantity) throw new OrderError(`"${p.name}" has only ${p.stock} left`, 409)
     }
 
@@ -116,10 +118,11 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
                     const shop = lines[0].product.shop
                     const fulfilment: FulfilmentMethod =
                         input.fulfilment?.[shop.publicShopId] === "DELIVERY" ? "DELIVERY" : "PICKUP"
-                    if (fulfilment === "DELIVERY" && !(shop.offersDelivery && buyerGov && shop.deliveryGovernorates.includes(buyerGov))) {
+                    const deliveryFee = deliveryFeeTo(shop, buyerGov)
+                    if (fulfilment === "DELIVERY" && deliveryFee === null) {
                         throw new OrderError(`${shop.name} does not deliver to ${buyerGov ?? "your area"}`, 400)
                     }
-                    const fee = fulfilment === "DELIVERY" ? Number(shop.deliveryFee ?? 0) : 0
+                    const fee = fulfilment === "DELIVERY" ? (deliveryFee ?? 0) : 0
                     const pickupAddress = [shop.address, shop.city].filter(Boolean).join(", ") || null
 
                     // Price each line with the taxes it carried at checkout
@@ -210,11 +213,11 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
         const recipients = members.get(s.shopId) ?? []
         if (recipients.length && shopPublic) {
             await notify(tx, recipients, notifications.orderReceived({
-                shop: shopPublic, order: order.publicOrderId,
+                shop: shopPublic, order: order.publicOrderId, number: order.orderNumber,
             }))
         }
     }
-    await notify(tx, buyerId, notifications.orderPlaced({ order: order.publicOrderId, total: totalTtc.toFixed(3) }))
+    await notify(tx, buyerId, notifications.orderPlaced({ order: order.publicOrderId, number: order.orderNumber, total: totalTtc.toFixed(3) }))
 
     return tx.order.findUniqueOrThrow({ where: { id: order.id }, select: { publicOrderId: true } })
 }

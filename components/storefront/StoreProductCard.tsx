@@ -25,7 +25,12 @@ export function NoPhoto() {
     )
 }
 
-export default function StoreProductCard({ product: p, lang }: { product: StoreProduct; lang: AuthLocale }) {
+export default function StoreProductCard({ product: p, lang, children }: {
+    product: StoreProduct
+    lang: AuthLocale
+    /** Which shop sells it, where the page mixes shops */
+    children?: React.ReactNode
+}) {
     const t = (key: string, vars?: Record<string, string | number>) => storefrontT(lang, key, vars)
     const name = lang === "ar" ? (p.nameAr ?? p.name) : p.name
     const level = stockLevel(p.stock)
@@ -49,6 +54,7 @@ export default function StoreProductCard({ product: p, lang }: { product: StoreP
                 <p className="mt-1 text-[13.5px] text-muted">
                     {[p.brand, t("product.per", { unit: t(`unit.${p.unit}`) })].filter(Boolean).join(" · ")}
                 </p>
+                {children}
                 <div dir="ltr" className="mt-3 rtl:text-right">
                     <p className="flex flex-wrap items-baseline gap-1.5 rtl:justify-end">
                         <span className="font-account-title text-[26px] font-bold leading-none tracking-[-0.02em]">

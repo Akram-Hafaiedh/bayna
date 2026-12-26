@@ -7,6 +7,7 @@ import { notFound } from "next/navigation"
 import { connection } from "next/server"
 import { auth } from "@/auth"
 import { getAuthLocale } from "@/lib/i18n/server-locale"
+import { categoryName } from "@/lib/i18n/categories"
 import { storefrontT } from "@/lib/i18n/storefront"
 import { getStore, listStoreProducts } from "@/lib/catalogue/store"
 import { parseStoreQuery, STORE_SORTS, storeHref, storePath } from "@/lib/catalogue/store-query"
@@ -47,16 +48,15 @@ async function StoreContent({ params, searchParams }: Props) {
     const query = parseStoreQuery(sp)
     const list = await listStoreProducts(store.id, query)
     const signedIn = Boolean(session?.user?.id)
-    const signInHref = `/login?next=${encodeURIComponent(storeHref(publicShopId, query, { page: query.page }))}`
     const chips = [
         { slug: null, label: `${t("list.all")} · ${list.all}` },
-        ...list.categories.map((c) => ({ slug: c.slug, label: lang === "ar" ? (c.nameAr ?? c.name) : c.name })),
+        ...list.categories.map((c) => ({ slug: c.slug, label: categoryName(lang, c) })),
     ]
     const field = "h-[46px] rounded-[14px] border-[1.5px] border-[#B9B4A4] bg-white px-4 text-[15px] font-semibold text-ink placeholder:font-medium placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-mint"
     const pill = "inline-flex h-11 items-center rounded-full border-[1.5px] border-ink px-[18px] text-[14.5px] font-bold hover:bg-white"
 
     return (
-        <StoreShell lang={lang} signedIn={signedIn} signInHref={signInHref}>
+        <StoreShell lang={lang} signedIn={signedIn} role={session?.user?.role}>
             <StoreHero store={store} lang={lang} />
 
             <main className={`${STORE_WIDTH} flex flex-1 flex-col gap-6 pb-[72px] pt-[26px]`}>
