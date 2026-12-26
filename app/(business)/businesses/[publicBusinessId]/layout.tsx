@@ -28,7 +28,7 @@ export default function BusinessLayout({
     params: Params
 }) {
     return (
-        <div className={`${manrope.variable} ${plexMono.variable} font-account [--font-mono:var(--font-account-plex-mono)] min-h-screen bg-[#F1EEE5]`}>
+        <div className={`${manrope.variable} ${plexMono.variable} font-account [--font-geist-mono:var(--font-account-plex-mono)] min-h-screen bg-[#F1EEE5]`}>
             <Suspense
                 fallback={
                     <div className="flex h-screen flex-col overflow-hidden min-[720px]:flex-row">
