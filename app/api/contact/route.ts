@@ -19,7 +19,7 @@ export async function POST(req: Request) {
         if (!parsed.ok) {
             // A robot gets the same answer as a person, so it learns nothing
             if ("spam" in parsed) return NextResponse.json({ message: "Thank you, your message was sent." }, { status: 201 })
-            return NextResponse.json({ error: parsed.error }, { status: 400 })
+            return NextResponse.json({ error: parsed.error, field: parsed.field }, { status: 400 })
         }
         const input = parsed.value
 

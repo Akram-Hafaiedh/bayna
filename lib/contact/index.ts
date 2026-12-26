@@ -24,7 +24,8 @@ export type ContactInput = { name: string; email: string; topic: ContactTopicVal
 
 export type ParsedContact =
     | { ok: true; value: ContactInput }
-    | { ok: false; error: string }
+    /** `field` is what is wrong, so the page can say it in the visitor's language */
+    | { ok: false; error: string; field: "name" | "email" | "topic" | "message" }
     /** The hidden field was filled in: a robot. The route answers as if it worked and stores nothing. */
     | { ok: false; spam: true }
 
@@ -40,18 +41,18 @@ export function parseContactInput(body: unknown): ParsedContact {
     if (typeof b.website === "string" && b.website.trim() !== "") return { ok: false, spam: true }
 
     const name = typeof b.name === "string" ? b.name.trim().replace(/\s+/g, " ") : ""
-    if (name.length < 2) return { ok: false, error: "Tell us your name" }
-    if (name.length > NAME_MAX) return { ok: false, error: `The name is too long (${NAME_MAX} characters at most)` }
+    if (name.length < 2) return { ok: false, error: "Tell us your name", field: "name" }
+    if (name.length > NAME_MAX) return { ok: false, error: `The name is too long (${NAME_MAX} characters at most)`, field: "name" }
 
     const email = parseEmail(b.email)
-    if (!email.ok) return { ok: false, error: email.error }
+    if (!email.ok) return { ok: false, error: email.error, field: "email" }
 
     const topic = CONTACT_TOPICS.find((t) => t.value === b.topic)
-    if (!topic) return { ok: false, error: "Choose what your message is about" }
+    if (!topic) return { ok: false, error: "Choose what your message is about", field: "topic" }
 
     const message = typeof b.message === "string" ? tidyMessage(b.message) : ""
-    if (message.length < MESSAGE_MIN) return { ok: false, error: `Write a little more (at least ${MESSAGE_MIN} characters)` }
-    if (message.length > MESSAGE_MAX) return { ok: false, error: `The message is too long (${MESSAGE_MAX} characters at most)` }
+    if (message.length < MESSAGE_MIN) return { ok: false, error: `Write a little more (at least ${MESSAGE_MIN} characters)`, field: "message" }
+    if (message.length > MESSAGE_MAX) return { ok: false, error: `The message is too long (${MESSAGE_MAX} characters at most)`, field: "message" }
 
     return { ok: true, value: { name, email: email.value, topic: topic.value, message } }
 }
