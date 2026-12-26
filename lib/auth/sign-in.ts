@@ -6,8 +6,10 @@
 //   2. Unknown email, no password, or wrong password: null (the same answer for all three) and the try is counted.
 //   3. Right password, but the account is suspended or banned: refused with a code. Saying why is safe here,
 //      because the password was right, so it does not reveal that an email has an account.
-//   4. Right password on an account waiting to be deleted: the deletion is cancelled and the person is in.
-//   5. Otherwise: in, and the per-email counter is cleared.
+//   4. Two-step verification is on: a code from the app or a recovery code is needed too (`secondFactor`). Without one the
+//      page is told to ask; a wrong one counts as a failed try.
+//   5. Right password on an account waiting to be deleted: the deletion is cancelled and the person is in.
+//   6. Otherwise: in, and the per-email counter is cleared.
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { normalizeEmail } from "@/lib/auth/email-input"
@@ -16,6 +18,8 @@ import { signInCancelsDeletion } from "@/lib/users/account-deletion"
 import { withAudit, logActivity } from "@/lib/audit/run"
 import { notify, notifications } from "@/lib/notifications"
 import { RATE, RATE_LIMITED_CODE, checkRateLimits, clearRateLimit, clientIp, recordRateLimits } from "@/lib/rate-limit"
+import { TWO_FACTOR_REQUIRED, TWO_FACTOR_WRONG } from "@/lib/auth/two-factor-codes"
+import { twoFactorState, takeSecondFactor } from "@/lib/auth/two-factor-actions"
 import type { Role } from "@/app/generated/prisma/enums"
 
 /** A sign-in refused on purpose. `code` is what the login page turns into a message (lib/users/user-status.ts, lib/rate-limit). */
@@ -71,6 +75,21 @@ export async function authorizeCredentials(
     // does not reveal that the email has an account.
     const blocked = signInBlockFor(user.status)
     if (blocked) throw new SignInRefused(blocked.code)
+
+    if ((await twoFactorState(user.id)).enabled) {
+        const code = String(credentials.secondFactor ?? "").trim()
+        if (!code) throw new SignInRefused(TWO_FACTOR_REQUIRED)
+        const second = await takeSecondFactor(prisma, user.id, code)
+        if (!second.ok) {
+            await recordRateLimits(attempt)
+            throw new SignInRefused(TWO_FACTOR_WRONG)
+        }
+        if (second.recovery) {
+            await withAudit({ actorId: user.id, actorName: user.name ?? user.email, source: "WEB" as const }, (tx) =>
+                notify(tx, user.id, notifications.recoveryCodeUsed({ left: second.left }))
+            )
+        }
+    }
 
     // Signing in during the grace period cancels the deletion the person asked for
     if (signInCancelsDeletion(user.status)) {

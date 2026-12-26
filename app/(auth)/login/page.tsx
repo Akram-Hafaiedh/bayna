@@ -1,13 +1,15 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { readAuthReturn } from "@/lib/auth/auth-return"
 import { messageForSignInCode } from "@/lib/users/user-status"
+import { TWO_FACTOR_REQUIRED, TWO_FACTOR_WRONG } from "@/lib/auth/two-factor-codes"
 import { messageForRateLimitCode } from "@/lib/rate-limit/policies"
 import { AuthTitle, FieldLabel, FacebookButton, GoogleButton, accountInputClass } from "@/components/auth/ui"
+import LogoLoader from "@/components/LogoLoader"
 import { pickClass } from "@/components/account/PickButton"
 import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
@@ -19,6 +21,17 @@ export default function LoginPage() {
     const [keepSignedIn, setKeepSignedIn] = useState(true)
     const [error, setError] = useState("")
     const [loading, setLoading] = useState(false)
+    const [leaving, setLeaving] = useState(false) // signed in, the next page is on its way
+    // Next.js keeps this page in memory after it is left: coming back must show the form, not the loader
+    useLayoutEffect(() => () => setLeaving(false), [])
+    // After the right password on an account with two-step verification: which code we ask for
+    const [step, setStep] = useState<"password" | "app" | "recovery">("password")
+    const [code, setCode] = useState("")
+    const codeRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        if (step !== "password") codeRef.current?.focus()
+    }, [step])
 
     // An invitation link brings the address it was sent to
     useEffect(() => {
@@ -36,6 +49,7 @@ export default function LoginPage() {
         const result = await signIn("credentials", {
             email,
             password,
+            secondFactor: step === "password" ? "" : code,
             redirect: false,
         })
 
@@ -44,13 +58,76 @@ export default function LoginPage() {
         if (result?.error) {
             // A suspended or closed account says so (only after the right password); anything else is generic
             const code = (result as { code?: unknown }).code
-            setError(messageForSignInCode(code) ?? messageForRateLimitCode(code) ?? "Invalid email or password")
+            if (code === TWO_FACTOR_REQUIRED) {
+                setStep("app")
+                return
+            }
+            if (code === TWO_FACTOR_WRONG) {
+                setCode("")
+                codeRef.current?.focus()
+            }
+            setError(code === TWO_FACTOR_WRONG ? t("login.wrongCode") : messageForSignInCode(code) ?? messageForRateLimitCode(code) ?? t("login.wrong"))
             return
         }
 
+        setLeaving(true)
         // Come back to where they were going (for example an invitation link), else home
         router.push(readAuthReturn(window.location.search).next ?? "/")
         router.refresh()
+    }
+
+    function goTo(next: "password" | "app" | "recovery") {
+        setCode("")
+        setError("")
+        setStep(next)
+    }
+
+    const problem = error && (
+        <div role="alert" className="mb-4 rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
+            {error}
+        </div>
+    )
+
+    if (leaving) return <LogoLoader cover message="signingIn" />
+
+    if (step !== "password") {
+        const app = step === "app"
+        return (
+            <div>
+                <AuthTitle title={t("login.codeTitle")} subtitle={t(app ? "login.codeSubtitle" : "login.recoverySubtitle")} />
+                <form onSubmit={handleSubmit}>
+                    <div className="mb-[18px]">
+                        <FieldLabel htmlFor="code">{t(app ? "login.code" : "login.recoveryCode")}</FieldLabel>
+                        <input
+                            ref={codeRef}
+                            id="code"
+                            type="text"
+                            required
+                            dir="ltr"
+                            autoComplete="one-time-code"
+                            inputMode={app ? "numeric" : "text"}
+                            maxLength={app ? 7 : 20}
+                            placeholder={app ? "123456" : "XXXX-XXXX-XXXX"}
+                            className={`${accountInputClass} font-account-mono tracking-[0.12em]`}
+                            value={code}
+                            onChange={(e) => setCode(e.target.value)}
+                        />
+                    </div>
+                    {problem}
+                    <button type="submit" disabled={loading} className={pickClass("main", "w-full")}>
+                        {loading ? t("login.signingIn") : t("login.verify")}
+                    </button>
+                </form>
+                <div className="mt-6 flex flex-col items-center gap-3 text-[14.5px] font-bold text-[#0E4F57]">
+                    <button type="button" onClick={() => goTo(app ? "recovery" : "app")} className="hover:underline">
+                        {t(app ? "login.useRecovery" : "login.useApp")}
+                    </button>
+                    <button type="button" onClick={() => goTo("password")} className="hover:underline">
+                        {t("login.back")}
+                    </button>
+                </div>
+            </div>
+        )
     }
 
     return (
@@ -102,11 +179,7 @@ export default function LoginPage() {
                     {t("login.keepSignedIn")}
                 </label>
 
-                {error && (
-                    <div role="alert" className="mb-4 rounded-[18px] border border-[#F0C4C0] bg-[#FCE8E6] px-4 py-3 text-sm text-[#A3231B]">
-                        {error}
-                    </div>
-                )}
+                {problem}
 
                 <button type="submit" disabled={loading} className={pickClass("main", "w-full")}>
                     {loading ? t("login.signingIn") : t("login.signIn")}

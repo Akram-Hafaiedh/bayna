@@ -1,7 +1,9 @@
 // auth.ts
 import NextAuth, { CredentialsSignin } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
+import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
+import { deviceLabel } from "@/lib/users/device-label"
 import { SignInRefused, authorizeCredentials } from "@/lib/auth/sign-in"
 import { shouldTouchActivity } from "@/lib/users/session-activity"
 import { endViewsOnSignOut, resolveImpersonation } from "@/lib/admin/impersonation-session"
@@ -26,6 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             credentials: {
                 email: { label: "Email", type: "email" },
                 password: { label: "Password", type: "password" },
+                secondFactor: { label: "Code", type: "text" },
             },
             async authorize(credentials, request) {
                 // The rules live in lib/auth/sign-in.ts (tested there); here a refusal becomes the code the login page reads
@@ -46,10 +49,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 token.role = (user as { role?: Role }).role
 
                 try {
+                    // Which device this is, for "Where you are signed in"
+                    const h = await headers()
+                    const userAgent = h.get("user-agent")?.slice(0, 400) ?? null
                     const loginSession = await prisma.loginSession.create({
                         data: {
                             userId: user.id as string,
-                            deviceLabel: "Web browser",
+                            deviceLabel: deviceLabel(userAgent),
+                            userAgent,
+                            ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || null,
                         },
                     })
                     token.loginSessionId = loginSession.id
@@ -68,7 +76,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 try {
                     const dbUser = await prisma.user.findUnique({
                         where: { id: token.id as string },
-                        select: { role: true, name: true, status: true },
+                        select: { role: true, name: true, status: true, image: true },
                     })
                     // An account the platform team suspended is signed out on its next request
                     if (dbUser && dbUser.status !== "ACTIVE") {
@@ -78,7 +86,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                         token.role = dbUser.role
                     }
                     // The name shown in the menu follows the profile page (the token keeps the one from sign-in otherwise)
-                    if (dbUser) token.name = dbUser.name
+                    if (dbUser) {
+                        token.name = dbUser.name
+                        token.picture = dbUser.image
+                    }
                 } catch {
                     // ignore
                 }
@@ -143,6 +154,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                             session.user.id = viewing.target.id
                             session.user.role = viewing.target.role as Role
                             session.user.name = viewing.target.name
+                            session.user.image = null
                             session.user.email = viewing.target.email
                             session.impersonation = viewing.view
                         }

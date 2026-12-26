@@ -122,6 +122,8 @@ model User {
   // Permissions come from these, never from User.role (which only decides which dashboard opens).
   accessAssignments AccessAssignment[]
   notifications     Notification[]
+  twoFactor         UserTwoFactor?
+  photo             UserPhoto?
   // Messages this person sent from the Contact page while signed in
   contactMessages   ContactMessage[]
 
@@ -595,6 +597,36 @@ model PasswordResetToken {
   @@index([email])
 }
 
+// Two-step verification with an authenticator app (lib/auth/two-factor.ts). No enabledAt = started, not confirmed yet.
+model UserTwoFactor {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret         String // encrypted, never the plain secret
+  enabledAt      DateTime?
+  lastUsedStep   Int       @default(0) // a code works once: its 30-second step must be newer than this
+  recoveryHashes String[]  @default([]) // one per unused recovery code
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+}
+
+// A person's photo: one small JPEG, resized in the browser. User.image is the address it is served from.
+model UserPhoto {
+  id            String @id @default(cuid())
+  publicPhotoId String @unique @default(cuid()) // new at every upload, so browsers can keep a photo for good
+  userId        String @unique
+  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data          Bytes
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+}
+
 model LoginSession {
   id     String @id @default(cuid())
   userId String
@@ -784,6 +816,8 @@ model Notification {
   title  String
   body   String?
   href   String? // where the notification leads, a path inside the app
+  // What it is about, so it is shown in the reader's language (lib/i18n/notifications.ts); null on older rows
+  data   Json?
   readAt DateTime?
 
   createdAt   DateTime @default(now())

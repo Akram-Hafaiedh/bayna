@@ -24,6 +24,8 @@ export const RATE = {
     resetIp: { name: "reset:ip", limit: 10, windowMs: 15 * MINUTE },
     /** "View as", per staff member (wrong passwords only): the password is asked again before opening someone's account. */
     viewAsPassword: { name: "viewas:password", limit: 5, windowMs: 15 * MINUTE },
+    /** Two-step verification settings, per person (wrong password or code only). At sign-in a wrong code counts as a failed sign-in. */
+    twoFactorUser: { name: "twofactor:user", limit: 8, windowMs: 15 * MINUTE },
 } as const satisfies Record<string, RatePolicy>
 
 export const RATE_LIMITED_CODE = "too_many_attempts"
