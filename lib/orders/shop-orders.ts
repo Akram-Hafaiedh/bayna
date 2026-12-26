@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { timeAgo } from "@/lib/shared/time-ago"
 import { orderNumberOf, periodStart, statusesOfTab, type OrderFilters } from "./order-filters"
-import type { OrderShopStatusValue } from "./order-status"
+import { shownStatus, type OrderShopStatusValue } from "./order-status"
 
 export type OrderRow = {
     id: string
@@ -23,7 +23,7 @@ export type OrderRow = {
 }
 
 const isLapsed = (s: { status: OrderShopStatusValue; expiresAt: Date | null }, now: Date) =>
-    s.status === "REQUESTED" && s.expiresAt !== null && s.expiresAt < now
+    s.status !== shownStatus(s.status, s.expiresAt, now)
 
 export async function listShopOrders(shopId: string, f: OrderFilters) {
     const now = new Date()

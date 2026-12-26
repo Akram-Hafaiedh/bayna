@@ -5,6 +5,7 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
+import { countedParts, deriveOrderStatus, shownStatus } from "@/lib/orders/order-status"
 import { createOrder, OrderError, type CheckoutInput } from "@/lib/orders/create-order"
 
 const unauthorized = () => NextResponse.json({ error: "Sign in to order" }, { status: 401 })
@@ -20,19 +21,25 @@ export async function GET() {
             orderBy: { createdAt: "desc" },
             take: 50,
             select: {
-                publicOrderId: true, orderNumber: true, status: true, totalTtc: true, createdAt: true,
-                shops: { select: { status: true, shopName: true } },
+                publicOrderId: true, orderNumber: true, createdAt: true,
+                shops: { orderBy: { createdAt: "asc" }, select: { status: true, expiresAt: true, shopName: true, subtotalHt: true, totalTtc: true, _count: { select: { items: true } } } },
             },
         })
+        const now = new Date()
         return NextResponse.json({
-            orders: orders.map((o) => ({
-                id: o.publicOrderId,
-                number: o.orderNumber,
-                status: o.status,
-                totalTtc: Number(o.totalTtc),
-                createdAt: o.createdAt,
-                shops: o.shops.map((s) => ({ name: s.shopName, status: s.status })),
-            })),
+            orders: orders.map((o) => {
+                const counted = countedParts(o.shops, (s) => shownStatus(s.status, s.expiresAt, now))
+                return {
+                    id: o.publicOrderId,
+                    number: o.orderNumber,
+                    status: deriveOrderStatus(o.shops.map((s) => shownStatus(s.status, s.expiresAt, now))),
+                    items: o.shops.reduce((n, s) => n + s._count.items, 0),
+                    subtotalHt: counted.reduce((sum, s) => sum + Number(s.subtotalHt), 0),
+                    totalTtc: counted.reduce((sum, s) => sum + Number(s.totalTtc), 0),
+                    createdAt: o.createdAt,
+                    shops: o.shops.map((s) => ({ name: s.shopName })),
+                }
+            }),
         })
     } catch (error) {
         console.error("List orders error:", error)

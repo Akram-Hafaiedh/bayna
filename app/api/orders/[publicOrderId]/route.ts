@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { withAudit } from "@/lib/audit/run";
 import { actorFromSession, requestMeta } from "@/lib/audit/actor";
 import { applyOrderMove, actionsFor } from "@/lib/orders/order-actions";
+import { deriveOrderStatus, shownStatus } from "@/lib/orders/order-status";
 import { OrderError } from "@/lib/orders/create-order";
 
 const unauthorized = () => NextResponse.json({ error: "Sign in to see your orders" }, { status: 401 });
@@ -21,6 +22,7 @@ async function ownOrder(publicOrderId: string, userId: string) {
             shops: {
                 orderBy: { createdAt: "asc" },
                 include: {
+                    shop: { select: { publicShopId: true, status: true, deletedAt: true } },
                     items: { orderBy: { createdAt: "asc" }, include: { taxes: { orderBy: { sortOrder: "asc" } } } },
                     history: {
                         where: { customerVisible: true },
@@ -34,10 +36,12 @@ async function ownOrder(publicOrderId: string, userId: string) {
 }
 
 function present(order: NonNullable<Awaited<ReturnType<typeof ownOrder>>>) {
+    const now = new Date();
+    const shown = order.shops.map((s) => shownStatus(s.status, s.expiresAt, now));
     return {
         id: order.publicOrderId,
         number: order.orderNumber,
-        status: order.status,
+        status: deriveOrderStatus(shown),
         buyerName: order.buyerName,
         buyerPhone: order.buyerPhone,
         buyerNote: order.buyerNote,
@@ -49,12 +53,14 @@ function present(order: NonNullable<Awaited<ReturnType<typeof ownOrder>>>) {
         deliveryFee: Number(order.deliveryFee),
         totalTtc: Number(order.totalTtc),
         createdAt: order.createdAt,
-        shops: order.shops.map((s) => ({
+        shops: order.shops.map((s, n) => ({
             id: s.publicOrderShopId,
             shopName: s.shopName,
+            /** Null once the shop has no public page */
+            shopPublicId: s.shop.status === "ACTIVE" && s.shop.deletedAt === null ? s.shop.publicShopId : null,
             shopPhone: s.shopPhone,
             pickupAddress: s.pickupAddress,
-            status: s.status,
+            status: shown[n],
             fulfilment: s.fulfilment,
             subtotalHt: Number(s.subtotalHt),
             taxTotal: Number(s.taxTotal),
@@ -66,19 +72,19 @@ function present(order: NonNullable<Awaited<ReturnType<typeof ownOrder>>>) {
                 sku: i.sku,
                 unit: i.unit,
                 quantity: i.quantity,
+                unitPriceHt: Number(i.unitPriceHt),
+                lineSubtotalHt: Number(i.lineSubtotalHt),
                 unitPriceTtc: Number(i.unitPriceTtc),
                 lineTotalTtc: Number(i.lineTotalTtc),
                 taxes: i.taxes.map((t) => ({ name: t.name, amount: Number(t.amount) })),
             })),
-            history: s.history.map((h) => ({
-                from: h.fromStatus,
-                to: h.toStatus,
-                actor: h.actor,
-                note: h.note,
-                at: h.createdAt,
-            })),
+            history: [
+                ...s.history.map((h) => ({ from: h.fromStatus, to: h.toStatus, actor: h.actor, note: h.note, at: h.createdAt })),
+                // Not written down yet, but the time to answer has passed
+                ...(shown[n] !== s.status ? [{ from: s.status, to: shown[n], actor: "SYSTEM", note: null, at: s.expiresAt }] : []),
+            ],
             // What the buyer may still do with this slice
-            actions: actionsFor(s.status, "BUYER").map((m) => m.action),
+            actions: actionsFor(shown[n], "BUYER").map((m) => m.action),
         })),
     };
 }

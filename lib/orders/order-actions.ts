@@ -9,6 +9,7 @@ import { applyMovement, ensureDefaultWarehouse, StockError } from "@/lib/invento
 import { actionsFor, deriveOrderStatus, moveFor, type OrderAction, type OrderActorValue, type OrderShopStatusValue } from "./order-status"
 import { OrderError } from "./create-order"
 import { notify, notifications } from "@/lib/notifications"
+import { loadShopMembersWith } from "@/lib/access/members"
 
 export { actionsFor }
 export type { OrderAction, OrderActorValue }
@@ -32,7 +33,7 @@ export async function applyOrderMove(
     const slice = await tx.orderShop.findUnique({
         where: { id: a.orderShopId },
         include: {
-            order: { select: { id: true, publicOrderId: true, buyerId: true } },
+            order: { select: { id: true, publicOrderId: true, orderNumber: true, buyerId: true } },
             shop: { select: { id: true, publicShopId: true, name: true } },
             items: { select: { id: true, productId: true, productName: true, quantity: true } },
         },
@@ -110,7 +111,13 @@ export async function applyOrderMove(
             : move.to === "READY" ? notifications.orderReady
             : move.to === "COMPLETED" ? notifications.orderCompleted
             : null
-        if (msg) await notify(tx, slice.order.buyerId, msg({ order: slice.order.publicOrderId, shop: slice.shop.name }))
+        if (msg) await notify(tx, slice.order.buyerId, msg({ order: slice.order.publicOrderId, number: slice.order.orderNumber, shop: slice.shop.name }))
+    }
+
+    // Tell the shop when the buyer pulls out, so nobody prepares an order that is gone
+    if (a.actor === "BUYER" && move.to === "CANCELLED") {
+        const members = await loadShopMembersWith(tx, [slice.shopId], "order.request.accept")
+        await notify(tx, members.get(slice.shopId) ?? [], notifications.orderCancelled({ shop: slice.shop.publicShopId, number: slice.order.orderNumber }))
     }
 
     return slice

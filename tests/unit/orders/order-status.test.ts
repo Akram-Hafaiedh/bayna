@@ -4,7 +4,7 @@ import { test } from "vitest"
 import assert from "node:assert/strict"
 import {
     ORDER_ACTORS, ORDER_MOVES, ORDER_SHOP_STATUSES, ORDER_SHOP_STATUS_LABEL, ORDER_SHOP_STATUS_TONE, ORDER_STATUSES,
-    ORDER_STATUS_LABEL, ORDER_STATUS_TONE, STOCK_HELD_STATUSES, TERMINAL_SHOP_STATUSES, actionsFor, countSlices,
+    ORDER_STATUS_LABEL, ORDER_STATUS_TONE, STOCK_HELD_STATUSES, TERMINAL_SHOP_STATUSES, actionsFor, countSlices, countedParts,
     deriveOrderStatus, isOrderShopStatus, moveFor, type OrderShopStatusValue,
 } from "@/lib/orders/order-status"
 
@@ -115,4 +115,13 @@ test("deriveOrderStatus needs at least one slice", () => {
 test("countSlices: 2 of 3 shops accepted", () => {
     assert.deepEqual(countSlices(["ACCEPTED", "READY", "REQUESTED"]), { total: 3, answered: 2, accepted: 2, refused: 0 })
     assert.deepEqual(countSlices(["ACCEPTED", "DECLINED", "EXPIRED"]), { total: 3, answered: 3, accepted: 1, refused: 2 })
+})
+
+test("an order's total leaves out the parts that will not be delivered", () => {
+    const part = (status: OrderShopStatusValue, total: number) => ({ status, total })
+    const total = (parts: { status: OrderShopStatusValue; total: number }[]) => countedParts(parts, (p) => p.status).reduce((sum, p) => sum + p.total, 0)
+    assert.equal(total([part("ACCEPTED", 182), part("CANCELLED", 215)]), 182)
+    assert.equal(total([part("REQUESTED", 182), part("COMPLETED", 215)]), 397)
+    // Nothing left: the order keeps the total it was sent with
+    assert.equal(total([part("DECLINED", 182), part("EXPIRED", 215)]), 397)
 })

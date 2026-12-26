@@ -78,6 +78,27 @@ export const isOrderShopStatus = (v: unknown): v is OrderShopStatusValue =>
 export const TERMINAL_SHOP_STATUSES = ["CANCELLED", "DECLINED", "EXPIRED"] as const satisfies readonly OrderShopStatusValue[]
 export const isDeadSlice = (s: OrderShopStatusValue) => (TERMINAL_SHOP_STATUSES as readonly string[]).includes(s)
 
+/**
+ * The status to show. A request the shop did not answer in time stays REQUESTED in the database until someone
+ * acts on it (order-actions.ts), but for the people looking at it, it is over.
+ */
+export function shownStatus(status: OrderShopStatusValue, expiresAt: Date | null, now: Date): OrderShopStatusValue {
+    return status === "REQUESTED" && expiresAt !== null && expiresAt < now ? "EXPIRED" : status
+}
+
+/** The parts an order's total is made of: a cancelled, declined or unanswered part is not paid for. When every part is dead, all of them. */
+export function countedParts<T>(parts: T[], statusOf: (part: T) => OrderShopStatusValue): T[] {
+    const live = parts.filter((p) => !isDeadSlice(statusOf(p)))
+    return live.length > 0 ? live : parts
+}
+
+/** What normally still has to happen to a slice, for the buyer's progress list. "Preparing" is optional for shops. */
+export function stepsAhead(status: OrderShopStatusValue): OrderShopStatusValue[] {
+    if (status === "REQUESTED") return ["ACCEPTED", "READY", "COMPLETED"]
+    if (status === "ACCEPTED" || status === "PREPARING") return ["READY", "COMPLETED"]
+    return status === "READY" ? ["COMPLETED"] : []
+}
+
 // Statuses in which the slice holds stock taken from a warehouse.
 export const STOCK_HELD_STATUSES = ["ACCEPTED", "PREPARING", "READY"] as const satisfies readonly OrderShopStatusValue[]
 
