@@ -15,7 +15,7 @@ const STOCK: Record<StockLevel, string> = {
 }
 
 /** Shown until shops can add photos: the overlap of the Bayna mark, drawn quietly. */
-function NoPhoto() {
+export function NoPhoto() {
     return (
         <svg viewBox="0 0 240 160" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <rect width="240" height="160" fill="#E8E4D8" />

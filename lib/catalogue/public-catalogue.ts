@@ -3,6 +3,7 @@
 // Everything here only shows what a buyer could actually order: ACTIVE products of ACTIVE shops,
 // not deleted, price confirmed (needsPriceReview products are flagged and cannot be ordered).
 // Server-only (imports prisma); the pure helpers it uses live in landed-cost.ts.
+import { cache } from "react"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@/app/generated/prisma/client"
 import { findGovernorate } from "@/lib/shared/governorates"
@@ -136,6 +137,8 @@ export type PublicOffer = {
     nameAr: string | null
     brand: string | null
     unit: string
+    /** Before tax */
+    price: string
     priceTtc: string
     stock: number
     needsPriceReview: boolean
@@ -147,6 +150,8 @@ export type PublicOffer = {
         name: string
         city: string
         governorate: string | null
+        /** The shop's pin on the map */
+        point: LatLng | null
         distanceKm: number | null
         offersDelivery: boolean
         deliversToGovernorate: boolean | null
@@ -177,6 +182,7 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
         nameAr: p.nameAr,
         brand: p.brand,
         unit: p.unit,
+        price: p.price.toString(),
         priceTtc: p.priceTtc.toString(),
         stock: p.stock,
         needsPriceReview: p.needsPriceReview,
@@ -188,6 +194,7 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
             name: p.shop.name,
             city: p.shop.city,
             governorate: p.shop.governorate,
+            point: p.shop.latitude !== null && p.shop.longitude !== null ? { latitude: p.shop.latitude, longitude: p.shop.longitude } : null,
             distanceKm: distance == null ? null : Math.round(distance * 10) / 10,
             offersDelivery: p.shop.offersDelivery,
             deliversToGovernorate:
@@ -242,33 +249,25 @@ export async function searchProducts(s: PublicSearch): Promise<SearchPage> {
     return { offers, total, categories }
 }
 
-export type ComparePage = {
-    item: { slug: string; name: string; nameAr: string | null; brand: string | null; unit: string; description: string | null }
-    offers: PublicOffer[]
-}
-
-/** Every buyable offer of one catalogue item, cheapest landed cost first when the buyer's governorate is known. */
-export async function compareOffers(slug: string, nearName_: string | null): Promise<ComparePage | null> {
-    const item = await prisma.catalogItem.findFirst({
+/** A live catalogue item. Cached for the request: the page and its title both ask. */
+export const getCatalogItem = cache((slug: string) =>
+    prisma.catalogItem.findFirst({
         where: { slug, isActive: true, deletedAt: null },
-        select: { id: true, slug: true, name: true, nameAr: true, brand: true, unit: true, description: true },
+        select: {
+            id: true, slug: true, name: true, nameAr: true, brand: true, unit: true, description: true, images: true,
+            category: { select: { slug: true, name: true, nameAr: true } },
+        },
     })
-    if (!item) return null
+)
 
-    const near = buyerPlace(nearName_)
+/** Every offer of one catalogue item in a live shop. Which is cheapest for the buyer is decided in compare.ts. */
+export async function listOffers(catalogItemId: string, nearName: string | null): Promise<PublicOffer[]> {
+    const near = buyerPlace(nearName)
     const rows = await prisma.product.findMany({
-        where: { ...buyableWhere(), catalogItemId: item.id },
+        where: { ...buyableWhere(), catalogItemId },
         include: INCLUDE,
         orderBy: [{ priceTtc: "asc" }, { id: "asc" }],
         take: 100,
     })
-    const offers = rows.map((p) => toOffer(p, near))
-    if (near) {
-        offers.sort((a, b) => {
-            const ac = Math.min(a.cost.pickupTotal, a.cost.deliveryTotal ?? Infinity)
-            const bc = Math.min(b.cost.pickupTotal, b.cost.deliveryTotal ?? Infinity)
-            return ac - bc
-        })
-    }
-    return { item, offers }
+    return rows.map((p) => toOffer(p, near))
 }

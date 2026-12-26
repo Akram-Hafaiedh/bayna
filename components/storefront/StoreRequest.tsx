@@ -188,6 +188,31 @@ export function AddToRequest({ productId, name, min, stock }: { productId: strin
     )
 }
 
+/** Compare page: puts exactly this quantity from one shop in the request, then leads to the request. */
+export function OrderButton({ productId, quantity, label, main, className = "" }: { productId: string; quantity: number; label: string; main: boolean; className?: string }) {
+    const { t, lines, busy, loading, setQuantity } = useRequest()
+    const [error, setError] = useState("")
+    const inRequest = lines.find((l) => l.productId === productId)?.quantity ?? 0
+    const shape = `inline-flex min-h-[50px] w-full items-center justify-center rounded-full border-[1.5px] px-6 py-2 text-center text-[15px] font-bold ${className}`
+    return (
+        <div className="min-w-0">
+            {inRequest === quantity ? (
+                <Link href="/cart" className={`${shape} border-teal bg-focus-ring text-teal hover:border-ink`}>{t("compare.inRequest", { n: quantity })}</Link>
+            ) : (
+                <button
+                    type="button"
+                    onClick={async () => setError((await setQuantity(productId, quantity)) ?? "")}
+                    disabled={busy !== null || loading}
+                    className={`${shape} border-ink disabled:opacity-50 ${main ? "bg-ink text-white hover:bg-teal" : "hover:bg-white"}`}
+                >
+                    {busy === productId ? t("product.adding") : label}
+                </button>
+            )}
+            {error && <p role="alert" className="mt-1.5 text-[13px] font-semibold text-danger">{error}</p>}
+        </div>
+    )
+}
+
 /** The side panel: this shop's part of the request. */
 export function RequestPanel({ publicShopId, shopName }: { publicShopId: string; shopName: string }) {
     const { lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity } = useRequest()

@@ -95,7 +95,7 @@ Then open <http://127.0.0.1:4100/>. Opening a file directly may not work, becaus
 
 ### Storefront
 
-Three versions exist. **Which one to build is not decided.**
+Three versions exist. **Direction B with the side cart was chosen (December 2026).**
 
 | Page | First version | Direction B |
 |---|---|---|
@@ -103,7 +103,7 @@ Three versions exist. **Which one to build is not decided.**
 | Product and compare | `Storefront-Product` | `Storefront-Product-B` |
 | Send request | `Storefront-Request` | `Storefront-Request-B` |
 
-`/compare/[slug]` and `/checkout` are the closest existing pages. There is no public shop page route.
+Built from Direction B: `/stores/[publicShopId]` (shop page, side cart) and `/compare/[slug]` (product and compare). `/cart` and `/checkout` still have the old style. `Storefront-Product-B` was changed after the export: the shops and the map are side by side.
 
 ### Help
 
