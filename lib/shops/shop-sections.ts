@@ -30,6 +30,8 @@ export const SHOP_SECTIONS: readonly ShopSection[] = [
         group: "sell",
         anyOf: ["inventory.movement.view", "product.stock.edit", "inventory.location.manage", "inventory.adjustment.create", "inventory.transfer.create"],
     },
+    { key: "inventory/warehouses", label: "Warehouses", group: "sell", anyOf: ["inventory.location.manage"] },
+    { key: "inventory/history", label: "Movements", group: "sell", anyOf: ["inventory.movement.view"] },
     { key: "team", label: "Team", group: "manage", anyOf: ["team.member.view", "team.role.view"] },
     { key: "roles", label: "Roles", group: "manage", anyOf: ["team.role.view", "team.role.manage"] },
     { key: "activity", label: "Activity", group: "manage", anyOf: ["activity.log.view"] },

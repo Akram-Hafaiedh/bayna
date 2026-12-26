@@ -108,6 +108,7 @@ const ICONS: Record<IconName, ReactNode> = {
             <path d="m7 9 5-5 5 5" />
         </>
     ),
+    chevron: <path d="m9 6 6 6-6 6" />,
     building: (
         <>
             <rect x="4" y="2" width="16" height="20" rx="2" />
@@ -127,6 +128,18 @@ const ICONS: Record<IconName, ReactNode> = {
         <>
             <path d="M5 12h14" />
             <path d="M12 5v14" />
+        </>
+    ),
+    card: (
+        <>
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <line x1="2" x2="22" y1="10" y2="10" />
+        </>
+    ),
+    updown: (
+        <>
+            <path d="m7 15 5 5 5-5" />
+            <path d="m7 9 5-5 5 5" />
         </>
     ),
 }

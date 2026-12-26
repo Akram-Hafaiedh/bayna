@@ -12,6 +12,7 @@ import { readActiveShopHint } from "@/lib/access/active-cookie"
 import { visibleSections } from "@/lib/shops/shop-sections"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
+import { manrope, plexMono } from "@/lib/account-fonts"
 import type { ShopPermission } from "@/lib/access/catalogue"
 
 type Params = Promise<{ publicBusinessId: string }>
@@ -27,7 +28,7 @@ export default function BusinessLayout({
     params: Params
 }) {
     return (
-        <div className="min-h-screen bg-[#F1EEE5]">
+        <div className={`${manrope.variable} ${plexMono.variable} font-account [--font-mono:var(--font-account-plex-mono)] min-h-screen bg-[#F1EEE5]`}>
             <Suspense
                 fallback={
                     <div className="flex h-screen flex-col overflow-hidden min-[720px]:flex-row">

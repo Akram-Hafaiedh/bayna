@@ -24,8 +24,11 @@ export type IconName =
     | "help"
     | "back"
     | "chevrons"
+    | "chevron"
     | "building"
     | "plus"
+    | "card"
+    | "updown"
 
 export type BackofficeSidebarItem = {
     key: string
@@ -39,6 +42,8 @@ export type BackofficeSidebarItem = {
     businessPerm?: BusinessNavPerm
     /** Page does not exist yet: muted with a "Coming soon" pill */
     soon?: boolean
+    /** Match the pathname exactly (parents of sub-pages, so Warehouses does not also light up Inventory) */
+    exact?: boolean
 }
 
 export type BackofficeSidebarGroup = {
@@ -66,7 +71,7 @@ export type ResolvedNavGroup = {
 /** The business-level permission buckets the sidebar understands. */
 export type BusinessNavPerm = "shops" | "team" | "roles" | "subscription" | "profile" | "activity"
 
-/** The designed navigation, in order. */
+/** The designed navigation, in order (the mockup's Sales / Purchases / Stock / Money IA). */
 export const BACKOFFICE_NAV_GROUPS: BackofficeSidebarGroup[] = [
     {
         title: null,
@@ -76,25 +81,43 @@ export const BACKOFFICE_NAV_GROUPS: BackofficeSidebarGroup[] = [
         ],
     },
     {
-        title: "Sell",
+        title: "Sales",
         items: [
-            { key: "products", label: "Products", icon: "box", shop: "products" },
-            { key: "quotes", label: "Quotes and invoices", icon: "file", soon: true },
             { key: "clients", label: "Clients", icon: "users", soon: true },
+            { key: "quotes", label: "Quotes", icon: "file", soon: true },
+            { key: "invoices", label: "Invoices", icon: "file", soon: true },
+            { key: "delivery-notes", label: "Delivery notes", icon: "truck", soon: true },
+            { key: "credit-notes", label: "Credit notes", icon: "file", soon: true },
+            { key: "receipts", label: "Receipts", icon: "receipt", soon: true },
+            { key: "payments-received", label: "Payments received", icon: "card", soon: true },
+        ],
+    },
+    {
+        title: "Purchases",
+        items: [
+            { key: "providers", label: "Providers", icon: "truck", soon: true },
+            { key: "purchase-orders", label: "Purchase orders", icon: "file", soon: true },
+            { key: "goods-receipts", label: "Goods receipts", icon: "box", soon: true },
+            { key: "provider-invoices", label: "Provider invoices", icon: "file", soon: true },
+            { key: "provider-credit-notes", label: "Provider credit notes", icon: "file", soon: true },
+            { key: "payments-made", label: "Payments made", icon: "card", soon: true },
         ],
     },
     {
         title: "Stock",
         items: [
-            { key: "inventory", label: "Inventory", icon: "layers", shop: "inventory" },
-            { key: "purchases", label: "Purchases", icon: "truck", soon: true },
-            { key: "providers", label: "Providers", icon: "truck", soon: true },
+            { key: "products", label: "Products", icon: "box", shop: "products" },
+            { key: "inventory", label: "Inventory", icon: "layers", shop: "inventory", exact: true },
+            { key: "warehouses", label: "Warehouses", icon: "store", shop: "inventory/warehouses" },
+            { key: "movements", label: "Movements", icon: "updown", shop: "inventory/history" },
         ],
     },
     {
         title: "Money",
         items: [
+            { key: "bank-accounts", label: "Bank accounts", icon: "card", soon: true },
             { key: "taxes", label: "Taxes", icon: "percent", shop: "taxes" },
+            { key: "accounting", label: "Accounting", icon: "layers", soon: true },
             { key: "expenses", label: "Expenses", icon: "receipt", soon: true },
             { key: "reports", label: "Reports", icon: "chart", soon: true },
         ],
@@ -111,6 +134,7 @@ export const BACKOFFICE_NAV_GROUPS: BackofficeSidebarGroup[] = [
         items: [
             { key: "shops", label: "Shops", icon: "store", business: "shops", businessPerm: "shops" },
             { key: "company-profile", label: "Company profile", icon: "building", business: "profile", businessPerm: "profile" },
+            { key: "document-design", label: "Document design", icon: "file", soon: true },
             { key: "subscription", label: "Subscription", icon: "receipt", business: "subscription", businessPerm: "subscription" },
             { key: "activity", label: "Activity", icon: "activity", shop: "activity", business: "activity", businessPerm: "activity" },
         ],
@@ -174,7 +198,7 @@ export function backofficeGroups(ctx: BackofficeNavContext): ResolvedNavGroup[] 
 
         for (const target of targets) {
             const path = target()
-            if (path) return { key: item.key, label: item.label, icon: item.icon, path, exact: item.key === "overview" || undefined }
+            if (path) return { key: item.key, label: item.label, icon: item.icon, path, exact: item.exact || item.key === "overview" || undefined }
         }
         return null
     }
