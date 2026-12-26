@@ -5,7 +5,8 @@
 // Server-only (imports prisma); the pure helpers it uses live in landed-cost.ts.
 import { cache } from "react"
 import { prisma } from "@/lib/prisma"
-import { Prisma } from "@/app/generated/prisma/client"
+import { Prisma, type Unit } from "@/app/generated/prisma/client"
+import { deliveryFeeTo } from "@/lib/shops/delivery"
 import { findGovernorate } from "@/lib/shared/governorates"
 import type { LatLng } from "@/lib/shared/geo"
 import { landedCost, offerDistanceKm, type LandedCost } from "./landed-cost"
@@ -84,11 +85,12 @@ const SHOP_PUBLIC = {
     longitude: true,
     offersDelivery: true,
     deliveryFee: true,
+    deliveryFees: true,
     deliveryGovernorates: true,
 } as const
 
 /** What a buyer may see and order. */
-function buyableWhere(): Prisma.ProductWhereInput {
+export function buyableWhere(): Prisma.ProductWhereInput {
     return {
         status: "ACTIVE",
         deletedAt: null,
@@ -131,18 +133,33 @@ function searchWhere(s: PublicSearch, categoryIds: string[] | null): Prisma.Prod
     return where
 }
 
+/** One page of matching product ids, nearest shop first. Distance is not a column, so all matches are sorted here. */
+async function nearestIds(where: Prisma.ProductWhereInput, near: BuyerPlace, page: number): Promise<string[]> {
+    const rows = await prisma.product.findMany({
+        where,
+        orderBy: [{ priceTtc: "asc" }, { id: "asc" }],
+        select: { id: true, shop: { select: { latitude: true, longitude: true } } },
+    })
+    return rows
+        .map((r) => ({ id: r.id, km: offerDistanceKm(near.point, r.shop) ?? Infinity }))
+        .sort((a, b) => (a.km === b.km ? 0 : a.km - b.km))
+        .slice((page - 1) * SEARCH_PAGE_SIZE, page * SEARCH_PAGE_SIZE)
+        .map((r) => r.id)
+}
+
 export type PublicOffer = {
     publicProductId: string
     name: string
     nameAr: string | null
     brand: string | null
-    unit: string
+    unit: Unit
     /** Before tax */
     price: string
     priceTtc: string
     stock: number
     needsPriceReview: boolean
     minOrderQty: number | null
+    image: string | null
     catalogItem: { slug: string; name: string } | null
     category: { slug: string; name: string } | null
     shop: {
@@ -155,7 +172,8 @@ export type PublicOffer = {
         distanceKm: number | null
         offersDelivery: boolean
         deliversToGovernorate: boolean | null
-        deliveryFee: string | null
+        /** To the buyer's governorate, 0 = free; null when unknown or not delivered there */
+        deliveryFee: number | null
     }
     cost: LandedCost
 }
@@ -170,11 +188,12 @@ type ProductRow = Prisma.ProductGetPayload<{
 
 function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
     const distance = offerDistanceKm(near?.point ?? null, p.shop)
+    const deliveryFee = deliveryFeeTo(p.shop, near?.governorate ?? null)
     const cost = landedCost({
         priceTtc: p.priceTtc.toString(),
         distanceKm: distance,
-        offersDelivery: p.shop.offersDelivery,
-        deliveryFee: p.shop.deliveryFee?.toString() ?? null,
+        offersDelivery: deliveryFee !== null,
+        deliveryFee,
     })
     return {
         publicProductId: p.publicProductId,
@@ -187,6 +206,7 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
         stock: p.stock,
         needsPriceReview: p.needsPriceReview,
         minOrderQty: p.minOrderQty,
+        image: p.images[0] ?? null,
         catalogItem: p.catalogItem ? { slug: p.catalogItem.slug, name: p.catalogItem.name } : null,
         category: p.category ? { slug: p.category.slug, name: p.category.name } : null,
         shop: {
@@ -198,8 +218,8 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
             distanceKm: distance == null ? null : Math.round(distance * 10) / 10,
             offersDelivery: p.shop.offersDelivery,
             deliversToGovernorate:
-                p.shop.offersDelivery && near ? p.shop.deliveryGovernorates.includes(near.governorate) : null,
-            deliveryFee: p.shop.deliveryFee?.toString() ?? null,
+                p.shop.offersDelivery && near ? deliveryFee !== null : null,
+            deliveryFee,
         },
         cost,
     }
@@ -211,14 +231,18 @@ const INCLUDE = {
     category: { select: { slug: true, name: true } },
 } as const
 
-export type SearchPage = { offers: PublicOffer[]; total: number; categories: { slug: string; name: string }[] }
+type SearchCategory = { slug: string; name: string; nameAr: string | null }
+export type SearchPage = { offers: PublicOffer[]; total: number; categories: (SearchCategory & { children: SearchCategory[] })[] }
 
 export async function searchProducts(s: PublicSearch): Promise<SearchPage> {
     const [categories, categoryIds] = await Promise.all([
         prisma.category.findMany({
             where: { deletedAt: null, parentId: null },
             orderBy: { sortOrder: "asc" },
-            select: { slug: true, name: true },
+            select: {
+                slug: true, name: true, nameAr: true,
+                children: { where: { deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { slug: true, name: true, nameAr: true } },
+            },
         }),
         s.category ? categoryTreeIds(s.category) : Promise.resolve(null),
     ])
@@ -227,26 +251,23 @@ export async function searchProducts(s: PublicSearch): Promise<SearchPage> {
     const near = buyerPlace(s.near)
     const where = searchWhere(s, categoryIds)
 
-    // "nearest" sorts in memory (distance is not a column); the others sort in the database.
+    const ids = s.sort === "nearest" && near ? await nearestIds(where, near, s.page) : null
     const orderBy: Prisma.ProductOrderByWithRelationInput[] =
         s.sort === "price_desc" ? [{ priceTtc: "desc" }, { id: "asc" }]
         : s.sort === "newest" ? [{ createdAt: "desc" }, { id: "asc" }]
         : [{ priceTtc: "asc" }, { id: "asc" }]
 
     const rows = await prisma.product.findMany({
-        where,
+        where: ids ? { id: { in: ids } } : where,
         include: INCLUDE,
         orderBy,
-        skip: (s.page - 1) * SEARCH_PAGE_SIZE,
+        skip: ids ? 0 : (s.page - 1) * SEARCH_PAGE_SIZE,
         take: SEARCH_PAGE_SIZE,
     })
     const total = await prisma.product.count({ where })
 
-    let offers = rows.map((p) => toOffer(p, near))
-    if (s.sort === "nearest" && near) {
-        offers = [...offers].sort((a, b) => (a.shop.distanceKm ?? Infinity) - (b.shop.distanceKm ?? Infinity))
-    }
-    return { offers, total, categories }
+    if (ids) rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    return { offers: rows.map((p) => toOffer(p, near)), total, categories }
 }
 
 /** A live catalogue item. Cached for the request: the page and its title both ask. */
@@ -260,14 +281,14 @@ export const getCatalogItem = cache((slug: string) =>
     })
 )
 
-/** Every offer of one catalogue item in a live shop. Which is cheapest for the buyer is decided in compare.ts. */
-export async function listOffers(catalogItemId: string, nearName: string | null): Promise<PublicOffer[]> {
+/** Every offer of these catalogue items in a live shop. Which is cheapest for the buyer is decided in compare.ts. */
+export async function listOffersOf(catalogItemIds: string[], nearName: string | null): Promise<PublicOffer[]> {
     const near = buyerPlace(nearName)
     const rows = await prisma.product.findMany({
-        where: { ...buyableWhere(), catalogItemId },
+        where: { ...buyableWhere(), catalogItemId: { in: catalogItemIds } },
         include: INCLUDE,
         orderBy: [{ priceTtc: "asc" }, { id: "asc" }],
-        take: 100,
+        take: 100 * catalogItemIds.length,
     })
     return rows.map((p) => toOffer(p, near))
 }

@@ -123,6 +123,8 @@ export async function POST(
                             itemName: approved.name,
                             reason: unitChangeReason(product.unit, approved.unit),
                             count: 1,
+                            from: product.unit,
+                            to: approved.unit,
                         })
                     )
                 }

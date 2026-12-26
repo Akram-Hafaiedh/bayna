@@ -23,6 +23,7 @@ const SELECT = {
     locationSource: true,
     offersDelivery: true,
     deliveryFee: true,
+    deliveryFees: true,
     deliveryGovernorates: true,
     status: true,
     needsReview: true,

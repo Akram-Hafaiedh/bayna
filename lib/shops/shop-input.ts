@@ -37,6 +37,7 @@ export type ProfileSnapshot = {
     offersDelivery?: boolean
     /** Decimal from Prisma or a plain number; compared as a number */
     deliveryFee?: unknown
+    deliveryFees?: unknown
     deliveryGovernorates?: string[]
 }
 
@@ -55,6 +56,8 @@ export type ProfileData = {
     offersDelivery?: boolean
     /** Flat delivery fee in TND; null = free delivery */
     deliveryFee?: number | null
+    /** Fee in TND for each governorate, 0 = free; replaces the flat fee where it says something */
+    deliveryFees?: Record<string, number>
     /** Governorate names (canonical spelling) the shop delivers to */
     deliveryGovernorates?: string[]
 }
@@ -219,6 +222,21 @@ export function parseProfileFields(body: unknown, current: ProfileSnapshot | nul
         data.deliveryGovernorates = names
     }
 
+    if (b.deliveryFees !== undefined) {
+        if (b.deliveryFees === null || typeof b.deliveryFees !== "object" || Array.isArray(b.deliveryFees)) return fail("deliveryFees must be an object")
+        const zones = data.deliveryGovernorates ?? current?.deliveryGovernorates ?? []
+        const fees: Record<string, number> = {}
+        for (const [raw, fee] of Object.entries(b.deliveryFees)) {
+            const g = findGovernorate(raw)
+            if (!g) return fail("Delivery governorates must be one of the 24 governorates")
+            if (typeof fee !== "number" || !Number.isFinite(fee) || fee < 0 || fee > 999999) {
+                return fail(`Delivery fee for ${g.name} must be a number of TND, 0 or more`)
+            }
+            if (zones.includes(g.name)) fees[g.name] = Math.round(fee * 1000) / 1000
+        }
+        data.deliveryFees = fees
+    }
+
     const delivers = data.offersDelivery ?? current?.offersDelivery ?? false
     if (delivers) {
         const zones = data.deliveryGovernorates ?? current?.deliveryGovernorates ?? []
@@ -240,15 +258,18 @@ export function parseProfileFields(body: unknown, current: ProfileSnapshot | nul
         if (moved) changed.push("location")
     }
 
+    const feeList = (fees: unknown) => Object.entries(fees ?? {}).sort(([a], [b]) => a.localeCompare(b))
     const deliveryBefore = JSON.stringify([
         current?.offersDelivery ?? false,
         current?.deliveryFee == null ? null : Number(current.deliveryFee),
         [...(current?.deliveryGovernorates ?? [])].sort(),
+        feeList(current?.deliveryFees),
     ])
     const deliveryAfter = JSON.stringify([
         data.offersDelivery ?? current?.offersDelivery ?? false,
         data.deliveryFee !== undefined ? data.deliveryFee : current?.deliveryFee == null ? null : Number(current.deliveryFee),
         [...(data.deliveryGovernorates ?? current?.deliveryGovernorates ?? [])].sort(),
+        feeList(data.deliveryFees ?? current?.deliveryFees),
     ])
     if (deliveryBefore !== deliveryAfter) changed.push("delivery")
 

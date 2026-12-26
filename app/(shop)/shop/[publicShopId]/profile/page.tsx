@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import { NOTIFICATIONS_NEW_EVENT } from "@/components/NotificationBell"
 import ShopProfileForm, { type ProfileValues } from "@/components/shop/ShopProfileForm"
+import { deliveryFormFees } from "@/lib/shops/delivery"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 
 type Loaded = ProfileValues & { canEdit: boolean; active: boolean; needsReview: boolean }
@@ -23,8 +24,7 @@ function toValues(p: Record<string, unknown>): Loaded {
         longitude: n("longitude"),
         locationSource: typeof p.locationSource === "string" ? p.locationSource : null,
         offersDelivery: p.offersDelivery === true,
-        deliveryFee: p.deliveryFee == null ? "" : String(p.deliveryFee),
-        deliveryGovernorates: Array.isArray(p.deliveryGovernorates) ? p.deliveryGovernorates.filter((x): x is string => typeof x === "string") : [],
+        deliveryFees: deliveryFormFees(p),
         canEdit: p.canEdit === true,
         active: p.status === "ACTIVE",
         needsReview: p.needsReview === true,

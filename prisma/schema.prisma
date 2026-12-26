@@ -154,10 +154,13 @@ model Shop {
   // Where the shop is in its life; only ACTIVE shops can be opened and sell (see lib/shop-status.ts).
   status      ShopStatus @default(PENDING)
   // Delivery the shop offers buyers (see FulfilmentMethod.DELIVERY on OrderShop). When offersDelivery
-  // is false the other two are ignored. deliveryGovernorates holds governorate names (lib/shared/
+  // is false the others are ignored. deliveryGovernorates holds governorate names (lib/shared/
   // governorates.ts); empty means the shop delivers nowhere until it picks some.
   offersDelivery       Boolean  @default(false)
-  deliveryFee          Decimal? @db.Decimal(12, 3) // flat fee in TND; null = free delivery
+  // Fee in TND for each governorate, {"Tunis": 0, "Sfax": 90}; 0 = free. Read it with lib/shops/delivery.ts
+  deliveryFees         Json     @default("{}")
+  // One fee for everywhere, for governorates deliveryFees does not mention (shops saved before it existed); null = free
+  deliveryFee          Decimal? @db.Decimal(12, 3)
   deliveryGovernorates String[]
   // Set when an active shop changes its name, address, city, governorate or location, so an admin
   // sees it in the shops list. The shop stays live. Cleared by "Mark reviewed".

@@ -22,9 +22,8 @@ export type ProfileValues = {
     /** LOOKUP, PIN, GEOCODED, IMPORTED or null: how the saved pin was set */
     locationSource: string | null
     offersDelivery: boolean
-    /** Flat delivery fee as typed ("" = free delivery) */
-    deliveryFee: string
-    deliveryGovernorates: string[]
+    /** The governorates the shop delivers to, with the fee as typed ("" = free) */
+    deliveryFees: Record<string, string>
 }
 
 export const EMPTY_PROFILE: ProfileValues = {
@@ -39,8 +38,7 @@ export const EMPTY_PROFILE: ProfileValues = {
     longitude: null,
     locationSource: null,
     offersDelivery: false,
-    deliveryFee: "",
-    deliveryGovernorates: [],
+    deliveryFees: {},
 }
 
 type Props = {
@@ -61,9 +59,11 @@ type Props = {
 }
 
 const input =
-    "w-full h-11 px-3.5 rounded-lg border border-zinc-250 bg-white text-zinc-900 text-[15px] placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent disabled:bg-zinc-50 disabled:text-zinc-500"
-const label = "block text-sm font-medium text-zinc-700"
-const card = "rounded-xl border border-zinc-200 bg-white p-6 space-y-5"
+    "w-full h-11 px-3.5 rounded-lg border border-input-line bg-white text-ink text-[15px] placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-mint focus:border-transparent disabled:bg-warm disabled:text-muted"
+const feeInput =
+    "h-9 w-24 rounded-lg border border-input-line bg-white px-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-mint disabled:bg-warm"
+const label = "block text-sm font-medium text-ink"
+const card = "rounded-2xl border border-line bg-white p-6 space-y-5"
 
 function Field({ title, required, hint, children }: { title: string; required?: boolean; hint?: string; children: React.ReactNode }) {
     return (
@@ -72,13 +72,13 @@ function Field({ title, required, hint, children }: { title: string; required?: 
                 {title} {required && <span className="text-red-500">*</span>}
             </label>
             {children}
-            {hint && <p className="text-xs text-zinc-500">{hint}</p>}
+            {hint && <p className="text-xs text-muted">{hint}</p>}
         </div>
     )
 }
 
 export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice, disabled, wide, children }: Props) {
-    const { t } = useAccountLocale()
+    const { t, lang } = useAccountLocale()
     const [v, setV] = useState<ProfileValues>({
         ...initial,
         phone: initial.phone ? formatPhone(initial.phone) : "",
@@ -89,6 +89,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
     const [source, setSource] = useState<PinSource>("PIN")
     const [error, setError] = useState("")
     const [saving, setSaving] = useState(false)
+    const [sameFee, setSameFee] = useState("")
 
     const gov = findGovernorate(v.governorate)
     const centre: LatLng | null = gov ? { latitude: gov.latitude, longitude: gov.longitude } : null
@@ -96,6 +97,15 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
 
     function set<K extends keyof ProfileValues>(key: K, value: ProfileValues[K]) {
         setV((prev) => ({ ...prev, [key]: value }))
+    }
+
+    function setFee(governorate: string, fee: string | null) {
+        setV((prev) => {
+            const next = { ...prev.deliveryFees }
+            if (fee === null) delete next[governorate]
+            else next[governorate] = fee
+            return { ...prev, deliveryFees: next }
+        })
     }
 
     function chooseGovernorate(name: string) {
@@ -132,8 +142,9 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             city: v.city,
             governorate: v.governorate,
             offersDelivery: v.offersDelivery,
-            deliveryFee: v.deliveryFee.trim() === "" ? null : Number(v.deliveryFee),
-            deliveryGovernorates: v.deliveryGovernorates,
+            deliveryFee: null, // replaced by the fee of each governorate
+            deliveryGovernorates: Object.keys(v.deliveryFees),
+            deliveryFees: Object.fromEntries(Object.entries(v.deliveryFees).map(([g, fee]) => [g, Number(fee)])),
         }
         if (pinTouched && pin) {
             body.latitude = pin.latitude
@@ -162,7 +173,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
     return (
         <form onSubmit={submit} className={form}>
             <section className={`${card} ${shopPlace}`}>
-                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.yourShop")}</h2>
+                <h2 className="text-base font-semibold text-ink">{t("shopform.yourShop")}</h2>
                 <Field title={t("shopform.name")} required>
                     <input required disabled={disabled} type="text" maxLength={120} placeholder={t("shopform.namePh")} value={v.name} onChange={(e) => set("name", e.target.value)} className={input} />
                 </Field>
@@ -173,7 +184,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
 
             <div className={`space-y-6 ${contactPlace}`}>
                 <section className={card}>
-                    <h2 className="text-base font-semibold text-zinc-900">{t("shopform.contact")}</h2>
+                    <h2 className="text-base font-semibold text-ink">{t("shopform.contact")}</h2>
                     <div className={`grid gap-4 ${wide ? "sm:grid-cols-2 lg:grid-cols-1" : "sm:grid-cols-2"}`}>
                         <Field title={t("shopform.phone")} required hint={t("shopform.phoneHint")}>
                             <input required disabled={disabled} type="tel" placeholder={t("shopform.phonePh")} value={v.phone} onChange={(e) => set("phone", e.target.value)} className={input} />
@@ -187,7 +198,7 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             </div>
 
             <section className={`${card} ${locationPlace}`}>
-                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.location")}</h2>
+                <h2 className="text-base font-semibold text-ink">{t("shopform.location")}</h2>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Field title={t("shopform.governorate")} required>
                         <select required disabled={disabled} value={v.governorate} onChange={(e) => chooseGovernorate(e.target.value)} className={input}>
@@ -218,61 +229,90 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             </section>
 
             <section className={card}>
-                <h2 className="text-base font-semibold text-zinc-900">{t("shopform.delivery")}</h2>
+                <h2 className="text-base font-semibold text-ink">{t("shopform.delivery")}</h2>
                 <label className="flex items-start gap-3">
                     <input
                         type="checkbox"
                         disabled={disabled}
                         checked={v.offersDelivery}
                         onChange={(e) => set("offersDelivery", e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-zinc-300"
+                        className="mt-0.5 h-4 w-4 rounded border-input-line accent-teal"
                     />
                     <span>
-                        <span className="block text-sm font-medium text-zinc-800">{t("shopform.deliverTitle")}</span>
-                        <span className="block text-xs text-zinc-500">{t("shopform.deliverSub")}</span>
+                        <span className="block text-sm font-medium text-ink">{t("shopform.deliverTitle")}</span>
+                        <span className="block text-xs text-muted">{t("shopform.deliverSub")}</span>
                     </span>
                 </label>
                 {v.offersDelivery && (
-                    <div className="space-y-4 border-t border-zinc-100 pt-4">
-                        <Field title={t("shopform.deliveryFee")} hint={t("shopform.deliveryFeeHint")}>
-                            <input
-                                disabled={disabled}
-                                type="number"
-                                min={0}
-                                step="0.001"
-                                inputMode="decimal"
-                                placeholder="0"
-                                value={v.deliveryFee}
-                                onChange={(e) => set("deliveryFee", e.target.value)}
-                                className={`${input} sm:max-w-40`}
-                            />
-                        </Field>
-                        <Field title={t("shopform.deliveryGovs")} hint={t("shopform.deliveryGovsHint")}>
-                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                {GOVERNORATES.map((g) => {
-                                    const checked = v.deliveryGovernorates.includes(g.name)
-                                    return (
-                                        <label key={g.name} className="flex items-center gap-2 text-sm text-zinc-700">
+                    <div className="space-y-4 border-t border-row-line pt-4">
+                        <div>
+                            <p className={label}>{t("shopform.deliveryGovs")}</p>
+                            <p className="mt-1 text-xs text-muted">{t("shopform.deliveryGovsHint")}</p>
+                        </div>
+                        <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                            {GOVERNORATES.map((g) => {
+                                const fee = v.deliveryFees[g.name]
+                                const name = lang === "ar" ? g.nameAr : g.name
+                                return (
+                                    <li key={g.name} className="flex h-11 items-center justify-between gap-3">
+                                        <label className="flex min-w-0 items-center gap-2 text-sm text-ink">
                                             <input
                                                 type="checkbox"
                                                 disabled={disabled}
-                                                checked={checked}
-                                                onChange={(e) =>
-                                                    set(
-                                                        "deliveryGovernorates",
-                                                        e.target.checked
-                                                            ? [...v.deliveryGovernorates, g.name]
-                                                            : v.deliveryGovernorates.filter((n) => n !== g.name)
-                                                    )
-                                                }
-                                                className="h-4 w-4 rounded border-zinc-300"
+                                                checked={fee !== undefined}
+                                                onChange={(e) => setFee(g.name, e.target.checked ? "" : null)}
+                                                className="h-4 w-4 rounded border-input-line accent-teal"
                                             />
-                                            {g.name}
+                                            {name}
                                         </label>
-                                    )
-                                })}
+                                        {fee !== undefined && (
+                                            <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+                                                <input
+                                                    disabled={disabled}
+                                                    type="number"
+                                                    min={0}
+                                                    max={999999}
+                                                    step="0.001"
+                                                    inputMode="decimal"
+                                                    aria-label={t("shopform.deliveryFeeFor", { gov: name })}
+                                                    placeholder={t("shopform.deliveryFree")}
+                                                    value={fee}
+                                                    onChange={(e) => setFee(g.name, e.target.value)}
+                                                    className={feeInput}
+                                                />
+                                                DT
+                                            </span>
+                                        )}
+                                    </li>
+                                )
+                            })}
+                        </ul>
+                        {Object.keys(v.deliveryFees).length > 1 && (
+                            <div className="flex flex-wrap items-center gap-2 border-t border-row-line pt-4 text-sm text-ink">
+                                <label htmlFor="same-fee">{t("shopform.deliverySame")}</label>
+                                <input
+                                    id="same-fee"
+                                    disabled={disabled}
+                                    type="number"
+                                    min={0}
+                                    max={999999}
+                                    step="0.001"
+                                    inputMode="decimal"
+                                    placeholder={t("shopform.deliveryFree")}
+                                    value={sameFee}
+                                    onChange={(e) => setSameFee(e.target.value)}
+                                    className={feeInput}
+                                />
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => set("deliveryFees", Object.fromEntries(Object.keys(v.deliveryFees).map((g) => [g, sameFee])))}
+                                    className="h-9 rounded-lg border border-input-line px-3 text-sm font-medium text-ink hover:bg-warm disabled:opacity-50"
+                                >
+                                    {t("shopform.deliveryApply")}
+                                </button>
                             </div>
-                        </Field>
+                        )}
                     </div>
                 )}
             </section>
@@ -282,9 +322,9 @@ export default function ShopProfileForm({ initial, submitLabel, onSubmit, notice
             <div className={`space-y-6 ${actionsPlace}`}>
                 {notice && <div className="rounded-lg border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">{notice}</div>}
 
-                {error && <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-red-600">{error}</div>}
+                {error && <div className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2.5 text-sm text-danger">{error}</div>}
 
-                <button type="submit" disabled={saving || disabled} className="h-11 px-5 rounded-lg bg-zinc-900 text-white text-[15px] font-medium hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" disabled={saving || disabled} className="h-11 px-5 rounded-full bg-ink text-white text-[15px] font-medium hover:bg-teal disabled:opacity-50 disabled:cursor-not-allowed">
                     {saving ? t("shopform.saving") : submitLabel}
                 </button>
             </div>

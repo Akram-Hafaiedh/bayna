@@ -203,6 +203,18 @@ test("delivery fee must be a non-negative number; empty means free", () => {
     assert.deepEqual(free.changed, [], "already free: nothing changed")
 })
 
+test("a fee can be set for each governorate; those not delivered to are dropped", () => {
+    const r = okResult(parseProfileFields({ offersDelivery: true, deliveryGovernorates: ["Tunis", "Sfax"], deliveryFees: { tunis: 0, Sfax: 90.0004, Gabès: 5 } }, saved))
+    assert.deepEqual(r.data.deliveryFees, { Tunis: 0, Sfax: 90 })
+    assert.deepEqual(r.changed, ["delivery"])
+    const same: ProfileSnapshot = { ...saved, offersDelivery: true, deliveryGovernorates: ["Tunis", "Sfax"], deliveryFees: { Sfax: 90, Tunis: 0 } }
+    assert.deepEqual(okResult(parseProfileFields({ deliveryFees: { Tunis: 0, Sfax: 90 } }, same)).changed, [])
+    assert.match(errorOf(parseProfileFields({ deliveryFees: { Sfax: -1 } }, same)), /Sfax/)
+    assert.match(errorOf(parseProfileFields({ deliveryFees: { Sfax: "9" } }, same)), /Sfax/)
+    assert.match(errorOf(parseProfileFields({ deliveryFees: { Paris: 1 } }, same)), /24 governorates/)
+    assert.match(errorOf(parseProfileFields({ deliveryFees: [1] }, same)), /object/)
+})
+
 test("delivery governorates must be real governorates", () => {
     assert.match(errorOf(parseProfileFields({ deliveryGovernorates: ["Paris"] }, saved)), /24 governorates/)
     assert.match(errorOf(parseProfileFields({ deliveryGovernorates: "Sfax" }, saved)), /list/)

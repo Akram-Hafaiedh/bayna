@@ -3,6 +3,7 @@
 // Every field is picked by hand, so cost prices and staff details can never reach the page.
 import { cache } from "react"
 import { prisma } from "@/lib/prisma"
+import { deliveryFeesOf } from "@/lib/shops/delivery"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { filterCategories, pathOfEach, STORE_PAGE_SIZE, type StoreQuery } from "./store-query"
 
@@ -13,10 +14,12 @@ export const getStore = cache(async (publicShopId: string) => {
         select: {
             id: true, publicShopId: true, name: true, description: true, phone: true, whatsapp: true,
             address: true, city: true, governorate: true, latitude: true, longitude: true,
-            offersDelivery: true, deliveryFee: true, deliveryGovernorates: true,
+            offersDelivery: true, deliveryFee: true, deliveryFees: true, deliveryGovernorates: true,
         },
     })
-    return shop && { ...shop, deliveryFee: shop.deliveryFee === null ? null : Number(shop.deliveryFee) }
+    if (!shop) return null
+    const { offersDelivery, deliveryFee, deliveryFees, deliveryGovernorates, ...rest } = shop
+    return { ...rest, deliveryFees: deliveryFeesOf({ offersDelivery, deliveryFee, deliveryFees, deliveryGovernorates }) }
 })
 
 export type Store = NonNullable<Awaited<ReturnType<typeof getStore>>>
@@ -82,7 +85,7 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
             stock: p.stock,
             minOrderQty: Math.max(1, p.minOrderQty ?? 1),
             needsPriceReview: p.needsPriceReview,
-            image: p.images[0] ?? null,
+            image: (p.images[0] ?? null) as string | null,
             /** The "same product in every shop" page, when the product is linked to a live catalogue item */
             compareSlug: p.catalogItem?.isActive && !p.catalogItem.deletedAt ? p.catalogItem.slug : null,
         })),

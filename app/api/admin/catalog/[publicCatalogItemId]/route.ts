@@ -107,7 +107,7 @@ export async function PATCH(
                     await notify(
                         tx,
                         members.get(shopId) ?? [],
-                        notifications.priceReviewNeeded({ shop: publicIds.get(shopId)!, itemName: updated.name, reason, count })
+                        notifications.priceReviewNeeded({ shop: publicIds.get(shopId)!, itemName: updated.name, reason, count, from: current.unit, to: updated.unit })
                     )
                 }
             }

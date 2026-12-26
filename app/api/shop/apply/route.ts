@@ -100,6 +100,7 @@ export async function POST(req: Request) {
                     locationSource: data.locationSource,
                     offersDelivery: data.offersDelivery ?? false,
                     deliveryFee: data.deliveryFee ?? null,
+                    deliveryFees: data.deliveryFees ?? {},
                     deliveryGovernorates: data.deliveryGovernorates ?? [],
                     status: "PENDING",
                 },

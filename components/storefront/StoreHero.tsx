@@ -4,6 +4,7 @@ import type { AuthLocale } from "@/lib/i18n/auth"
 import { storefrontT } from "@/lib/i18n/storefront"
 import type { Store } from "@/lib/catalogue/store"
 import { whatsappNumber } from "@/lib/catalogue/store-query"
+import { GOVERNORATES } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
 import { STORE_WIDTH } from "./StoreFrame"
 
@@ -18,7 +19,11 @@ export default function StoreHero({ store, lang }: { store: Store; lang: AuthLoc
     const destination = store.latitude !== null && store.longitude !== null ? `${store.latitude},${store.longitude}` : `${store.name}, ${place}`
     const wa = store.whatsapp ? whatsappNumber(store.whatsapp) : null
     const outline = "inline-flex h-12 items-center rounded-full border-[1.5px] border-white/55 px-[18px] text-[14.5px] font-bold text-white hover:bg-white/10"
-    const governorates = store.deliveryGovernorates
+    const zones = GOVERNORATES.filter((g) => Object.hasOwn(store.deliveryFees, g.name)).map((g) => ({ name: lang === "ar" ? g.nameAr : g.name, fee: store.deliveryFees[g.name] }))
+    const fees = zones.map((z) => z.fee)
+    const cheapest = Math.min(...fees)
+    const dearest = Math.max(...fees)
+    const money = (fee: number) => (fee === 0 ? t("shop.free") : <span className="font-account-mono" dir="ltr">{formatAmount(fee)} DT</span>)
 
     return (
         <section className="relative overflow-hidden bg-teal text-white">
@@ -53,17 +58,29 @@ export default function StoreHero({ store, lang }: { store: Store; lang: AuthLoc
                     <dt className="text-[#9DC9CB]">{t("shop.pickup")}</dt>
                     <dd>{store.city}</dd>
                     <dt className="text-[#9DC9CB]">{t("shop.delivery")}</dt>
-                    <dd title={governorates.join(", ")}>
-                        {!store.offersDelivery || governorates.length === 0
-                            ? t("shop.pickupOnly")
-                            : governorates.length <= 3
-                              ? governorates.join(", ")
-                              : t("shop.governorates", { n: governorates.length })}
-                    </dd>
-                    {store.offersDelivery && governorates.length > 0 && (
+                    <dd>{zones.length === 0 ? t("shop.pickupOnly") : zones.length <= 3 ? zones.map((z) => z.name).join(", ") : t("shop.governorates", { n: zones.length })}</dd>
+                    {zones.length > 0 && (
                         <>
                             <dt className="text-[#9DC9CB]">{t("shop.deliveryFee")}</dt>
-                            <dd>{store.deliveryFee ? <span className="font-account-mono" dir="ltr">{formatAmount(store.deliveryFee)} DT</span> : t("shop.free")}</dd>
+                            <dd>
+                                {cheapest === dearest ? (
+                                    money(cheapest)
+                                ) : (
+                                    <details>
+                                        <summary className="cursor-pointer underline decoration-dotted underline-offset-4">
+                                            {money(cheapest)} – {money(dearest)}
+                                        </summary>
+                                        <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto pe-2">
+                                            {zones.map((z) => (
+                                                <li key={z.name} className="flex justify-between gap-4">
+                                                    <span>{z.name}</span>
+                                                    {money(z.fee)}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </details>
+                                )}
+                            </dd>
                         </>
                     )}
                 </dl>

@@ -2,6 +2,7 @@
 // Pure (no database) logic of the "same product in every shop" page: its address, and which shop is really cheapest
 // for the quantity and place the buyer chose.
 import { findGovernorate } from "@/lib/shared/governorates"
+import type { PublicOffer } from "./public-catalogue"
 
 export type CompareQuery = { near: string | null; quantity: number }
 /** As asked in the address: null when the buyer has not chosen a quantity yet */
@@ -43,6 +44,22 @@ export type OfferInput = {
     travel: number
     /** Null when the shop does not deliver to the buyer, or the buyer's place is unknown */
     deliveryFee: number | null
+}
+
+/** A shop's offer as the comparison needs it */
+export function compareOffer(o: PublicOffer) {
+    return {
+        id: o.publicProductId,
+        shop: o.shop,
+        priceTtc: Number(o.priceTtc),
+        priceHt: Number(o.price),
+        stock: o.stock,
+        minOrderQty: Math.max(1, o.minOrderQty ?? 1),
+        needsPriceReview: o.needsPriceReview,
+        distanceKm: o.shop.distanceKm,
+        travel: o.cost.travel,
+        deliveryFee: o.shop.deliveryFee,
+    }
 }
 
 /** Why a shop cannot serve this quantity, or "ok" */

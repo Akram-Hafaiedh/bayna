@@ -23,6 +23,6 @@ export function formatAmount(amountDt: number): string {
 export function formatMoneyExample(): { ttc: string; ht: string } {
   return {
     ttc: formatMoney(1284.5, true), // "1 284,500 DT TTC"
-    ht: formatMoney(1284.5, false), // "1 284,500 DT HT"
+    ht: formatMoney(1284.5 / 1.19, false), // the same price before TVA 19%: "1 079,412 DT HT"
   }
 }
