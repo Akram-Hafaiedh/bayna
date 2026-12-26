@@ -8,7 +8,7 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
 import { inventoryCounts } from "@/lib/inventory/inventory-view"
-import { ORDER_SHOP_STATUS_LABEL, type OrderShopStatusValue } from "@/lib/orders/order-status"
+import ShopOrderStatusPill from "@/components/orders/ShopOrderStatusPill"
 import { timeAgo } from "@/lib/shared/time-ago"
 import { NavIcon } from "@/components/shell/NavIcon"
 import type { IconName } from "@/lib/backoffice/sidebar-nav"
@@ -23,21 +23,10 @@ type Params = Promise<{ publicShopId: string }>
 const INK = "#0A2A30"
 const CARD = "border border-[#DAD4C6] bg-white rounded-[14px]"
 const BTN = "inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-[#D3CCBB] bg-white px-[18px] text-sm font-semibold text-[#0A2A30] transition hover:bg-[#FBFAF6]"
-const BTN_PRIMARY = "border-[#0E4F57] bg-[#0E4F57] text-white hover:bg-[#0b3f45]"
+// Added after BTN, so it has to win over the white background and dark text there
+const BTN_PRIMARY = "border-[#0E4F57]! bg-[#0E4F57]! text-white! hover:bg-[#0b3f45]!"
 const TH = "px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.06em] text-[#5B6D6B] whitespace-nowrap border-b border-[#DAD4C6]"
 const TD = "px-5 py-3.5 border-b border-[#F4F1EA] whitespace-nowrap"
-
-const STATUS_PILL: Record<OrderShopStatusValue, string> = {
-    REQUESTED: "bg-[#FFF1D6] text-[#7A4A00]",
-    ACCEPTED: "bg-[#DCEBEA] text-[#0A3A41]",
-    PREPARING: "bg-[#EEE9FA] text-[#4F34A0]",
-    READY: "bg-[#E1F4E8] text-[#0E5C34]",
-    COMPLETED: "bg-[#F4F1EA] text-[#5B6D6B]",
-    CANCELLED: "bg-[#F4F1EA] text-[#5B6D6B]",
-    DECLINED: "bg-[#FCE8E6] text-[#A3231B]",
-    EXPIRED: "bg-[#F4F1EA] text-[#5B6D6B]",
-    DISPUTED: "bg-[#FCE8E6] text-[#A3231B]",
-}
 
 const nf = new Intl.NumberFormat("fr-TN", { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 const fmtDt = (n: number) => `${nf.format(n).replace(/[\u00A0\u202F]/g, " ")} DT`
@@ -425,11 +414,7 @@ async function ShopToday({ params }: { params: Params }) {
                                                     <td className={`${TD} text-[#5B6D6B]`}>{s._count.items}</td>
                                                     <td className={`${TD} text-right font-mono`}>{fmtDt(Number(s.totalTtc))}</td>
                                                     <td className={TD}>
-                                                        <span
-                                                            className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap ${STATUS_PILL[s.status]}`}
-                                                        >
-                                                            {ORDER_SHOP_STATUS_LABEL[s.status]}
-                                                        </span>
+                                                        <ShopOrderStatusPill status={s.status} />
                                                     </td>
                                                     <td className={`${TD} text-[#5B6D6B]`}>{timeAgo(s.createdAt)}</td>
                                                 </tr>
