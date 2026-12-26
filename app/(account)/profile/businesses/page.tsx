@@ -26,7 +26,7 @@ type Shop = {
 }
 
 function initialsOf(name: string) {
-    const parts = name.trim().split(/\s+/).filter(Boolean)
+    const parts = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
     return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase().slice(0, 2)
 }
 
@@ -86,9 +86,9 @@ export default function BusinessesPage() {
 
     if (loading) {
         return (
-            <div className="flex-1 px-4 py-8 min-[901px]:px-8">
+            <div>
                 <div className="h-9 w-64 animate-pulse rounded-lg bg-[#E4DFD2]" />
-                <div className="mt-4 h-40 animate-pulse rounded-3xl bg-[#F1EEE5]" />
+                <div className="mt-4 h-40 animate-pulse rounded-3xl bg-[#E8E4D8]" />
             </div>
         )
     }
@@ -97,7 +97,7 @@ export default function BusinessesPage() {
 
     return (
         <AccountPageShell>
-            <main className="w-full max-w-[900px] flex-1 pt-9 max-[900px]:px-1">
+            <div className="min-w-0">
                 <PageHeader
                     title={t("biz.title")}
                     subtitle={t("biz.subtitle")}
@@ -182,10 +182,10 @@ export default function BusinessesPage() {
                         {t("biz.createHint")}
                     </span>
                 </div>
-            </main>
+            </div>
 
             {/* Right rail */}
-            <aside className="flex w-full min-w-0 flex-1 basis-[320px] max-w-[440px] flex-col gap-5 pt-9 max-[900px]:max-w-none">
+            <aside className="flex min-w-0 flex-col gap-5">
                 <InfoCard title={t("biz.rolesTitle")}>
                     <InfoRow label={t("biz.role.owner")}>{t("biz.roleDesc.owner")}</InfoRow>
                     <InfoRow label={t("biz.role.admin")}>{t("biz.roleDesc.admin")}</InfoRow>

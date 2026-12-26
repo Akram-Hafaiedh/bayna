@@ -34,7 +34,7 @@ export function InfoRow({ label, children }: { label: string; children: ReactNod
     return (
         <div className="flex items-baseline justify-between gap-3.5 border-t border-[#ECE7DA] py-[11px] text-[14.5px]">
             <span className="text-[#5B6D6B]">{label}</span>
-            <strong className="text-right font-semibold text-[#0A2A30]">{children}</strong>
+            <strong className="text-end font-semibold text-[#0A2A30]">{children}</strong>
         </div>
     )
 }

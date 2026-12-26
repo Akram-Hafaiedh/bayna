@@ -25,13 +25,17 @@ export async function GET() {
                 image: true,
                 emailVerified: true,
                 lastLoginAt: true,
+                passwordChangedAt: true,
+                twoFactor: { select: { enabledAt: true } },
                 locale: true,
                 timezone: true,
                 preferences: true,
             },
         })
 
-        return NextResponse.json({ user })
+        if (!user) return NextResponse.json({ user })
+        const { twoFactor, ...shown } = user
+        return NextResponse.json({ user: { ...shown, twoFactorOn: !!twoFactor?.enabledAt } })
     } catch (error) {
         console.error("Get profile error:", error)
         return NextResponse.json(

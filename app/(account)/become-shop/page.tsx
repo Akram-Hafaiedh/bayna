@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import ShopProfileForm, { EMPTY_PROFILE, type ProfileValues } from "@/components/shop/ShopProfileForm"
+import { deliveryFormFees } from "@/lib/shops/delivery"
 import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 
 function toValues(p: Record<string, unknown>): ProfileValues {
@@ -24,8 +25,7 @@ function toValues(p: Record<string, unknown>): ProfileValues {
         longitude: n("longitude"),
         locationSource: typeof p.locationSource === "string" ? p.locationSource : null,
         offersDelivery: p.offersDelivery === true,
-        deliveryFee: p.deliveryFee == null ? "" : String(p.deliveryFee),
-        deliveryGovernorates: Array.isArray(p.deliveryGovernorates) ? p.deliveryGovernorates.filter((x): x is string => typeof x === "string") : [],
+        deliveryFees: deliveryFormFees(p),
     }
 }
 
@@ -104,13 +104,13 @@ export default function BecomeShopPage() {
 
     if (role === "ADMIN") {
         return (
-            <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
-                <h1 className="text-xl font-semibold text-zinc-900">
+            <div className="rounded-2xl border border-line bg-white p-8 text-center">
+                <h1 className="text-xl font-semibold text-ink">
                     {t("become.adminTitle")}
                 </h1>
                 <Link
                     href="/admin/dashboard"
-                    className="mt-6 inline-flex h-10 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-800"
+                    className="mt-6 inline-flex h-10 items-center rounded-full bg-ink px-4 text-sm font-medium text-white hover:bg-teal"
                 >
                     {t("become.adminCta")}
                 </Link>
@@ -119,7 +119,7 @@ export default function BecomeShopPage() {
     }
 
     if (appStatus === "loading") {
-        return <p className="text-sm text-zinc-500">{t("become.loading")}</p>
+        return <p className="text-sm text-muted">{t("become.loading")}</p>
     }
 
     // Create the application, or save changes to a pending one
@@ -188,8 +188,8 @@ export default function BecomeShopPage() {
     return (
         <div className="max-w-3xl space-y-6">
             {pending ? (
-                <div className="rounded-xl border border-amber-100 bg-amber-50 p-6">
-                    <h1 className="text-xl font-semibold text-amber-900">{t("become.pendingTitle")}</h1>
+                <div className="rounded-xl border border-amber-card-line bg-amber-card p-6">
+                    <h1 className="font-account-title text-[26px] font-extrabold tracking-[-0.02em] text-ink">{t("become.pendingTitle")}</h1>
                     <p className="mt-2 text-sm text-amber-800">
                         {t("become.pendingBody1")}
                         {another ? t("become.pendingBody2") : t("become.pendingBody2b")}
@@ -199,13 +199,13 @@ export default function BecomeShopPage() {
                             type="button"
                             onClick={withdraw}
                             disabled={withdrawing}
-                            className="h-10 rounded-lg border border-red-200 bg-white px-4 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            className="h-11 rounded-full border-[1.5px] border-[#E3BDB8] bg-white px-5 text-sm font-bold text-danger hover:bg-[#FCE8E6] disabled:opacity-50"
                         >
                             {withdrawing ? t("become.withdrawing") : t("become.withdraw")}
                         </button>
                         <Link
                             href={another ? "/shop" : "/profile"}
-                            className="inline-flex h-10 items-center rounded-lg border border-amber-200 bg-white px-4 text-sm font-medium text-amber-900 hover:bg-amber-50"
+                            className="inline-flex h-11 items-center rounded-full border-[1.5px] border-ink bg-white px-5 text-sm font-bold text-ink hover:bg-warm"
                         >
                             {another ? t("become.backShop") : t("become.backProfile")}
                         </Link>
@@ -213,14 +213,14 @@ export default function BecomeShopPage() {
                 </div>
             ) : (
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+                    <h1 className="font-account-title text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em]">
                         {another ? t("become.newShop") : t("become.openShop")}
                     </h1>
-                    <p className="mt-1 text-sm text-zinc-500">
+                    <p className="mt-2.5 max-w-[60ch] text-base leading-[1.55] text-muted">
                         {another ? t("become.newShopBody") : t("become.openShopBody")}
                     </p>
                     {another && (
-                        <Link href="/shop" className="mt-3 inline-block text-sm text-zinc-500 hover:text-zinc-900">
+                        <Link href="/shop" className="mt-3 inline-block text-sm text-muted hover:text-ink">
                             {t("become.backLink")}
                         </Link>
                     )}
@@ -232,33 +232,33 @@ export default function BecomeShopPage() {
             )}
 
             {!pending && businesses.length > 0 && (
-                <fieldset className="rounded-xl border border-zinc-200 bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-zinc-900">{t("become.bizQuestion")}</legend>
-                    <p className="mt-1 text-sm text-zinc-500">
+                <fieldset className="rounded-2xl border border-line bg-white p-6">
+                    <legend className="px-1 text-base font-semibold text-ink">{t("become.bizQuestion")}</legend>
+                    <p className="mt-1 text-sm text-muted">
                         {t("become.bizHint")}
                     </p>
                     <div className="mt-3 space-y-2">
                         {businesses.map((b) => (
-                            <label key={b.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-800">
+                            <label key={b.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
                                 <input
                                     type="radio"
                                     name="business"
                                     value={b.id}
                                     checked={businessChoice === b.id}
                                     onChange={() => setBusinessChoice(b.id)}
-                                    className="h-4 w-4 accent-zinc-900"
+                                    className="h-4 w-4 accent-teal"
                                 />
                                 {t("become.addTo")} <span className="font-medium">{b.name}</span>
                             </label>
                         ))}
-                        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-800">
+                        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
                             <input
                                 type="radio"
                                 name="business"
                                 value="new"
                                 checked={businessChoice === "new"}
                                 onChange={() => setBusinessChoice("new")}
-                                className="h-4 w-4 accent-zinc-900"
+                                className="h-4 w-4 accent-teal"
                             />
                             {t("become.separateBiz")}
                         </label>
@@ -267,9 +267,9 @@ export default function BecomeShopPage() {
             )}
 
             {!pending && (businesses.length === 0 || businessChoice === "new") && (
-                <fieldset className="rounded-xl border border-zinc-200 bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-zinc-900">{t("become.yourBiz")}</legend>
-                    <p className="mt-1 text-sm text-zinc-500">
+                <fieldset className="rounded-2xl border border-line bg-white p-6">
+                    <legend className="px-1 text-base font-semibold text-ink">{t("become.yourBiz")}</legend>
+                    <p className="mt-1 text-sm text-muted">
                         {t("become.yourBizHint")}
                     </p>
                     <input
@@ -278,7 +278,7 @@ export default function BecomeShopPage() {
                         value={newBusinessName}
                         onChange={(e) => setNewBusinessName(e.target.value)}
                         placeholder={t("become.bizPlaceholder")}
-                        className="mt-3 h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                        className="mt-3 h-10 w-full rounded-lg border border-input-line bg-white px-3 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-mint"
                     />
                 </fieldset>
             )}

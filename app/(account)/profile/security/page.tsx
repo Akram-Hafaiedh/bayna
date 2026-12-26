@@ -1,8 +1,7 @@
 "use client"
 // app/(account)/profile/security/page.tsx
 // Account · Security — matches Account-Security.dc.html.
-// Password change (real API), sign-in methods, two-step verification (placeholder),
-// signed-in devices (real sessions API), delete account (real API + blockers).
+// Password change, sign-in methods, two-step verification, signed-in devices, delete account.
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/ui/Toast"
 import { useConfirm } from "@/components/ui/ConfirmDialog"
@@ -11,6 +10,7 @@ import PageHeader from "@/components/account/PageHeader"
 import SettingsRow from "@/components/account/SettingsRow"
 import { InfoCard, InfoRow } from "@/components/account/InfoCard"
 import Badge from "@/components/account/Badge"
+import TwoStep, { type TwoStepState } from "@/components/account/TwoStep"
 import DeleteAccountRow from "@/components/account/DeleteAccountRow"
 import { pickClass } from "@/components/account/PickButton"
 import { accountInputClass, accountTableClass, accountThClass, accountTdClass } from "@/components/account/fields"
@@ -30,10 +30,13 @@ type SessionRow = {
 export default function SecurityPage() {
     const toast = useToast()
     const confirm = useConfirm()
-    const t = useAccountLocale().t
+    const { t, lang } = useAccountLocale()
 
     const [sessions, setSessions] = useState<SessionRow[]>([])
     const [sessionsLoading, setSessionsLoading] = useState(true)
+
+    const [twoStep, setTwoStep] = useState<TwoStepState | null>(null)
+    const [pwChangedAt, setPwChangedAt] = useState<string | null | undefined>(undefined)
 
     // Password change
     const [pwOpen, setPwOpen] = useState(false)
@@ -56,6 +59,14 @@ export default function SecurityPage() {
             }
         }
         load()
+        fetch("/api/profile/two-factor", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => d && setTwoStep(d))
+            .catch(() => {})
+        fetch("/api/profile", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => setPwChangedAt(d?.user?.passwordChangedAt ?? null))
+            .catch(() => {})
     }, [])
 
     async function changePassword(e: React.FormEvent) {
@@ -78,6 +89,7 @@ export default function SecurityPage() {
                 return
             }
             toast.success(t("sec.changed"))
+            setPwChangedAt(new Date().toISOString())
             setPwOpen(false)
             setCurrentPassword("")
             setNewPassword("")
@@ -108,24 +120,34 @@ export default function SecurityPage() {
     }
 
     async function revokeSession(id: string) {
-        // TODO: /api/profile/sessions only supports revoke-others; add a per-session
-        // revoke endpoint (DELETE /api/profile/sessions/[id]) to wire this button.
-        toast.info(t("sec.revokeSoon"))
-        void id
+        const res = await fetch(`/api/profile/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null)
+        // 404: it was already signed out, which is what was asked
+        if (!res || (!res.ok && res.status !== 404)) {
+            toast.error(t("sec.deviceError"))
+            return
+        }
+        setSessions((prev) => prev.filter((s) => s.id !== id))
+        toast.success(t("sec.deviceDone"))
     }
 
+    const day = (iso: string) => new Date(iso).toLocaleDateString(lang === "ar" ? "ar-TN" : lang === "fr" ? "fr-TN" : "en-GB", { day: "numeric", month: "long", year: "numeric" })
+    const checks = [
+        { key: "sec.check.strongPw", done: true },
+        { key: "sec.check.twoStep", done: !!twoStep?.enabled },
+        { key: "sec.check.recovery", done: !!twoStep && twoStep.recoveryLeft > 0 },
+    ]
     const othersCount = sessions.filter((s) => !s.isCurrent).length
 
     return (
         <AccountPageShell>
-            <main className="w-full max-w-[900px] flex-1 pt-9 max-[900px]:px-1">
+            <div className="min-w-0">
                 <PageHeader
                     title={t("sec.title")}
                     subtitle={t("sec.subtitle")}
                 />
 
                 {/* Password */}
-                <SettingsRow label={t("sec.password")} hint={t("sec.passwordHint")}>
+                <SettingsRow label={t("sec.password")} hint={pwChangedAt === undefined ? undefined : pwChangedAt ? t("sec.passwordHint", { date: day(pwChangedAt) }) : t("sec.passwordHintNever")}>
                     <div className="flex flex-wrap items-center gap-3.5">
                         <span className="font-account-mono text-lg tracking-[0.2em] text-[#0A2A30]" aria-label={t("sec.passwordHidden")}>
                             ••••••••••
@@ -160,36 +182,9 @@ export default function SecurityPage() {
                     </div>
                 </SettingsRow>
 
-                {/* Two-step verification — no backend yet, UI is a placeholder */}
-                <SettingsRow
-                    label={t("sec.twoStep")}
-                    hint={t("sec.twoStepHint")}
-                >
-                    <div className="overflow-hidden rounded-[20px] border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6]">
-                        <div className="flex flex-wrap items-center gap-3.5 px-[18px] py-4">
-                            <span className="min-w-[180px] flex-1">
-                                <b className="block text-[15px]">{t("sec.smsCode")}</b>
-                                <span className="text-[13px] text-[#5B6D6B]">{t("sec.smsCodeSub")}</span>
-                            </span>
-                            <Badge tone="mute">{t("sec.off")}</Badge>
-                            <button type="button" disabled title={t("common.comingSoon")} className={`${pickClass("sm")} opacity-50`}>{t("sec.setUp")}</button>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3.5 border-t border-[#DAD4C6] px-[18px] py-4">
-                            <span className="min-w-[180px] flex-1">
-                                <b className="block text-[15px]">{t("sec.authenticator")}</b>
-                                <span className="text-[13px] text-[#5B6D6B]">{t("sec.authenticatorSub")}</span>
-                            </span>
-                            <button type="button" disabled title={t("common.comingSoon")} className={`${pickClass("sm")} opacity-50`}>{t("sec.setUp")}</button>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3.5 border-t border-[#DAD4C6] px-[18px] py-4">
-                            <span className="min-w-[180px] flex-1">
-                                <b className="block text-[15px]">{t("sec.recoveryCodes")}</b>
-                                <span className="text-[13px] text-[#5B6D6B]">{t("sec.recoveryCodesSub")}</span>
-                            </span>
-                            <button type="button" disabled title={t("common.comingSoon")} className={`${pickClass("sm")} opacity-50`}>{t("sec.viewCodes")}</button>
-                        </div>
-                    </div>
-                    {/* TODO: two-step verification has no backend yet — these controls are placeholders. */}
+                {/* Two-step verification */}
+                <SettingsRow label={t("sec.twoStep")} hint={t("sec.twoStepHint")}>
+                    <TwoStep state={twoStep} onChange={setTwoStep} day={day} />
                 </SettingsRow>
 
                 {/* Signed-in devices */}
@@ -214,14 +209,15 @@ export default function SecurityPage() {
                                         {sessions.map((s) => (
                                             <tr key={s.id}>
                                                 <td className={accountTdClass}>
-                                                    <b>{s.isCurrent ? t("sec.thisDevice") : s.deviceLabel}</b>
-                                                    {s.userAgent && <div className="text-[12.5px] text-[#5B6D6B]">{s.userAgent}</div>}
+                                                    <b>{s.deviceLabel}</b>
                                                 </td>
-                                                <td className={accountTdClass}>{s.ip ?? "—"}</td>
                                                 <td className={accountTdClass}>
-                                                    {s.isCurrent ? <Badge tone="ok">{t("sec.thisDevice")}</Badge> : timeAgo(s.lastActiveAt)}
+                                                    <bdi dir="ltr">{s.ip ?? "—"}</bdi>
                                                 </td>
-                                                <td className={`${accountTdClass} text-right`}>
+                                                <td className={accountTdClass}>
+                                                    {s.isCurrent ? <Badge tone="ok">{t("sec.thisDevice")}</Badge> : timeAgo(s.lastActiveAt, undefined, lang)}
+                                                </td>
+                                                <td className={`${accountTdClass} text-end`}>
                                                     {!s.isCurrent && (
                                                         <button type="button" onClick={() => void revokeSession(s.id)} className="font-bold text-[#A3231B] hover:underline">
                                                             {t("menu.signOut")}
@@ -251,16 +247,19 @@ export default function SecurityPage() {
                 >
                     <DeleteAccountRow />
                 </SettingsRow>
-            </main>
+            </div>
 
             {/* Right rail */}
-            <aside className="flex w-full min-w-0 flex-1 basis-[320px] max-w-[440px] flex-col gap-5 pt-9 max-[900px]:max-w-none">
+            <aside className="flex min-w-0 flex-col gap-5">
                 <InfoCard title={t("sec.checkup")}>
-                    <p className="mb-1 font-account-mono text-[12.5px] text-[#5B6D6B]">{t("sec.checkupCount")}</p>
-                    <CheckItem done>{t("sec.check.strongPw")}</CheckItem>
-                    <CheckItem done={false} pending>{t("sec.check.twoStep")}</CheckItem>
-                    <CheckItem done={false} pending>{t("sec.check.recovery")}</CheckItem>
-                    <CheckItem done={false} pending>{t("sec.check.authenticator")}</CheckItem>
+                    <p className="mb-1 font-account-mono text-[12.5px] text-[#5B6D6B]">
+                        {t("sec.checkupCount", { done: String(checks.filter((c) => c.done).length), total: String(checks.length) })}
+                    </p>
+                    {checks.map((c) => (
+                        <CheckItem key={c.key} done={c.done} pending={!c.done}>
+                            {t(c.key)}
+                        </CheckItem>
+                    ))}
                 </InfoCard>
 
                 <InfoCard title={t("sec.recent")}>
@@ -270,8 +269,8 @@ export default function SecurityPage() {
                         <p className="text-sm text-[#8A9794]">{t("sec.noSignins")}</p>
                     ) : (
                         sessions.slice(0, 4).map((s) => (
-                            <InfoRow key={s.id} label={s.isCurrent ? t("sec.thisDevice") : timeAgo(s.lastActiveAt)}>
-                                {s.ip ?? s.deviceLabel}
+                            <InfoRow key={s.id} label={s.isCurrent ? t("sec.thisDevice") : timeAgo(s.lastActiveAt, undefined, lang)}>
+                                {s.deviceLabel}
                             </InfoRow>
                         ))
                     )}

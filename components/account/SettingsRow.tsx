@@ -29,8 +29,8 @@ export default function SettingsRow({
         )
     }
     return (
-        <div className="grid grid-cols-1 gap-3 border-t border-[#DAD4C6] py-6 min-[901px]:grid-cols-[280px_1fr] min-[901px]:gap-x-8">
-            <div className="min-[901px]:flex min-[901px]:items-start min-[901px]:pt-3">
+        <div className="grid grid-cols-1 gap-3 border-t border-[#DAD4C6] py-6 md:grid-cols-[200px_1fr] md:gap-x-7">
+            <div className="md:pt-3">
                 <div>
                     <label htmlFor={id} className="block text-[15.5px] font-bold text-[#0A2A30]">
                         {label}

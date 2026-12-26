@@ -32,7 +32,7 @@ test("photo and language push it to 5 of 5", () => {
     assert.equal(c.percent, 100)
 })
 
-test("two-factor is marked pending until the backend exists", () => {
+test("two-factor is marked as the next thing to do until it is on", () => {
     const c = profileCompleteness(base)
     const tf = c.items.find((i) => i.key === "two_factor")
     assert.equal(tf?.done, false)

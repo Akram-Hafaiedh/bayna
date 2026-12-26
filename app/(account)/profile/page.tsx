@@ -4,11 +4,13 @@
 // Photo, name, email, mobile, language (EN/FR/AR with RTL), price display, date & time.
 // Persists through PATCH /api/profile (name, phone, locale, timezone, preferences).
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useToast } from "@/components/ui/Toast"
 import AccountPageShell from "@/components/account/AccountPageShell"
 import PageHeader from "@/components/account/PageHeader"
 import SettingsRow from "@/components/account/SettingsRow"
+import PhotoField from "@/components/account/PhotoField"
 import { InfoCard, InfoRow } from "@/components/account/InfoCard"
 import SaveBar from "@/components/account/SaveBar"
 import Badge from "@/components/account/Badge"
@@ -25,6 +27,7 @@ type ProfileData = {
     email: string | null
     phone: string | null
     image: string | null
+    twoFactorOn?: boolean
     locale: string | null
     timezone: string | null
     emailVerified: string | null
@@ -56,7 +59,9 @@ function applyLocale(code: Language) {
 export default function ProfilePage() {
     const { update } = useSession()
     const toast = useToast()
+    const router = useRouter()
     const { t, lang } = useAccountLocale()
+    const shownLang: Language = lang
 
     const [data, setData] = useState<ProfileData | null>(null)
     const [businesses, setBusinesses] = useState<{ id: string; name: string; shopCount: number }[]>([])
@@ -83,7 +88,7 @@ export default function ProfilePage() {
 
                 if (profileJson.user) {
                     const u = profileJson.user as ProfileData & { preferences?: { priceDisplay?: string; dateFormat?: string } | null }
-                    const lang = (u.locale as Language) || "en"
+                    const lang = shownLang // the language on screen: opening this page must not switch it back
                     const prefs = u.preferences ?? {}
                     const pd = prefs.priceDisplay === "ttc" ? "ttc" : "ht"
                     const df = DATE_FORMATS.includes(prefs.dateFormat ?? "") ? (prefs.dateFormat as string) : DATE_FORMATS[0]
@@ -98,7 +103,6 @@ export default function ProfilePage() {
                     setDateFormat(df)
                     setTimezone(tz)
                     setSaved({ name: u.name ?? "", phone: phoneLocal, language: lang, priceDisplay: pd, dateFormat: df, timezone: tz })
-                    applyLocale(lang)
                 }
                 if (Array.isArray(bizJson.businesses)) setBusinesses(bizJson.businesses)
             } catch {
@@ -142,6 +146,7 @@ export default function ProfilePage() {
             if (json.user) setData((d) => (d ? { ...d, ...json.user } : d))
             applyLocale(language)
             await update()
+            router.refresh()
             toast.success(t("profile.saved"))
         } catch {
             toast.error(t("common.error"))
@@ -157,7 +162,6 @@ export default function ProfilePage() {
         setPriceDisplay(saved.priceDisplay)
         setDateFormat(saved.dateFormat)
         setTimezone(saved.timezone)
-        applyLocale(saved.language)
     }
 
     function initials() {
@@ -171,7 +175,7 @@ export default function ProfilePage() {
         phone: data?.phone ?? null,
         language: data?.locale ?? null,
         photoUrl: data?.image ?? null,
-        twoFactorOn: false, // TODO: no 2FA backend yet
+        twoFactorOn: !!data?.twoFactorOn,
     })
 
     const money = formatMoneyExample()
@@ -181,16 +185,16 @@ export default function ProfilePage() {
 
     if (loading) {
         return (
-            <div className="flex-1 px-4 py-8 min-[901px]:px-8">
+            <div>
                 <div className="h-9 w-56 animate-pulse rounded-lg bg-[#E4DFD2]" />
-                <div className="mt-4 h-64 animate-pulse rounded-2xl bg-[#F1EEE5]" />
+                <div className="mt-4 h-64 animate-pulse rounded-2xl bg-[#E8E4D8]" />
             </div>
         )
     }
 
     return (
         <AccountPageShell>
-            <main className="w-full max-w-[900px] flex-1 pt-9 max-[900px]:px-1">
+            <div className="min-w-0">
                 <PageHeader
                     title={t("profile.title")}
                     subtitle={t("profile.subtitle")}
@@ -198,24 +202,14 @@ export default function ProfilePage() {
 
                 {/* Photo */}
                 <SettingsRow label={t("profile.photo")} hint={t("profile.photoHint")}>
-                    <div className="flex flex-wrap items-center gap-5">
-                        {data?.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={data.image} alt="" className="h-[84px] w-[84px] rounded-full object-cover" />
-                        ) : (
-                            <span className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-[#DCEBEA] font-account-title text-[30px] font-bold text-[#0A3A41]">
-                                {initials()}
-                            </span>
-                        )}
-                        <div className="flex flex-wrap gap-2.5">
-                            <button type="button" disabled title={t("common.comingSoon")} className="inline-flex h-10 items-center justify-center rounded-full border-[1.5px] border-[#0A2A30] px-[18px] text-sm font-bold text-[#0A2A30] opacity-50">
-                                {t("profile.uploadPhoto")}
-                            </button>
-                            <button type="button" disabled title={t("common.comingSoon")} className="inline-flex h-10 items-center justify-center rounded-full border-[1.5px] border-[#DAD4C6] px-[18px] text-sm font-bold text-[#5B6D6B] opacity-60">
-                                {t("profile.remove")}
-                            </button>
-                        </div>
-                    </div>
+                    <PhotoField
+                        image={data?.image ?? null}
+                        initials={initials()}
+                        onChange={(image) => {
+                            setData((d) => (d ? { ...d, image } : d))
+                            void update()
+                        }}
+                    />
                 </SettingsRow>
 
                 {/* Full name */}
@@ -263,16 +257,7 @@ export default function ProfilePage() {
                             className={`${accountInputClass} min-w-0 flex-1`}
                         />
                     </div>
-                    <div className="mt-2.5">
-                        {data?.phone ? (
-                            <Badge tone="ok">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
-                                {t("profile.verified")}
-                            </Badge>
-                        ) : (
-                            <Badge tone="mute">{t("profile.notAdded")}</Badge>
-                        )}
-                    </div>
+                    {!data?.phone && <div className="mt-2.5"><Badge tone="mute">{t("profile.notAdded")}</Badge></div>}
                 </SettingsRow>
 
                 {/* Language */}
@@ -286,10 +271,7 @@ export default function ProfilePage() {
                                     type="button"
                                     role="radio"
                                     aria-checked={active}
-                                    onClick={() => {
-                                        setLanguage(l.code)
-                                        applyLocale(l.code)
-                                    }}
+                                    onClick={() => setLanguage(l.code)}
                                     className={`rounded-full border-[1.5px] px-5 py-2.5 text-[15px] font-bold transition ${
                                         l.native ? "font-account-arabic" : ""
                                     } ${
@@ -352,14 +334,13 @@ export default function ProfilePage() {
                 </SettingsRow>
 
                 <SaveBar dirty={dirty} saving={saving} onSave={handleSave} onDiscard={handleDiscard} />
-            </main>
+            </div>
 
             {/* Right rail */}
-            <aside className="flex w-full min-w-0 flex-1 basis-[320px] max-w-[440px] flex-col gap-5 pt-9 max-[900px]:max-w-none">
+            <aside className="flex min-w-0 flex-col gap-5">
                 <InfoCard title={t("profile.atAGlance")}>
                     <InfoRow label={t("profile.memberSince")}>{memberSince}</InfoRow>
                     <InfoRow label={t("profile.businesses")}>{businesses.length}</InfoRow>
-                    <InfoRow label={businesses[0] ? t("profile.roleIn", { name: businesses[0].name }) : t("profile.role")}>{t("profile.owner")}</InfoRow>
                     <InfoRow label={t("profile.lastSignIn")}>{lastLogin}</InfoRow>
                 </InfoCard>
 

@@ -190,7 +190,7 @@ function PlanCard({
             <div className="mt-2.5 text-[13.5px] leading-[1.6] text-[#2E4A4D]">
                 {shops === null ? t("sub.unlimitedShops") : t(shops === 1 ? "sub.shopsCount" : "sub.shopsCountMany", { count: String(shops) })}
                 <br />
-                {people === null ? t("sub.unlimitedPeople") : t("sub.peopleCount", { count: String(people) })}
+                {people === null ? t("sub.unlimitedPeople") : t(people === 1 ? "sub.peopleCountOne" : "sub.peopleCount", { count: String(people) })}
                 <br />
                 {products === null ? t("sub.unlimitedProducts") : t("sub.productsCount", { count: fmtCount(products) })}
             </div>
@@ -336,9 +336,9 @@ export default function SubscriptionPage() {
 
     if (loading) {
         return (
-            <div className="flex-1 px-4 py-8 min-[901px]:px-8">
+            <div>
                 <div className="h-9 w-64 animate-pulse rounded-lg bg-[#E4DFD2]" />
-                <div className="mt-4 h-40 animate-pulse rounded-3xl bg-[#F1EEE5]" />
+                <div className="mt-4 h-40 animate-pulse rounded-3xl bg-[#E8E4D8]" />
             </div>
         )
     }
@@ -350,7 +350,7 @@ export default function SubscriptionPage() {
     if (businesses.length === 0 || !data) {
         return (
             <AccountPageShell>
-                <main className="w-full max-w-[900px] flex-1 pt-9 max-[900px]:px-1">
+                <div className="min-w-0 xl:col-span-2">
                     <PageHeader title={t("sub.title")} subtitle={t("sub.subtitle")} />
                     <div className="rounded-3xl border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] p-10 text-center">
                         <p className="text-[15px] text-[#5B6D6B]">
@@ -364,7 +364,7 @@ export default function SubscriptionPage() {
                             </Link>
                         )}
                     </div>
-                </main>
+                </div>
             </AccountPageShell>
         )
     }
@@ -391,7 +391,7 @@ export default function SubscriptionPage() {
 
     return (
         <AccountPageShell>
-            <main className="w-full max-w-[900px] flex-1 pt-9 max-[900px]:px-1">
+            <div className="min-w-0 xl:col-span-2">
                 <PageHeader
                     title={t("sub.title")}
                     subtitle={
@@ -758,7 +758,7 @@ export default function SubscriptionPage() {
                         </tbody>
                     </table>
                 </SettingsRow>
-            </main>
+            </div>
         </AccountPageShell>
     )
 }

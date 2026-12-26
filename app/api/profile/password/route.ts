@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
+import { notifications, notify } from "@/lib/notifications"
 
 export async function POST(req: Request) {
     try {
@@ -50,15 +51,16 @@ export async function POST(req: Request) {
 
         const hashedPassword = await bcrypt.hash(newPassword, 12)
 
-        await withAudit(actorFromSession(session, requestMeta(req)), (tx) =>
-            tx.user.update({
+        await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
+            await tx.user.update({
                 where: { id: user.id },
                 data: {
                     password: hashedPassword,
                     passwordChangedAt: new Date(),
                 },
             })
-        )
+            await notify(tx, user.id, notifications.passwordChanged())
+        })
 
         return NextResponse.json({
             message: "Password updated successfully",

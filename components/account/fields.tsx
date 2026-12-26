@@ -7,5 +7,5 @@ export const accountInputClass =
 /** The design's table (.tbl2): uppercase muted headers, hairline rows. */
 export const accountTableClass = "w-full border-collapse text-sm"
 export const accountThClass =
-    "pb-2.5 pr-3 text-left text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#5B6D6B] border-b border-[#DAD4C6]"
-export const accountTdClass = "border-b border-[#EAE5D8] py-[13px] pr-3 align-middle"
+    "pb-2.5 pe-3 text-start text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#5B6D6B] border-b border-[#DAD4C6]"
+export const accountTdClass = "border-b border-[#EAE5D8] py-[13px] pe-3 align-middle"
