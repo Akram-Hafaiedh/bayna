@@ -1,6 +1,7 @@
 // lib/catalogue/store.ts
 // Reads for one shop's public page. Only what a buyer may see: an ACTIVE shop and its ACTIVE products.
 // Every field is picked by hand, so cost prices and staff details can never reach the page.
+import { photosOf } from "@/lib/photos/photos"
 import { cache } from "react"
 import { prisma } from "@/lib/prisma"
 import { deliveryFeesOf } from "@/lib/shops/delivery"
@@ -68,7 +69,7 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
         select: {
             publicProductId: true, name: true, nameAr: true, brand: true, unit: true, price: true, priceTtc: true,
             stock: true, minOrderQty: true, needsPriceReview: true, images: true,
-            catalogItem: { select: { slug: true, isActive: true, deletedAt: true } },
+            catalogItem: { select: { slug: true, isActive: true, deletedAt: true, images: true } },
         },
     })
 
@@ -85,7 +86,7 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
             stock: p.stock,
             minOrderQty: Math.max(1, p.minOrderQty ?? 1),
             needsPriceReview: p.needsPriceReview,
-            image: (p.images[0] ?? null) as string | null,
+            photos: photosOf(p.images, p.catalogItem?.images),
             /** The "same product in every shop" page, when the product is linked to a live catalogue item */
             compareSlug: p.catalogItem?.isActive && !p.catalogItem.deletedAt ? p.catalogItem.slug : null,
         })),

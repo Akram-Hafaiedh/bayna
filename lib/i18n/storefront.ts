@@ -59,6 +59,10 @@ const en: Dict = {
     "product.quantity": "Quantity of {name}",
     "product.less": "Less",
     "product.more": "More",
+    "photos.open": "View the photos of {name}",
+    "photos.close": "Close",
+    "photos.previous": "Previous photo",
+    "photos.next": "Next photo",
     "product.inRequest": "{n} in your request",
 
     "cart.title": "Your request",
@@ -286,6 +290,10 @@ const fr: Dict = {
     "product.quantity": "Quantité de {name}",
     "product.less": "Moins",
     "product.more": "Plus",
+    "photos.open": "Voir les photos de {name}",
+    "photos.close": "Fermer",
+    "photos.previous": "Photo précédente",
+    "photos.next": "Photo suivante",
     "product.inRequest": "{n} dans votre demande",
 
     "cart.title": "Votre demande",
@@ -513,6 +521,10 @@ const ar: Dict = {
     "product.quantity": "كمية {name}",
     "product.less": "أقل",
     "product.more": "أكثر",
+    "photos.open": "عرض صور {name}",
+    "photos.close": "إغلاق",
+    "photos.previous": "الصورة السابقة",
+    "photos.next": "الصورة التالية",
     "product.inRequest": "{n} في طلبك",
 
     "cart.title": "طلبك",

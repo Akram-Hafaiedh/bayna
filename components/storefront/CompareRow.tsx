@@ -6,9 +6,12 @@ import { storefrontT } from "@/lib/i18n/storefront"
 import type { OfferInput, RankedOffer } from "@/lib/catalogue/compare"
 import { storePath } from "@/lib/catalogue/store-query"
 import { formatAmount } from "@/lib/money"
+import PhotoViewer from "@/components/photos/PhotoViewer"
+import type { Photo } from "@/lib/photos/photos"
+import { photoTexts } from "./StoreProductCard"
 import { OrderButton, TaxTag } from "./StoreRequest"
 
-type Offer = OfferInput & { id: string; shop: { publicShopId: string; name: string; city: string } }
+type Offer = OfferInput & { id: string; photos: Photo[]; ownPhotos: boolean; shop: { publicShopId: string; name: string; city: string } }
 
 export function BigAmount({ value }: { value: number }) {
     const [whole, decimals] = formatAmount(value).split(",")
@@ -58,6 +61,11 @@ export default function CompareRow({ row, rank, quantity, located, winner, scale
             <div className="flex flex-col gap-x-6 gap-y-3.5 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-4">
                     <span aria-hidden="true" className={`font-account-title flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[22px] font-bold ${winner ? "bg-amber" : "bg-[#E8E4D8]"}`}>{rank}</span>
+                    {offer.ownPhotos && (
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-[#E8E4D8]">
+                            <PhotoViewer photos={offer.photos} name={offer.shop.name} texts={photoTexts(lang, offer.shop.name)} count={false} />
+                        </div>
+                    )}
                     <div className="min-w-0">
                         <h3 className="font-account-title text-[21px] font-bold leading-tight tracking-[-0.01em]">
                             <Link href={storePath(offer.shop.publicShopId)} title={t("compare.visit")} className="hover:underline">{offer.shop.name}</Link>

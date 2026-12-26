@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { mainPhoto } from "@/lib/photos/photos"
 import type { RequestLine } from "@/lib/orders/request"
 import { deliveryFeesOf } from "@/lib/shops/delivery"
 import { withAudit } from "@/lib/audit/run"
@@ -20,6 +21,7 @@ const PRODUCT_SELECT = {
     nameAr: true,
     unit: true,
     images: true,
+    catalogItem: { select: { images: true } },
     price: true,
     priceTtc: true,
     stock: true,
@@ -63,7 +65,7 @@ function present(cart: Awaited<ReturnType<typeof cartOf>>) {
             name: p?.name ?? "Removed product",
             nameAr: p?.nameAr ?? null,
             unit: p?.unit ?? null,
-            image: p?.images[0] ?? null,
+            image: p ? mainPhoto(p.images, p.catalogItem?.images) : null,
             shopName: p?.shop.name ?? null,
             shopPublicId: p?.shop.publicShopId ?? null,
             pickupAddress: p ? [p.shop.address, p.shop.city].filter(Boolean).join(", ") : null,

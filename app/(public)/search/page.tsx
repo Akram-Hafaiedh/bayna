@@ -125,7 +125,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
                                     stock: o.stock,
                                     minOrderQty: Math.max(1, o.minOrderQty ?? 1),
                                     needsPriceReview: o.needsPriceReview,
-                                    image: o.image,
+                                    photos: o.photos,
                                     compareSlug: o.catalogItem?.slug ?? null,
                                 }}
                             >

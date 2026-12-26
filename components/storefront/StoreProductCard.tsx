@@ -6,6 +6,7 @@ import { storefrontT } from "@/lib/i18n/storefront"
 import type { StoreProduct } from "@/lib/catalogue/store"
 import { stockLevel, type StockLevel } from "@/lib/catalogue/store-query"
 import { formatAmount } from "@/lib/money"
+import PhotoViewer, { type PhotoTexts } from "@/components/photos/PhotoViewer"
 import { AddToRequest, TaxTag } from "./StoreRequest"
 
 const STOCK: Record<StockLevel, string> = {
@@ -14,7 +15,7 @@ const STOCK: Record<StockLevel, string> = {
     out: "bg-[#EEE9DC] text-muted",
 }
 
-/** Shown until shops can add photos: the overlap of the Bayna mark, drawn quietly. */
+/** Shown when neither the shop nor the catalogue has a photo: the overlap of the Bayna mark, drawn quietly. */
 export function NoPhoto() {
     return (
         <svg viewBox="0 0 240 160" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -24,6 +25,13 @@ export function NoPhoto() {
         </svg>
     )
 }
+
+export const photoTexts = (lang: AuthLocale, name: string): PhotoTexts => ({
+    open: storefrontT(lang, "photos.open", { name }),
+    close: storefrontT(lang, "photos.close"),
+    previous: storefrontT(lang, "photos.previous"),
+    next: storefrontT(lang, "photos.next"),
+})
 
 export default function StoreProductCard({ product: p, lang, children }: {
     product: StoreProduct
@@ -38,11 +46,10 @@ export default function StoreProductCard({ product: p, lang, children }: {
     const canAdd = level !== "out" && !p.needsPriceReview && p.stock >= p.minOrderQty
 
     return (
-        <article className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-card">
+        <article className="flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-card">
             <div className="aspect-[3/2] border-b border-line bg-[#E8E4D8]">
-                {p.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- shop photos can come from any host
-                    <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                {p.photos.length > 0 ? (
+                    <PhotoViewer photos={p.photos} name={name} texts={photoTexts(lang, name)} />
                 ) : (
                     <NoPhoto />
                 )}

@@ -16,7 +16,9 @@ import { compareOffer, comparePath, MAX_COMPARE_QUANTITY, parseCompareQuery, ran
 import { storePath } from "@/lib/catalogue/store-query"
 import { getCatalogItem, listOffersOf } from "@/lib/catalogue/public-catalogue"
 import { STORE_SURFACE, STORE_WIDTH, StoreShell } from "@/components/storefront/StoreFrame"
-import { NoPhoto } from "@/components/storefront/StoreProductCard"
+import PhotoViewer from "@/components/photos/PhotoViewer"
+import { photosOf } from "@/lib/photos/photos"
+import { NoPhoto, photoTexts } from "@/components/storefront/StoreProductCard"
 import { OrderButton } from "@/components/storefront/StoreRequest"
 import ShopsWithMap from "@/components/storefront/ShopsMap"
 import CompareRow, { BigAmount } from "@/components/storefront/CompareRow"
@@ -60,6 +62,8 @@ async function CompareContent({ params, searchParams }: Props) {
 
     const local = (x: { name: string; nameAr: string | null }) => (lang === "ar" ? (x.nameAr ?? x.name) : x.name)
     const name = local(item)
+    // Without a standard photo, the first shop that has one shows the product
+    const photos = item.images.length > 0 ? photosOf(item.images) : (rows.find((r) => r.offer.ownPhotos)?.offer.photos ?? [])
     const near = query.near ? findGovernorate(query.near) : undefined
     const place = near ? local(near) : ""
     const pins = rows.flatMap((r, i) =>
@@ -95,9 +99,8 @@ async function CompareContent({ params, searchParams }: Props) {
 
                 <section className="flex flex-col gap-x-14 gap-y-8 lg:flex-row lg:items-start">
                     <div className="aspect-[3/2] w-full overflow-hidden rounded-3xl border border-line bg-[#E8E4D8] lg:aspect-[6/5] lg:max-w-[600px] lg:flex-1">
-                        {item.images[0] ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- catalogue photos can come from any host
-                            <img src={item.images[0]} alt={name} className="h-full w-full object-cover" />
+                        {photos.length > 0 ? (
+                            <PhotoViewer photos={photos} name={name} texts={photoTexts(lang, name)} large />
                         ) : (
                             <NoPhoto />
                         )}

@@ -3,6 +3,7 @@
 // Everything here only shows what a buyer could actually order: ACTIVE products of ACTIVE shops,
 // not deleted, price confirmed (needsPriceReview products are flagged and cannot be ordered).
 // Server-only (imports prisma); the pure helpers it uses live in landed-cost.ts.
+import { photosOf, type Photo } from "@/lib/photos/photos"
 import { cache } from "react"
 import { prisma } from "@/lib/prisma"
 import { Prisma, type Unit } from "@/app/generated/prisma/client"
@@ -159,7 +160,10 @@ export type PublicOffer = {
     stock: number
     needsPriceReview: boolean
     minOrderQty: number | null
-    image: string | null
+    /** The shop's own photos, else the catalogue's */
+    photos: Photo[]
+    /** False when `photos` are the catalogue's (or empty) */
+    ownPhotos: boolean
     catalogItem: { slug: string; name: string } | null
     category: { slug: string; name: string } | null
     shop: {
@@ -181,7 +185,7 @@ export type PublicOffer = {
 type ProductRow = Prisma.ProductGetPayload<{
     include: {
         shop: { select: typeof SHOP_PUBLIC }
-        catalogItem: { select: { slug: true; name: true } }
+        catalogItem: { select: { slug: true; name: true; images: true } }
         category: { select: { slug: true; name: true } }
     }
 }>
@@ -206,7 +210,8 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
         stock: p.stock,
         needsPriceReview: p.needsPriceReview,
         minOrderQty: p.minOrderQty,
-        image: p.images[0] ?? null,
+        photos: photosOf(p.images, p.catalogItem?.images),
+        ownPhotos: p.images.length > 0,
         catalogItem: p.catalogItem ? { slug: p.catalogItem.slug, name: p.catalogItem.name } : null,
         category: p.category ? { slug: p.category.slug, name: p.category.name } : null,
         shop: {
@@ -227,7 +232,7 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
 
 const INCLUDE = {
     shop: { select: SHOP_PUBLIC },
-    catalogItem: { select: { slug: true, name: true } },
+    catalogItem: { select: { slug: true, name: true, images: true } },
     category: { select: { slug: true, name: true } },
 } as const
 

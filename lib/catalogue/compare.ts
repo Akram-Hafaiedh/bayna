@@ -51,6 +51,8 @@ export function compareOffer(o: PublicOffer) {
     return {
         id: o.publicProductId,
         shop: o.shop,
+        photos: o.photos,
+        ownPhotos: o.ownPhotos,
         priceTtc: Number(o.priceTtc),
         priceHt: Number(o.price),
         stock: o.stock,
