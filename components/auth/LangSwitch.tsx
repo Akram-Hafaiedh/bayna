@@ -1,11 +1,11 @@
 // components/auth/LangSwitch.tsx
 // The EN / FR / العربية pill group on auth pages. The active language comes from
-// AuthLocaleProvider (server-read cookie); picking one persists localStorage +
-// cookie, applies lang/dir, then reloads so server strings re-render too.
+// AuthLocaleProvider (server-read cookie); picking one changes the text in place, without a reload.
 "use client"
 
 import type { AuthLocale } from "@/lib/i18n/auth"
 import { useAuthLocaleContext } from "@/components/auth/AuthLocaleProvider"
+import { useSwitchLocale } from "@/lib/i18n/use-switch-locale"
 
 const LANGS: { code: AuthLocale; label: string; ar?: boolean }[] = [
     { code: "en", label: "EN" },
@@ -13,30 +13,15 @@ const LANGS: { code: AuthLocale; label: string; ar?: boolean }[] = [
     { code: "ar", label: "العربية", ar: true },
 ]
 
-// DOM writes live outside the component so the hooks lint stays happy
-function applyLocale(code: AuthLocale) {
-    try {
-        localStorage.setItem("bayna-locale", code)
-    } catch {}
-    document.cookie = `bayna_locale=${code}; path=/; max-age=31536000; samesite=lax`
-    document.documentElement.lang = code
-    document.documentElement.dir = code === "ar" ? "rtl" : "ltr"
-}
-
 export default function LangSwitch() {
-    const active = useAuthLocaleContext()
-
-    function pick(code: AuthLocale) {
-        if (code === active) return
-        applyLocale(code)
-        window.location.reload()
-    }
+    const { shown: active, pending, pick } = useSwitchLocale(useAuthLocaleContext())
 
     return (
         <div
             className="inline-flex rounded-full border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] p-[3px]"
             role="group"
             aria-label="Language"
+            aria-busy={pending}
         >
             {LANGS.map((l) => (
                 <button

@@ -5,7 +5,8 @@
 // outside click, Escape and navigation. Arrow keys move between items.
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { signOut } from "next-auth/react"
+import { useSwitchLocale } from "@/lib/i18n/use-switch-locale"
+import { signOut, useSession } from "next-auth/react"
 import { useEffect, useRef, useState } from "react"
 import { accountT, type AccountLocale } from "@/lib/i18n/account"
 import { isAuthLocale } from "@/lib/i18n/auth"
@@ -37,14 +38,6 @@ function initialsOf(name: string): string {
 const itemClass =
     "flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13.5px] font-medium text-zinc-700 transition hover:bg-[#F3EFE4]"
 
-// Module scope so the react-hooks immutability rule doesn't flag document.cookie.
-function persistLocale(code: AccountLocale) {
-    try {
-        localStorage.setItem("bayna-locale", code)
-    } catch {}
-    document.cookie = `bayna_locale=${code}; path=/; max-age=31536000; samesite=lax`
-}
-
 export default function UserMenu({ userName, userEmail, dashboardHref }: { userName?: string | null; userEmail?: string | null; dashboardHref?: string | null }) {
     const router = useRouter()
     const pathname = usePathname()
@@ -57,6 +50,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
     const [workspaces, setWorkspaces] = useState<{ shops: Shop[]; businesses: Business[] } | null>(null)
     const [lang, setLang] = useState<AccountLocale>("en")
     const t = (key: string) => accountT(lang, key)
+    const { pick: switchLocale } = useSwitchLocale(lang)
 
     const [prevPath, setPrevPath] = useState(pathname)
     if (prevPath !== pathname) {
@@ -128,8 +122,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
 
     function pickLang(code: AccountLocale) {
         setLang(code)
-        persistLocale(code)
-        window.location.reload()
+        switchLocale(code)
     }
 
     // Apply the chosen language to the document (dir=rtl for Arabic)
@@ -144,6 +137,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
         router.refresh()
     }
 
+    const photo = useSession().data?.user?.image
     const name = userName?.trim() || userEmail || "Account"
     const hasWorkspaces = (workspaces?.shops.length ?? 0) + (workspaces?.businesses.length ?? 0) > 0
 
@@ -157,7 +151,12 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
                 aria-label={t("menu.ariaLabel")}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#DCEBEA] text-[14px] font-bold text-[#0A3A41] transition hover:ring-2 hover:ring-[#0E4F57]/30"
             >
-                {initialsOf(name)}
+                {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photo} alt="" className="h-11 w-11 rounded-full object-cover" />
+                ) : (
+                    initialsOf(name)
+                )}
             </button>
 
             {open && (
