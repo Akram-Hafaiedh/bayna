@@ -11,6 +11,9 @@
 //     built-in plan (so a new row below needs no database change), and to "no limit" for any other plan.
 //   - Security and safety (2FA, the audit log, notifications) are never limited.
 
+import { PUBLIC_STRINGS, publicT } from "../i18n/public-pages"
+import type { AuthLocale } from "../i18n/auth"
+
 export const LIMIT_KEYS = ["shops", "products", "teamSeats", "customRoles", "warehouses", "customTaxes"] as const
 export type LimitKey = (typeof LIMIT_KEYS)[number]
 
@@ -29,16 +32,6 @@ export const FEATURE_KEYS = [
     "advancedReports", "lowStockAlerts", "invoicing", "bulkImport", "apiAccess", "priorityPlacement", "prioritySupport",
 ] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
-
-export const FEATURE_LABEL: Record<FeatureKey, string> = {
-    advancedReports: "Advanced reports and exports",
-    lowStockAlerts: "Low-stock alerts",
-    invoicing: "Invoices and tax reports",
-    bulkImport: "Bulk import (CSV)",
-    apiAccess: "API access",
-    priorityPlacement: "Priority placement in results",
-    prioritySupport: "Priority support",
-}
 
 export type Features = Partial<Record<FeatureKey, boolean>>
 
@@ -213,7 +206,8 @@ export function formatAmount(n: number): string {
     return String(Number(n.toFixed(2)))
 }
 
-const money = (n: number) => `${formatAmount(n)} ${CURRENCY}`
+/** French and Arabic write 33,33 */
+const amountIn = (n: number, lang: AuthLocale) => (lang === "en" ? formatAmount(n) : formatAmount(n).replace(".", ","))
 
 /** What the yearly price saves against twelve monthly payments, or null when there is no saving to show. */
 export function yearlySaving(plan: Pick<Priced, "priceMonthly" | "priceYearly">): { amount: number; percent: number } | null {
@@ -242,24 +236,33 @@ export type PriceDisplay = {
  * price yet says "Price on request"; a plan with only one of the two prices works the other out
  * (without a saving) so the switch never shows an empty card.
  */
-export function priceDisplay(plan: Priced, period: BillingPeriod): PriceDisplay {
-    if (plan.key === FREE_PLAN_KEY) return { amount: "Free", unit: null, main: "Free", sub: null, badge: null }
-    if (plan.priceMonthly === null && plan.priceYearly === null) {
-        return { amount: "Price on request", unit: null, main: "Price on request", sub: null, badge: null }
-    }
+export function priceDisplay(plan: Priced, period: BillingPeriod, lang: AuthLocale = "en"): PriceDisplay {
+    const words = (key: string) => ({ amount: publicT(lang, key), unit: null, main: publicT(lang, key), sub: null, badge: null })
+    if (plan.key === FREE_PLAN_KEY) return words("plan.free")
+    if (plan.priceMonthly === null && plan.priceYearly === null) return words("plan.onRequest")
+
     const monthly = plan.priceMonthly ?? plan.priceYearly! / 12
     const yearly = plan.priceYearly ?? plan.priceMonthly! * 12
-    const saving = yearlySaving(plan)
-    if (period === "monthly") {
-        return { amount: formatAmount(monthly), unit: `${CURRENCY} / month`, main: `${money(monthly)} / month`, sub: `or ${money(yearly)} / year`, badge: null }
-    }
+    const money = (n: number) => `${amountIn(n, lang)} ${CURRENCY}`
+    const month = period === "monthly"
+    const amount = amountIn(month ? monthly : yearly, lang)
+    const unit = publicT(lang, month ? "plan.perMonth" : "plan.perYear")
+    const saving = month ? null : yearlySaving(plan)
     return {
-        amount: formatAmount(yearly),
-        unit: `${CURRENCY} / year`,
-        main: `${money(yearly)} / year`,
-        sub: `about ${money(yearly / 12)} / month`,
-        badge: saving ? `Save ${saving.percent}%` : null,
+        amount,
+        unit,
+        main: `${amount} ${unit}`,
+        sub: month ? publicT(lang, "plan.orYear", { price: money(yearly) }) : publicT(lang, "plan.aboutMonth", { price: money(yearly / 12) }),
+        badge: saving ? publicT(lang, "plan.save", { n: saving.percent }) : null,
     }
+}
+
+/** The plan's name and description in the reader's language. Texts the team changed in the database are shown as written. */
+export function planWords(plan: { key: string; name: string; description: string }, lang: AuthLocale): { name: string; description: string } {
+    const original = defaultPlan(plan.key)
+    const say = (field: "name" | "description") =>
+        original && plan[field] === original[field] ? PUBLIC_STRINGS[lang][`plan.${field}.${plan.key}`] ?? plan[field] : plan[field]
+    return { name: say("name"), description: say("description") }
 }
 
 // ---- What the tables show ---------------------------------------------------------------------
@@ -278,9 +281,10 @@ export const SOON_KEYS: ReadonlySet<string> = new Set([
 
 export type ComparisonRow = { kind: "limit"; key: LimitKey } | { kind: "feature"; key: FeatureKey }
 
+/** `title` is a key of lib/i18n/public-pages.ts */
 export const COMPARISON_GROUPS: readonly { title: string; rows: readonly ComparisonRow[] }[] = [
     {
-        title: "Your business",
+        title: "plan.group.business",
         rows: [
             { kind: "limit", key: "shops" },
             { kind: "limit", key: "products" },
@@ -289,7 +293,7 @@ export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Compari
         ],
     },
     {
-        title: "Running the shop",
+        title: "plan.group.shop",
         rows: [
             { kind: "limit", key: "warehouses" },
             { kind: "limit", key: "customTaxes" },
@@ -298,7 +302,7 @@ export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Compari
         ],
     },
     {
-        title: "Reports and integrations",
+        title: "plan.group.reports",
         rows: [
             { kind: "feature", key: "advancedReports" },
             { kind: "feature", key: "invoicing" },
@@ -306,7 +310,7 @@ export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Compari
         ],
     },
     {
-        title: "Visibility and support",
+        title: "plan.group.support",
         rows: [
             { kind: "feature", key: "priorityPlacement" },
             { kind: "feature", key: "prioritySupport" },
@@ -314,45 +318,34 @@ export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Compari
     },
 ]
 
-/** What every plan has, so the table only shows what differs. */
-export const EVERY_PLAN_INCLUDES: readonly string[] = [
-    "A shop page with its address and a pin on the map",
-    "Products linked to the shared catalogue, with price comparison",
-    "Team roles and permissions, with an invitation link for each person",
-    "An activity log of who changed what",
-    "Notifications for approvals and team changes",
-    "Your data stays yours: nothing is removed when you change plan",
-]
-
-export function rowLabel(row: ComparisonRow): string {
-    if (row.kind === "feature") return FEATURE_LABEL[row.key]
-    const l = LIMIT_LABEL[row.key].many
-    return l.charAt(0).toUpperCase() + l.slice(1)
+export function rowLabel(row: ComparisonRow, lang: AuthLocale = "en"): string {
+    return publicT(lang, row.kind === "feature" ? `plan.feature.${row.key}` : `plan.${row.key}.label`)
 }
 
 export const isSoon = (row: ComparisonRow) => SOON_KEYS.has(row.key)
 
+/** The limits a plan card names */
+const CARD_LIMITS = ["shops", "products", "teamSeats"] as const
+
 /** "Up to 3 shops", "1 shop", "Unlimited products" */
-export function limitPhrase(key: LimitKey, limit: number | null): string {
-    const label = LIMIT_LABEL[key]
-    if (limit === null) return `Unlimited ${label.many}`
-    return limit === 1 ? `1 ${label.one}` : `Up to ${limit} ${label.many}`
+export function limitPhrase(key: (typeof CARD_LIMITS)[number], limit: number | null, lang: AuthLocale = "en"): string {
+    return publicT(lang, `plan.${key}.${limit === null ? "all" : limit === 1 ? "one" : "up"}`, { n: limit ?? "" })
 }
 
 export type Cell = { kind: "text"; text: string } | { kind: "yes" } | { kind: "no" }
 
 /** What one cell of the comparison table says for one plan. */
-export function cellFor(plan: { limits: Limits; features: Features }, row: ComparisonRow): Cell {
+export function cellFor(plan: { limits: Limits; features: Features }, row: ComparisonRow, lang: AuthLocale = "en"): Cell {
     if (row.kind === "feature") return plan.features[row.key] ? { kind: "yes" } : { kind: "no" }
     const limit = limitOf(plan.limits, row.key)
-    return { kind: "text", text: limit === null ? "Unlimited" : String(limit) }
+    return { kind: "text", text: limit === null ? publicT(lang, "plan.unlimited") : String(limit) }
 }
 
 /** The short list on a plan card: the main limits, then up to `maxFeatures` features, then "and N more". */
-export function planHighlights(plan: { limits: Limits; features: Features }, maxFeatures = 3): string[] {
-    const out: string[] = (["shops", "products", "teamSeats"] as const).map((k) => limitPhrase(k, limitOf(plan.limits, k)))
+export function planHighlights(plan: { limits: Limits; features: Features }, maxFeatures = 3, lang: AuthLocale = "en"): { text: string; soon: boolean }[] {
+    const out = CARD_LIMITS.map((k) => ({ text: limitPhrase(k, limitOf(plan.limits, k), lang), soon: false }))
     const on = FEATURE_KEYS.filter((k) => plan.features[k])
-    for (const k of on.slice(0, maxFeatures)) out.push(FEATURE_LABEL[k])
-    if (on.length > maxFeatures) out.push(`and ${on.length - maxFeatures} more`)
+    for (const key of on.slice(0, maxFeatures)) out.push({ text: rowLabel({ kind: "feature", key }, lang), soon: SOON_KEYS.has(key) })
+    if (on.length > maxFeatures) out.push({ text: publicT(lang, "plan.more", { n: on.length - maxFeatures }), soon: false })
     return out
 }

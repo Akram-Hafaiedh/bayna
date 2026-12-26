@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import {
     COMPARISON_GROUPS, DEFAULT_PLANS, FEATURE_KEYS, FREE_PLAN_KEY, LIMIT_KEYS, SOON_KEYS, cellFor, evaluateLimit,
     formatAmount, limitMessage, limitOf, limitPhrase, limitsEnforced, parseFeatures, parseLimits, planHighlights,
-    planInForce, priceDisplay, rowLabel, yearlySaving, type SubscriptionInput,
+    planInForce, planWords, priceDisplay, rowLabel, yearlySaving, type SubscriptionInput,
 } from "@/lib/plans/plans"
 
 const NOW = new Date("2026-10-26T12:00:00Z")
@@ -173,11 +173,20 @@ test("table cells: numbers and Unlimited for limits, yes or no for features", ()
 })
 
 test("a plan card lists the main limits, the first features and how many more", () => {
-    assert.deepEqual(planHighlights(DEFAULT_PLANS[0]), ["1 shop", "Up to 50 products", "1 team member"])
-    const pro = planHighlights(DEFAULT_PLANS[1])
+    assert.deepEqual(planHighlights(DEFAULT_PLANS[0]).map((l) => l.text), ["1 shop", "Up to 50 products", "1 team member"])
+    assert.deepEqual(planHighlights(DEFAULT_PLANS[1]).filter((l) => l.soon).map((l) => l.text), ["Advanced reports and exports", "Invoices and tax reports"])
+    const pro = planHighlights(DEFAULT_PLANS[1]).map((l) => l.text)
     assert.deepEqual(pro.slice(0, 3), ["Up to 3 shops", "Up to 500 products", "Up to 3 team members"])
     assert.equal(pro.length, 6) // three limits, three features, nothing left over
-    const business = planHighlights(DEFAULT_PLANS[2])
+    const business = planHighlights(DEFAULT_PLANS[2]).map((l) => l.text)
     assert.equal(business[2], "Up to 10 team members")
     assert.equal(business.at(-1), "and 4 more")
+})
+
+test("prices, limits and plan names are said in French and Arabic too", () => {
+    assert.deepEqual(priceDisplay(PRO, "yearly", "fr"), { amount: "400", unit: "TND / an", main: "400 TND / an", sub: "environ 33,33 TND / mois", badge: "Économisez 17 %" })
+    assert.equal(planHighlights(DEFAULT_PLANS[1], 3, "fr")[0].text, "Jusqu'à 3 boutiques")
+    assert.deepEqual(planWords(DEFAULT_PLANS[0], "fr"), { name: "Gratuit", description: "Pour une entreprise qui démarre." })
+    // a description the team rewrote is not replaced by an old translation
+    assert.equal(planWords({ ...DEFAULT_PLANS[1], description: "New text" }, "ar").description, "New text")
 })
