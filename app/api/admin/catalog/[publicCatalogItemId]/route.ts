@@ -11,6 +11,8 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requirePlatform } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
+import { CATALOGUE_FOLDER, parsePhotos } from "@/lib/photos/photo-rules"
+import { deleteUnused } from "@/lib/photos/photos"
 import { parseCatalogFields } from "@/lib/catalogue/catalog-input"
 import { countAffected, describeCounts, unitChangeReason, unitName } from "@/lib/products/price-review"
 import { loadShopMembersWith } from "@/lib/access/members"
@@ -51,6 +53,8 @@ export async function PATCH(
             ...body,
         })
         if (!fields.ok) return bad(fields.error)
+        const photos = parsePhotos(body.images ?? current.images, CATALOGUE_FOLDER, current.images)
+        if (!photos.ok) return bad(photos.error)
 
         // A different unit needs a confirmation that says who is affected
         const unitChanged = fields.value.unit !== current.unit
@@ -84,6 +88,7 @@ export async function PATCH(
                 where: { id },
                 data: {
                     ...fields.value,
+                    images: photos.value,
                     ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
                 },
             })
@@ -114,6 +119,7 @@ export async function PATCH(
             return updated
         })
 
+        await deleteUnused(current.images, item.images)
         return NextResponse.json({ item })
     } catch (error) {
         console.error("Update catalogue item error:", error)

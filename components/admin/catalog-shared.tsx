@@ -4,6 +4,7 @@
 // select, and one form used to create, edit and approve catalogue items.
 import { useEffect, useState } from "react"
 import type { Unit } from "@/app/generated/prisma/enums"
+import PhotosField, { sendPhotos, type PhotoDraft } from "@/components/photos/PhotosField"
 import { UNIT_OPTIONS } from "@/lib/catalogue/units"
 
 export type AdminCategory = {
@@ -118,6 +119,7 @@ function L({ label, children }: { label: string; children: React.ReactNode }) {
 export function CatalogItemForm({
     categories,
     initial,
+    photos: startPhotos,
     submitLabel,
     hint,
     onSubmit,
@@ -125,12 +127,15 @@ export function CatalogItemForm({
 }: {
     categories: AdminCategory[]
     initial: ItemValues
+    /** The item's standard photos; leave out where photos are not edited */
+    photos?: PhotoDraft[]
     submitLabel: string
     hint?: string
-    onSubmit: (values: ItemValues) => Promise<string | null>
+    onSubmit: (values: ItemValues & { images?: string[] }) => Promise<string | null>
     onCancel: () => void
 }) {
     const [v, setV] = useState<ItemValues>(initial)
+    const [photos, setPhotos] = useState(startPhotos ?? [])
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
     const set = <K extends keyof ItemValues>(k: K, val: ItemValues[K]) => setV((x) => ({ ...x, [k]: val }))
@@ -139,8 +144,13 @@ export function CatalogItemForm({
         e.preventDefault()
         setBusy(true)
         setError("")
-        const err = await onSubmit(v)
-        if (err) setError(err)
+        try {
+            const images = startPhotos && (await sendPhotos(photos, "/api/admin/catalog/photos", fetch)).map((p) => p.key)
+            const err = await onSubmit(images ? { ...v, images } : v)
+            if (err) setError(err)
+        } catch (e) {
+            setError(e instanceof Error && e.message ? e.message : "Failed to save")
+        }
         setBusy(false)
     }
 
@@ -172,6 +182,12 @@ export function CatalogItemForm({
                     <input value={v.description} onChange={(e) => set("description", e.target.value)} className={inputClass} />
                 </L>
             </div>
+            {startPhotos && (
+                <div className="space-y-1">
+                    <span className="block text-xs font-medium text-zinc-600">Photos</span>
+                    <PhotosField photos={photos} onChange={setPhotos} disabled={busy} hint="Shown for every shop that sells this item and has no photo of its own." />
+                </div>
+            )}
             {hint && <p className="text-xs text-zinc-400">{hint}</p>}
             {error && (
                 <div role="alert" className="rounded-lg bg-red-50 border border-red-100 px-3.5 py-2 text-sm text-red-600">

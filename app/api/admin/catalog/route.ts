@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { requirePlatform } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
+import { CATALOGUE_FOLDER, parsePhotos } from "@/lib/photos/photo-rules"
+import { editablePhotos } from "@/lib/photos/photos"
 import { slugify } from "@/lib/shared/slug"
 import { parseCatalogFields, uniqueCatalogSlug } from "@/lib/catalogue/catalog-input"
 
@@ -61,6 +63,7 @@ export async function GET(req: Request) {
                     description: true,
                     unit: true,
                     isActive: true,
+                    images: true,
                     category: { select: { id: true, name: true } },
                     _count: { select: { products: true } },
                 },
@@ -70,8 +73,9 @@ export async function GET(req: Request) {
         return NextResponse.json({
             // `id` is the public catalogue id: it is what the edit route takes. Nested
             // category.id stays the database id because forms send it back as categoryId.
-            items: items.map(({ _count, publicCatalogItemId, ...i }) => ({
+            items: items.map(({ _count, publicCatalogItemId, images, ...i }) => ({
                 ...i,
+                photos: editablePhotos(images),
                 id: publicCatalogItemId,
                 productCount: _count.products,
             })),
@@ -94,13 +98,15 @@ export async function POST(req: Request) {
         const body = await req.json().catch(() => ({}))
         const fields = await parseCatalogFields(body)
         if (!fields.ok) return bad(fields.error)
+        const photos = parsePhotos(body.images ?? [], CATALOGUE_FOLDER)
+        if (!photos.ok) return bad(photos.error)
 
         const category = await prisma.category.findUnique({
             where: { id: fields.value.categoryId },
             select: { slug: true },
         })
         const slug = await uniqueCatalogSlug(slugify(`${category?.slug ?? ""}-${fields.value.name}`))
-        const item = await withAudit(guard.actor, (tx) => tx.catalogItem.create({ data: { ...fields.value, slug } }))
+        const item = await withAudit(guard.actor, (tx) => tx.catalogItem.create({ data: { ...fields.value, slug, images: photos.value } }))
 
         return NextResponse.json({ item }, { status: 201 })
     } catch (error) {

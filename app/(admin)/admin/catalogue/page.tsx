@@ -24,7 +24,10 @@ type Item = {
     isActive: boolean
     category: { id: string; name: string }
     productCount: number
+    photos: { key: string; url: string }[]
 }
+
+const NO_PHOTOS: Item["photos"] = []
 
 export default function AdminCataloguePage() {
     const { categories, error: catError } = useAdminCategories()
@@ -76,7 +79,7 @@ export default function AdminCataloguePage() {
         load()
     }, [load])
 
-    async function save(id: string | "new", v: ItemValues, confirmUnitChange = false): Promise<string | null> {
+    async function save(id: string | "new", v: ItemValues & { images?: string[] }, confirmUnitChange = false): Promise<string | null> {
         const res = await fetch(id === "new" ? "/api/admin/catalog" : `/api/admin/catalog/${id}`, {
             method: id === "new" ? "POST" : "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -156,6 +159,7 @@ export default function AdminCataloguePage() {
                     <CatalogItemForm
                         categories={categories}
                         initial={EMPTY_ITEM}
+                        photos={NO_PHOTOS}
                         submitLabel="Add to catalogue"
                         onSubmit={(v) => save("new", v)}
                         onCancel={() => setEditing(null)}
@@ -207,7 +211,13 @@ export default function AdminCataloguePage() {
                         {items.map((i) => (
                             <li key={i.id} className="px-4 py-3">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="min-w-0">
+                                    {i.photos[0] ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={i.photos[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg border border-zinc-200 object-cover" />
+                                    ) : (
+                                        <span className="h-10 w-10 shrink-0 rounded-lg border border-dashed border-zinc-300" title="No photo" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
                                         <p className="font-medium text-zinc-900">
                                             {i.name}
                                             {!i.isActive && (
@@ -244,6 +254,7 @@ export default function AdminCataloguePage() {
                                         <CatalogItemForm
                                             categories={categories}
                                             initial={toValues(i)}
+                                            photos={i.photos}
                                             submitLabel="Save changes"
                                             hint={
                                                 i.productCount > 0
