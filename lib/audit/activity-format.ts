@@ -39,7 +39,7 @@ export function parseKind(v: string | undefined | null): ActivityKind {
  */
 export function kindFilter(kind: ActivityKind): Record<string, unknown> {
     switch (kind) {
-        case "products": return { entityType: "Product" }
+        case "products": return { entityType: { in: ["Product", "ShopListing"] } }
         case "shop": return { entityType: "Shop" }
         case "team": return { action: { startsWith: "TEAM_" } }
         default:
@@ -54,7 +54,13 @@ export function kindFilter(kind: ActivityKind): Record<string, unknown> {
 
 const ENTITY: Record<string, string> = {
     User: "the account",
-    Product: "a product",
+    Product: "a product's shared details",
+    // A shop's own price, stock, status and Trash for a product
+    ShopListing: "a product",
+    ProductPack: "a pack",
+    ListingPack: "a pack price",
+    TaxRate: "a tax",
+    ShopWarehouse: "a warehouse of this shop",
     Shop: "the shop profile",
     Warehouse: "a warehouse",
     Company: "the company details",
@@ -115,9 +121,11 @@ export function describeActivity(row: ActivityRow, shopBase: string | null = nul
 
     const inShop = (section: string) => (shopBase ? `${shopBase}/${section}` : null)
     let href: string | null = null
-    if (row.entityType === "Product" && row.entityId) {
+    if ((row.entityType === "Product" || row.entityType === "ShopListing") && row.entityId) {
         href = row.action === "SOFT_DELETE" ? inShop("products/trash") : row.action === "DELETE" ? null : inShop(`products/${row.entityId}/edit`)
-    } else if (row.entityType === "Warehouse") {
+    } else if (row.entityType === "TaxRate") {
+        href = inShop("taxes")
+    } else if (row.entityType === "Warehouse" || row.entityType === "ShopWarehouse") {
         href = inShop("inventory/warehouses")
     } else if (row.entityType === "Shop") {
         href = inShop("profile")

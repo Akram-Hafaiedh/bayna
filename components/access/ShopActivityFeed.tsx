@@ -27,7 +27,28 @@ export default async function ShopActivityFeed({
     const kind = parseKind(sp.type)
     const page = Math.max(1, Math.floor(Number(sp.page)) || 1)
 
-    const where: Prisma.ActivityLogWhereInput = { shopId: shopId, ...(kindFilter(kind) as unknown as Prisma.ActivityLogWhereInput) }
+    // What the shops of a company share (products, taxes, warehouses) is logged without a shop: add what this one uses
+    const shop = await prisma.shop.findUniqueOrThrow({
+        where: { id: shopId },
+        select: {
+            listings: { select: { productId: true } },
+            warehouses: { select: { warehouseId: true } },
+            company: { select: { taxRates: { select: { id: true } } } },
+        },
+    })
+    const where: Prisma.ActivityLogWhereInput = {
+        AND: [
+            kindFilter(kind) as unknown as Prisma.ActivityLogWhereInput,
+            {
+                OR: [
+                    { shopId },
+                    { shopId: null, entityType: "Product", entityId: { in: shop.listings.map((l) => l.productId) } },
+                    { shopId: null, entityType: "Warehouse", entityId: { in: shop.warehouses.map((w) => w.warehouseId) } },
+                    { shopId: null, entityType: "TaxRate", entityId: { in: shop.company.taxRates.map((t) => t.id) } },
+                ],
+            },
+        ],
+    }
     const rows = await prisma.activityLog.findMany({
         where,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -40,10 +61,15 @@ export default async function ShopActivityFeed({
     })
     const hasNext = rows.length > PAGE_SIZE
     const shown = rows.slice(0, PAGE_SIZE)
-    // A link to a product uses its public id, never the database id the log row holds
-    const productIds = [...new Set(shown.filter((r) => r.entityType === "Product" && r.entityId).map((r) => r.entityId as string))]
+    // A link to a product uses its public id, never the database id the log row holds: the listing's (also in rows
+    // from before products were shared) or the product's
+    const isProduct = (type: string) => type === "Product" || type === "ShopListing"
+    const productIds = [...new Set(shown.filter((r) => isProduct(r.entityType) && r.entityId).map((r) => r.entityId as string))]
     const publicOf = new Map(
-        (productIds.length ? await prisma.product.findMany({ where: { id: { in: productIds }, shopId }, select: { id: true, publicProductId: true } }) : []).map((p) => [p.id, p.publicProductId])
+        (productIds.length
+            ? await prisma.shopListing.findMany({ where: { shopId, OR: [{ id: { in: productIds } }, { productId: { in: productIds } }] }, select: { id: true, product: { select: { id: true, publicProductId: true } } } })
+            : []
+        ).flatMap((l) => [[l.id, l.product.publicProductId], [l.product.id, l.product.publicProductId]] as const)
     )
     const href = (p: number, k = kind) => `${listPath}?${new URLSearchParams({ ...(k === "all" ? {} : { type: k }), ...(p > 1 ? { page: String(p) } : {}) })}`
     const link = "inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-700 hover:border-zinc-300"
@@ -67,7 +93,7 @@ export default async function ShopActivityFeed({
             ) : (
                 <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
                     {shown.map((r) => {
-                        const line = describeActivity(r.entityType === "Product" ? { ...r, entityId: (r.entityId && publicOf.get(r.entityId)) || null } : r, shopBase)
+                        const line = describeActivity(isProduct(r.entityType) ? { ...r, entityId: (r.entityId && publicOf.get(r.entityId)) || null } : r, shopBase)
                         const who = r.actorName ?? (r.source === "SYSTEM" ? "System" : "Someone")
                         return (
                             <li key={r.id} className="px-5 py-3.5 text-sm">
