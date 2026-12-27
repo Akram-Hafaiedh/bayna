@@ -7,6 +7,7 @@
 // Product.stock is the total of the product's StockLevel rows. Nothing else may write it.
 import { randomUUID } from "node:crypto"
 import type { Tx } from "@/lib/audit/run"
+import type { Prisma } from "@/app/generated/prisma/client"
 import { loadShopMembersWith } from "@/lib/access/members"
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
 import { featureAllowed } from "@/lib/plans/plan-limits"
@@ -14,6 +15,7 @@ import {
     checkArchive, checkDelete, checkMakeDefault, checkTransfer, planMovement, stockAlert,
     type ManualType, type MovementType,
 } from "@/lib/inventory/stock-rules"
+import { formatQty, toQty, toQtyOrNull } from "@/lib/shared/quantity"
 import type { WarehouseData } from "@/lib/inventory/warehouse-input"
 
 /** A refusal the person can fix. The API turns it into a response with this status. */
@@ -53,16 +55,16 @@ async function lockLevel(tx: Tx, productId: string, warehouseId: string): Promis
         create: { productId, warehouseId, quantity: 0 },
         update: {},
     })
-    const rows = await tx.$queryRaw<{ id: string; quantity: number; reorderPoint: number | null }[]>`
+    const [row] = await tx.$queryRaw<{ id: string; quantity: Prisma.Decimal; reorderPoint: Prisma.Decimal | null }[]>`
         SELECT id, quantity, "reorderPoint" FROM "StockLevel" WHERE "productId" = ${productId} AND "warehouseId" = ${warehouseId} FOR UPDATE`
-    return rows[0]
+    return { id: row.id, quantity: toQty(row.quantity), reorderPoint: toQtyOrNull(row.reorderPoint) }
 }
 
 async function syncProductTotal(tx: Tx, productId: string): Promise<number> {
     // Wait for a change in another warehouse to finish, or its quantity would be missing from the sum
     await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR NO KEY UPDATE`
     const sum = await tx.stockLevel.aggregate({ where: { productId }, _sum: { quantity: true } })
-    const total = sum._sum.quantity ?? 0
+    const total = toQty(sum._sum.quantity)
     await tx.product.update({ where: { id: productId }, data: { stock: total } })
     return total
 }
@@ -119,7 +121,7 @@ export async function applyMovement(tx: Tx, m: MovementInput): Promise<MovementR
     })
     const productAfter = await syncProductTotal(tx, m.productId)
     const alert = stockAlert({
-        type: m.type, productBefore: product.stock, productAfter,
+        type: m.type, productBefore: toQty(product.stock), productAfter,
         levelBefore: level.quantity, levelAfter: plan.value.after, reorderPoint: level.reorderPoint,
     })
     if (alert) await notifyStock(tx, { shopId: m.shopId, alert, productName: product.name, warehouseId: m.warehouseId, quantity: plan.value.after, reorderPoint: level.reorderPoint })
@@ -207,7 +209,7 @@ export async function setTotalStock(tx: Tx, a: { shopId: string; productId: stri
     }
     const wh = live[0] ?? (await ensureDefaultWarehouse(tx, a.shopId))
     const level = await tx.stockLevel.findUnique({ where: { productId_warehouseId: { productId: a.productId, warehouseId: wh.id } }, select: { quantity: true } })
-    if ((level?.quantity ?? 0) === a.target) return
+    if (toQty(level?.quantity) === a.target) return
     await countStock(tx, { shopId: a.shopId, productId: a.productId, warehouseId: wh.id, counted: a.target, reasonCode: "PRODUCT_EDIT" })
 }
 
@@ -251,12 +253,12 @@ export async function makeDefaultWarehouse(tx: Tx, shopId: string, id: string): 
 export async function archiveWarehouse(tx: Tx, shopId: string, id: string): Promise<void> {
     const w = await ownWarehouse(tx, shopId, id)
     const sum = await tx.stockLevel.aggregate({ where: { warehouseId: id }, _sum: { quantity: true } })
-    const check = checkArchive({ isDefault: w.isDefault, archived: w.archivedAt !== null, stockTotal: sum._sum.quantity ?? 0 })
+    const check = checkArchive({ isDefault: w.isDefault, archived: w.archivedAt !== null, stockTotal: toQty(sum._sum.quantity) })
     if (!check.ok) {
         // Stock of a product in the Trash still counts, and the person cannot see it in the lists: say so
         const inTrash = await tx.stockLevel.aggregate({ where: { warehouseId: id, quantity: { gt: 0 }, product: { deletedAt: { not: null } } }, _sum: { quantity: true } })
-        const hidden = inTrash._sum.quantity ?? 0
-        throw new StockError(hidden > 0 ? `${check.error}. ${hidden} of them belong to products in the Trash: restore those products and move their stock first` : check.error)
+        const hidden = toQty(inTrash._sum.quantity)
+        throw new StockError(hidden > 0 ? `${check.error}. ${formatQty(hidden)} of them belong to products in the Trash: restore those products and move their stock first` : check.error)
     }
     await tx.warehouse.update({ where: { id }, data: { archivedAt: new Date() } })
 }

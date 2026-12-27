@@ -2,6 +2,7 @@
 // Reads for the inventory screens and API: the shop's warehouses with their totals, and the stock history.
 // Writes are in stock-actions.ts.
 import { prisma } from "@/lib/prisma"
+import { toQty } from "@/lib/shared/quantity"
 import type { Prisma } from "@/app/generated/prisma/client"
 import type { MovementQuery } from "@/lib/inventory/movement-query"
 
@@ -50,7 +51,7 @@ export async function listWarehouses(shopId: string, opts: { includeArchived?: b
         isDefault: w.isDefault,
         archivedAt: w.archivedAt ? w.archivedAt.toISOString() : null,
         productCount: byId.get(w.id)?._count._all ?? 0,
-        unitTotal: byId.get(w.id)?._sum.quantity ?? 0,
+        unitTotal: toQty(byId.get(w.id)?._sum.quantity),
         movementCount: w._count.movements,
     }))
 }
@@ -101,8 +102,8 @@ export async function listMovements(shopId: string, q: MovementQuery): Promise<{
                 id: r.id,
                 createdAt: r.createdAt.toISOString(),
                 type: r.type,
-                quantity: r.quantity,
-                balanceAfter: r.balanceAfter,
+                quantity: toQty(r.quantity),
+                balanceAfter: toQty(r.balanceAfter),
                 reasonCode: r.reasonCode,
                 reason: r.reason,
                 transferId: r.transferId,

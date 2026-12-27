@@ -3,10 +3,11 @@
 import { prisma } from "@/lib/prisma"
 import { isPublicId } from "@/lib/shared/public-id"
 
-export async function productIdOf(shopId: string, publicProductId: unknown): Promise<string | null> {
+/** A product, with the decimals the product's unit allows in a quantity. */
+export async function productWithDecimals(shopId: string, publicProductId: unknown): Promise<{ id: string; decimals: number } | null> {
     if (!isPublicId(publicProductId)) return null
-    const row = await prisma.product.findFirst({ where: { publicProductId, shopId }, select: { id: true } })
-    return row?.id ?? null
+    const row = await prisma.product.findFirst({ where: { publicProductId, shopId }, select: { id: true, unitRef: { select: { decimals: true } } } })
+    return row && { id: row.id, decimals: row.unitRef.decimals }
 }
 
 export async function warehouseIdOf(shopId: string, publicWarehouseId: unknown): Promise<string | null> {

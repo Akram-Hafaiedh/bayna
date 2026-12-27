@@ -5,7 +5,7 @@ import { NextResponse } from "next/server"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { StockError, transferStock } from "@/lib/inventory/stock-actions"
-import { productIdOf, warehouseIdOf } from "@/lib/shared/resolve-public"
+import { productWithDecimals, warehouseIdOf } from "@/lib/shared/resolve-public"
 import { parseQuantity, parseReason } from "@/lib/inventory/stock-rules"
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
@@ -20,13 +20,13 @@ export async function POST(req: Request) {
         if (typeof b.productId !== "string" || !b.productId) return bad("Choose a product")
         if (typeof b.fromId !== "string" || !b.fromId) return bad("Choose the warehouse to take stock from")
         if (typeof b.toId !== "string" || !b.toId) return bad("Choose the warehouse to move stock to")
-        const quantity = parseQuantity(b.quantity)
+        const product = await productWithDecimals(guard.shop.id, b.productId)
+        if (!product) return bad("Product not found", 404)
+        const quantity = parseQuantity(b.quantity, undefined, product.decimals)
         if (!quantity.ok) return bad(quantity.error)
         const reason = parseReason(b.reason)
         if (!reason.ok) return bad(reason.error)
 
-        const productId = await productIdOf(guard.shop.id, b.productId)
-        if (!productId) return bad("Product not found", 404)
         const fromId = await warehouseIdOf(guard.shop.id, b.fromId)
         const toId = await warehouseIdOf(guard.shop.id, b.toId)
         if (!fromId || !toId) return bad("Warehouse not found", 404)
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         const result = await withAudit(guard.actor, (tx) =>
             transferStock(tx, {
                 shopId: guard.shop.id,
-                productId,
+                productId: product.id,
                 fromId,
                 toId,
                 quantity: quantity.value,

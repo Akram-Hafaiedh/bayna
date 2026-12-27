@@ -4,6 +4,7 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
+import { formatQty } from "@/lib/shared/quantity"
 import { listWarehouses, listMovements } from "@/lib/inventory/warehouses"
 import { parseMovementQuery, MOVEMENT_MAX_PAGE_SIZE } from "@/lib/inventory/movement-query"
 import { MOVEMENT_LABEL, MOVEMENT_TYPES } from "@/lib/inventory/stock-rules"
@@ -139,8 +140,8 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
                                         </td>
                                         <td className="px-4 py-3 text-zinc-700">{m.warehouse.name}</td>
                                         <td className="px-4 py-3 text-zinc-700">{MOVEMENT_LABEL[m.type as keyof typeof MOVEMENT_LABEL] ?? m.type}</td>
-                                        <td className={`px-4 py-3 text-right font-medium tabular-nums ${m.quantity > 0 ? "text-emerald-700" : "text-red-700"}`}>{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</td>
-                                        <td className="px-4 py-3 text-right tabular-nums text-zinc-900">{m.balanceAfter}</td>
+                                        <td className={`px-4 py-3 text-right font-medium tabular-nums ${m.quantity > 0 ? "text-emerald-700" : "text-red-700"}`}>{m.quantity > 0 ? `+${formatQty(m.quantity)}` : formatQty(m.quantity)}</td>
+                                        <td className="px-4 py-3 text-right tabular-nums text-zinc-900">{formatQty(m.balanceAfter)}</td>
                                         <td className="px-4 py-3 text-zinc-600">
                                             {m.reasonCode && isReasonCode(m.reasonCode) && <span className="text-zinc-900">{REASON_LABEL[m.reasonCode]}</span>}
                                             {m.reasonCode && m.reason ? " · " : ""}{m.reason ?? ""}

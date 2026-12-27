@@ -3,6 +3,7 @@
 // when a warehouse may be deleted, archived or made the default. Pure (unit tested); the database side
 // is lib/inventory/stock-actions.ts.
 import { fail, ok, type Parsed } from "@/lib/shared/parse"
+import { formatQty, MAX_QUANTITY, parseQty, roundQty } from "@/lib/shared/quantity"
 
 export const MOVEMENT_TYPES = ["RECEIVED", "SOLD", "ADJUSTED", "RETURNED", "COUNTED", "TRANSFER_IN", "TRANSFER_OUT"] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
@@ -28,35 +29,16 @@ export const MOVEMENT_LABEL: Record<MovementType, string> = {
 export const isMovementType = (v: unknown): v is MovementType => typeof v === "string" && (MOVEMENT_TYPES as readonly string[]).includes(v)
 export const isManualType = (v: unknown): v is ManualType => typeof v === "string" && (MANUAL_TYPES as readonly string[]).includes(v)
 
-/** Largest quantity accepted in one go (fits a Postgres Int with room to add). */
-export const MAX_QUANTITY = 1_000_000_000
+export { MAX_QUANTITY }
 
-/** A whole number from 1 to MAX_QUANTITY. */
-export function parseQuantity(v: unknown, label = "Quantity"): Parsed<number> {
-    if (typeof v !== "number" && typeof v !== "string") return fail(`${label} must be a whole number of at least 1`)
-    if (typeof v === "string" && v.trim() === "") return fail(`${label} must be a whole number of at least 1`)
-    const n = Number(v)
-    if (!Number.isInteger(n) || n < 1 || n > MAX_QUANTITY) return fail(`${label} must be a whole number of at least 1`)
-    return ok(n)
-}
+/** Above 0. `decimals` is what the product's unit allows (0: whole numbers only). */
+export const parseQuantity = (v: unknown, label = "Quantity", decimals = 0) => parseQty(v, { label, decimals, sign: "positive" })
 
-/** A whole number from 0 to MAX_QUANTITY (a counted quantity or a stock level can be zero). */
-export function parseCount(v: unknown, label = "Quantity"): Parsed<number> {
-    if (typeof v !== "number" && typeof v !== "string") return fail(`${label} must be a whole number, 0 or more`)
-    if (typeof v === "string" && v.trim() === "") return fail(`${label} must be a whole number, 0 or more`)
-    const n = Number(v)
-    if (!Number.isInteger(n) || n < 0 || n > MAX_QUANTITY) return fail(`${label} must be a whole number, 0 or more`)
-    return ok(n)
-}
+/** 0 or more (a counted quantity or a stock level can be zero). */
+export const parseCount = (v: unknown, label = "Quantity", decimals = 0) => parseQty(v, { label, decimals, sign: "zero" })
 
-/** A non-zero whole number, plus or minus (a manual adjustment). */
-export function parseDelta(v: unknown, label = "Change"): Parsed<number> {
-    if (typeof v !== "number" && typeof v !== "string") return fail(`${label} must be a whole number, not 0`)
-    if (typeof v === "string" && v.trim() === "") return fail(`${label} must be a whole number, not 0`)
-    const n = Number(v)
-    if (!Number.isInteger(n) || n === 0 || Math.abs(n) > MAX_QUANTITY) return fail(`${label} must be a whole number, not 0`)
-    return ok(n)
-}
+/** Plus or minus, not 0 (a manual adjustment). */
+export const parseDelta = (v: unknown, label = "Change", decimals = 0) => parseQty(v, { label, decimals, sign: "signed" })
 
 /** The optional reason: trimmed, at most 200 characters, empty means none. */
 export function parseReason(v: unknown): Parsed<string | null> {
@@ -83,26 +65,26 @@ export function planMovement(type: MovementType, current: number, amount: number
         case "RECEIVED":
         case "RETURNED":
         case "TRANSFER_IN":
-            if (!Number.isInteger(amount) || amount < 1) return fail("The quantity must be at least 1")
+            if (!(amount > 0)) return fail("The quantity must be above 0")
             delta = amount
             break
         case "SOLD":
         case "TRANSFER_OUT":
-            if (!Number.isInteger(amount) || amount < 1) return fail("The quantity must be at least 1")
+            if (!(amount > 0)) return fail("The quantity must be above 0")
             delta = -amount
             break
         case "ADJUSTED":
-            if (!Number.isInteger(amount) || amount === 0) return fail("The change cannot be 0")
+            if (!Number.isFinite(amount) || amount === 0) return fail("The change cannot be 0")
             delta = amount
             break
         case "COUNTED":
-            if (!Number.isInteger(amount) || amount < 0) return fail("The counted quantity must be 0 or more")
-            delta = amount - current
+            if (!(amount >= 0)) return fail("The counted quantity must be 0 or more")
+            delta = roundQty(amount - current)
             if (delta === 0) return fail("The count matches the stock already recorded, so nothing changed")
             break
     }
-    const after = current + delta
-    if (after < 0) return fail(`Not enough stock: this warehouse holds ${current}`)
+    const after = roundQty(current + delta)
+    if (after < 0) return fail(`Not enough stock: this warehouse holds ${formatQty(current)}`)
     if (after > MAX_QUANTITY) return fail("That quantity is too large")
     return ok({ delta, after })
 }
@@ -161,7 +143,7 @@ export function checkDelete(w: { isDefault: boolean; movementCount: number }): P
 export function checkArchive(w: { isDefault: boolean; archived: boolean; stockTotal: number }): Parsed<true> {
     if (w.archived) return fail("This warehouse is already archived")
     if (w.isDefault) return fail("Make another warehouse the default first")
-    if (w.stockTotal > 0) return fail(`Move its ${w.stockTotal} item${w.stockTotal === 1 ? "" : "s"} of stock to another warehouse first`)
+    if (w.stockTotal > 0) return fail(`Move its ${formatQty(w.stockTotal)} item${w.stockTotal === 1 ? "" : "s"} of stock to another warehouse first`)
     return ok(true)
 }
 

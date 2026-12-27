@@ -2,6 +2,7 @@
 // components/inventory/WarehousesManager.tsx
 // The shop's warehouses: add, edit, make default, archive, restore, delete.
 import { useState } from "react"
+import { formatQty } from "@/lib/shared/quantity"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import Modal from "@/components/ui/Modal"
@@ -112,7 +113,7 @@ export default function WarehousesManager({
                         </div>
                         <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm">
                             <div><dt className="inline text-zinc-500">Products </dt><dd className="inline font-medium text-zinc-900">{w.productCount}</dd></div>
-                            <div><dt className="inline text-zinc-500">Units </dt><dd className="inline font-medium text-zinc-900">{w.unitTotal}</dd></div>
+                            <div><dt className="inline text-zinc-500">Units </dt><dd className="inline font-medium text-zinc-900">{formatQty(w.unitTotal)}</dd></div>
                             <div><dt className="inline text-zinc-500">Movements </dt><dd className="inline font-medium text-zinc-900">{w.movementCount}</dd></div>
                         </dl>
                     </li>

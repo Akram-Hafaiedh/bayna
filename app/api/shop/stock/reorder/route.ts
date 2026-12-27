@@ -5,7 +5,7 @@ import { NextResponse } from "next/server"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { setReorderPoint, StockError } from "@/lib/inventory/stock-actions"
-import { productIdOf, warehouseIdOf } from "@/lib/shared/resolve-public"
+import { productWithDecimals, warehouseIdOf } from "@/lib/shared/resolve-public"
 import { parseCount } from "@/lib/inventory/stock-rules"
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
@@ -19,18 +19,18 @@ export async function PATCH(req: Request) {
         if (!b || typeof b !== "object" || Array.isArray(b)) return bad("Invalid request")
         if (typeof b.productId !== "string" || !b.productId) return bad("Choose a product")
         if (typeof b.warehouseId !== "string" || !b.warehouseId) return bad("Choose a warehouse")
+        const product = await productWithDecimals(guard.shop.id, b.productId)
+        if (!product) return bad("Product not found", 404)
         let point: number | null = null
         if (b.reorderPoint !== null && b.reorderPoint !== "") {
-            const r = parseCount(b.reorderPoint, "The reorder point")
+            const r = parseCount(b.reorderPoint, "The reorder point", product.decimals)
             if (!r.ok) return bad(r.error)
             point = r.value
         }
-        const productId = await productIdOf(guard.shop.id, b.productId)
-        if (!productId) return bad("Product not found", 404)
         const warehouseId = await warehouseIdOf(guard.shop.id, b.warehouseId)
         if (!warehouseId) return bad("Warehouse not found", 404)
         await withAudit(guard.actor, (tx) =>
-            setReorderPoint(tx, { shopId: guard.shop.id, productId, warehouseId, reorderPoint: point })
+            setReorderPoint(tx, { shopId: guard.shop.id, productId: product.id, warehouseId, reorderPoint: point })
         )
         return NextResponse.json({ message: "Saved" })
     } catch (error) {

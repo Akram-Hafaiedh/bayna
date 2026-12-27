@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 import { planMovement, type ManualType } from "@/lib/inventory/stock-rules"
 import { REASON_LABEL, reasonOptions, type ReasonCode } from "@/lib/inventory/stock-reasons"
+import { formatQty, smallestQty } from "@/lib/shared/quantity"
 import type { InventoryItem } from "@/lib/inventory/inventory-view"
 
 export type DialogWarehouse = { id: string; name: string; isDefault: boolean }
@@ -54,6 +55,7 @@ export default function StockDialog({
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
+    const step = smallestQty(item.decimals)
     const here = item.levels[warehouseId]?.quantity ?? 0
     const isManual = mode !== "REORDER" && mode !== "TRANSFER"
     // The reasons depend on the kind of change, and for an adjustment on its sign (+ or -)
@@ -69,7 +71,7 @@ export default function StockDialog({
     if (n !== null && Number.isFinite(n) && mode !== "REORDER") {
         const r = planMovement(mode === "TRANSFER" ? "TRANSFER_OUT" : mode, here, n)
         preview = r.ok
-            ? { text: `${name(warehouseId)} will hold ${r.value.after}`, ok: true }
+            ? { text: `${name(warehouseId)} will hold ${formatQty(r.value.after)}`, ok: true }
             : { text: r.error, ok: false }
     }
 
@@ -120,7 +122,7 @@ export default function StockDialog({
         mode === "RECEIVED" ? "Quantity received" : mode === "RETURNED" ? "Quantity returned" : mode === "ADJUSTED" ? "Change (a minus takes stock out)" : mode === "COUNTED" ? "Counted quantity" : "Quantity to move"
 
     return (
-        <Modal title={item.name} description={`${item.total} in total across the warehouses`} onClose={onClose}>
+        <Modal title={item.name} description={`${formatQty(item.total)} in total across the warehouses`} onClose={onClose}>
             <div role="tablist" aria-label="What to do" className="mb-4 flex flex-wrap gap-1">
                 {modes.map((m) => (
                     <button
@@ -138,7 +140,7 @@ export default function StockDialog({
                     <label htmlFor="sd-warehouse" className={label}>{mode === "TRANSFER" ? "From" : "Warehouse"}</label>
                     <select id="sd-warehouse" value={warehouseId} onChange={(e) => pickWarehouse(e.target.value)} className={field}>
                         {warehouses.map((w) => (
-                            <option key={w.id} value={w.id}>{w.name}{w.isDefault ? " (default)" : ""} · {item.levels[w.id]?.quantity ?? 0}</option>
+                            <option key={w.id} value={w.id}>{w.name}{w.isDefault ? " (default)" : ""} · {formatQty(item.levels[w.id]?.quantity ?? 0)}</option>
                         ))}
                     </select>
                 </div>
@@ -148,7 +150,7 @@ export default function StockDialog({
                         <label htmlFor="sd-to" className={label}>To</label>
                         <select id="sd-to" value={toId} onChange={(e) => setToId(e.target.value)} className={field}>
                             {warehouses.filter((w) => w.id !== warehouseId).map((w) => (
-                                <option key={w.id} value={w.id}>{w.name} · {item.levels[w.id]?.quantity ?? 0}</option>
+                                <option key={w.id} value={w.id}>{w.name} · {formatQty(item.levels[w.id]?.quantity ?? 0)}</option>
                             ))}
                         </select>
                     </div>
@@ -156,15 +158,15 @@ export default function StockDialog({
 
                 {mode === "REORDER" ? (
                     <div>
-                        <label htmlFor="sd-reorder" className={label}>Low when it holds this many or fewer</label>
-                        <input id="sd-reorder" type="number" min={0} step={1} inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} placeholder="Leave empty for no alert" className={field} />
+                        <label htmlFor="sd-reorder" className={label}>Low when it holds this much or less</label>
+                        <input id="sd-reorder" type="number" min={0} step={step} inputMode="decimal" value={reorder} onChange={(e) => setReorder(e.target.value)} placeholder="Leave empty for no alert" className={field} />
                         <p className="mt-1 text-xs text-zinc-500">Counted for {name(warehouseId)} only.</p>
                     </div>
                 ) : (
                     <>
                         <div>
                             <label htmlFor="sd-amount" className={label}>{amountLabel}</label>
-                            <input id="sd-amount" type="number" step={1} inputMode="numeric" required value={amount} onChange={(e) => setAmount(e.target.value)} className={field} autoFocus />
+                            <input id="sd-amount" type="number" step={step} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className={field} autoFocus />
                             {preview && <p className={`mt-1 text-xs ${preview.ok ? "text-zinc-500" : "text-red-600"}`}>{preview.text}</p>}
                         </div>
                         {isManual && (

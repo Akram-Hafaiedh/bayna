@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { formatQty } from "@/lib/shared/quantity"
 import Link from "next/link"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
@@ -159,7 +160,7 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
                         recent.items.map((m) => (
                             <div key={m.id} className="flex items-baseline gap-3 border-t border-[#F4F1EA] py-3">
                                 <span className={`w-12 shrink-0 font-mono text-[14px] font-medium tabular-nums ${m.quantity > 0 ? "text-[#0E5C34]" : "text-[#A3231B]"}`}>
-                                    {m.quantity > 0 ? `+${m.quantity}` : `−${Math.abs(m.quantity)}`}
+                                    {m.quantity > 0 ? `+${formatQty(m.quantity)}` : `−${formatQty(Math.abs(m.quantity))}`}
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <div className="truncate text-[14px] font-semibold text-[#0A2A30]">{m.product.name}</div>

@@ -1,7 +1,7 @@
 // app/api/shop/stock/route.ts
 // POST { productId, warehouseId, type, quantity, reasonCode, reason? }: a manual stock movement (inventory.adjustment.create)
-//   type RECEIVED   stock came in; quantity >= 1
-//   type RETURNED   units came back (a customer return); quantity >= 1
+//   type RECEIVED   stock came in; quantity above 0
+//   type RETURNED   units came back (a customer return); quantity above 0
 //   type ADJUSTED   a correction; quantity is plus or minus, not 0
 //   type COUNTED    a stocktake; quantity is what was counted (0 or more), the difference is recorded
 // reasonCode is required and must fit the type (and, for ADJUSTED, the sign); `reason` is the free-text note,
@@ -11,7 +11,7 @@ import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { manualMovement, StockError } from "@/lib/inventory/stock-actions"
 import { isManualType, type ManualType, parseCount, parseDelta, parseQuantity, parseReason } from "@/lib/inventory/stock-rules"
-import { productIdOf, warehouseIdOf } from "@/lib/shared/resolve-public"
+import { productWithDecimals, warehouseIdOf } from "@/lib/shared/resolve-public"
 import { parseReasonChoice } from "@/lib/inventory/stock-reasons"
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
@@ -27,22 +27,23 @@ export async function POST(req: Request) {
         if (typeof b.warehouseId !== "string" || !b.warehouseId) return bad("Choose a warehouse")
         if (!isManualType(b.type)) return bad("The type must be RECEIVED, RETURNED, ADJUSTED or COUNTED")
 
-        const amount = b.type === "RECEIVED" || b.type === "RETURNED" ? parseQuantity(b.quantity) : b.type === "ADJUSTED" ? parseDelta(b.quantity) : parseCount(b.quantity)
+        const product = await productWithDecimals(guard.shop.id, b.productId)
+        if (!product) return bad("Product not found", 404)
+        const parse = b.type === "RECEIVED" || b.type === "RETURNED" ? parseQuantity : b.type === "ADJUSTED" ? parseDelta : parseCount
+        const amount = parse(b.quantity, undefined, product.decimals)
         if (!amount.ok) return bad(amount.error)
         const note = parseReason(b.reason)
         if (!note.ok) return bad(note.error)
         const why = parseReasonChoice(b.type, amount.value, b.reasonCode, note.value)
         if (!why.ok) return bad(why.error)
 
-        const productId = await productIdOf(guard.shop.id, b.productId)
-        if (!productId) return bad("Product not found", 404)
         const warehouseId = await warehouseIdOf(guard.shop.id, b.warehouseId)
         if (!warehouseId) return bad("Warehouse not found", 404)
 
         const result = await withAudit(guard.actor, (tx) =>
             manualMovement(tx, b.type as ManualType, {
                 shopId: guard.shop.id,
-                productId,
+                productId: product.id,
                 warehouseId,
                 amount: amount.value,
                 reasonCode: why.value.reasonCode,

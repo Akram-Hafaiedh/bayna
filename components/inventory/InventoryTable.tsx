@@ -3,7 +3,9 @@
 // Every product with its quantity in each warehouse. "Manage" opens the dialog to receive, adjust, count,
 // transfer or set the reorder point.
 import { useState } from "react"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { unitLabel } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
 import { stockState } from "@/lib/inventory/stock-rules"
 import type { InventoryItem } from "@/lib/inventory/inventory-view"
 import StockDialog, { type DialogWarehouse } from "./StockDialog"
@@ -37,6 +39,7 @@ export default function InventoryTable({
     canAdjust: boolean
     canTransfer: boolean
 }) {
+    const units = useUnits()
     const [open, setOpen] = useState<InventoryItem | null>(null)
     const shown = selectedWarehouseId ? warehouses.filter((w) => w.id === selectedWarehouseId) : warehouses
     const canManage = canAdjust || (canTransfer && warehouses.length > 1)
@@ -66,7 +69,7 @@ export default function InventoryTable({
                                 <td className="px-5 py-3.5">
                                     <p className="font-semibold text-[#0A2A30]">{p.name}</p>
                                     <p className="mt-0.5 text-[13px] text-[#5B6D6B]">
-                                        {[p.brand, p.sku, UNIT_LABELS[p.unit]].filter(Boolean).join(" · ")}
+                                        {[p.brand, p.sku, unitLabel(units, p.unit)].filter(Boolean).join(" · ")}
                                     </p>
                                 </td>
                                 {shown.map((w) => {
@@ -79,7 +82,7 @@ export default function InventoryTable({
                                         </td>
                                     )
                                 })}
-                                {!selectedWarehouseId && <td className="px-5 py-3.5 text-right font-mono text-[14px] font-medium tabular-nums text-[#0A2A30]">{p.total}</td>}
+                                {!selectedWarehouseId && <td className="px-5 py-3.5 text-right font-mono text-[14px] font-medium tabular-nums text-[#0A2A30]">{formatQty(p.total)}</td>}
                                 {canManage && (
                                     <td className="px-5 py-3.5 text-right">
                                         <button

@@ -2,7 +2,7 @@
 // The data of the inventory view: every product of the shop with its quantity in each warehouse.
 // "Low" means at or below the reorder point set for that product in that warehouse (no reorder point, never low).
 import { Prisma } from "@/app/generated/prisma/client"
-import type { Unit } from "@/app/generated/prisma/enums"
+import { toQty, toQtyOrNull } from "@/lib/shared/quantity"
 import { prisma } from "@/lib/prisma"
 import type { InventoryQuery } from "@/lib/inventory/inventory-query"
 
@@ -13,7 +13,9 @@ export type InventoryItem = {
     name: string
     brand: string | null
     sku: string | null
-    unit: Unit
+    unit: string
+    /** Decimals the unit allows in a quantity */
+    decimals: number
     /** All warehouses together (Product.stock) */
     total: number
     /** By warehouse id; a warehouse missing here holds none of it */
@@ -77,13 +79,13 @@ export async function listInventory(shopId: string, q: InventoryQuery): Promise<
         skip: (page - 1) * q.pageSize,
         take: q.pageSize,
         select: {
-            publicProductId: true, name: true, brand: true, sku: true, unit: true, stock: true,
+            publicProductId: true, name: true, brand: true, sku: true, unit: true, unitRef: { select: { decimals: true } }, stock: true,
             stockLevels: { select: { warehouse: { select: { publicWarehouseId: true } }, quantity: true, reorderPoint: true } },
         },
     })
     const items: InventoryItem[] = rows.map((p) => ({
-        id: p.publicProductId, name: p.name, brand: p.brand, sku: p.sku, unit: p.unit, total: p.stock,
-        levels: Object.fromEntries(p.stockLevels.map((l) => [l.warehouse.publicWarehouseId, { quantity: l.quantity, reorderPoint: l.reorderPoint }])),
+        id: p.publicProductId, name: p.name, brand: p.brand, sku: p.sku, unit: p.unit, decimals: p.unitRef.decimals, total: toQty(p.stock),
+        levels: Object.fromEntries(p.stockLevels.map((l) => [l.warehouse.publicWarehouseId, { quantity: toQty(l.quantity), reorderPoint: toQtyOrNull(l.reorderPoint) }])),
     }))
     return { items, total, page, pageSize: q.pageSize, pageCount }
 }
