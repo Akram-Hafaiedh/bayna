@@ -1,5 +1,5 @@
 // app/api/shop/warehouses/route.ts
-// GET   the shop's warehouses with their totals (?archived=1 to include archived ones)
+// GET   the warehouses the shop sells from with their totals (?archived=1 to include archived ones)
 // POST  add a warehouse (inventory.location.manage; counts toward the plan's warehouse limit)
 import { NextResponse } from "next/server"
 import { requireShop } from "@/lib/access/guard"
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         const guard = await requireShop("inventory.location.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        const blocked = guard.shop.companyId ? await limitBlock(guard.shop.companyId, "warehouses") : null
+        const blocked = await limitBlock(guard.shop.companyId, "warehouses")
         if (blocked) return bad(blocked, 403, { code: "plan_limit" })
 
         const parsed = parseWarehouseFields(await req.json().catch(() => null), null)

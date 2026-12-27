@@ -90,9 +90,9 @@ export function planMovement(type: MovementType, current: number, amount: number
 }
 
 /** A transfer moves stock between two different warehouses of the same shop. */
-export function checkTransfer(input: { fromId: string; toId: string; fromShopId: string; toShopId: string; fromArchived: boolean; toArchived: boolean }): Parsed<true> {
+export function checkTransfer(input: { fromId: string; toId: string; fromCompanyId: string; toCompanyId: string; fromArchived: boolean; toArchived: boolean }): Parsed<true> {
     if (input.fromId === input.toId) return fail("Choose two different warehouses")
-    if (input.fromShopId !== input.toShopId) return fail("Warehouse not found")
+    if (input.fromCompanyId !== input.toCompanyId) return fail("Warehouse not found")
     if (input.toArchived) return fail("An archived warehouse takes no new stock")
     if (input.fromArchived) return fail("An archived warehouse has no stock to move")
     return ok(true)

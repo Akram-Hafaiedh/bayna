@@ -1,6 +1,7 @@
 "use client"
 // components/inventory/WarehousesManager.tsx
-// The shop's warehouses: add, edit, make default, archive, restore, delete.
+// The warehouses the shop sells from: add, edit, make default, archive, restore, delete. A warehouse belongs to the
+// company, so two shops can sell from the same one once somebody with a company role links them.
 import { useState } from "react"
 import { formatQty } from "@/lib/shared/quantity"
 import Link from "next/link"
@@ -21,11 +22,17 @@ export default function WarehousesManager({
     warehouses,
     historyBase,
     canManage,
+    linkable,
+    canLink,
 }: {
     warehouses: WarehouseRow[]
     /** "/shop/<id>/inventory/history" */
     historyBase: string
     canManage: boolean
+    /** The company's other warehouses, which this shop does not sell from */
+    linkable: { id: string; name: string; city: string; shops: string[] }[]
+    /** A company role: may choose which shops sell from a warehouse, and change a shared one */
+    canLink: boolean
 }) {
     const router = useRouter()
     const confirm = useConfirm()
@@ -71,17 +78,40 @@ export default function WarehousesManager({
         if (yes) await call(`/api/shop/warehouses/${w.id}`, { method: "DELETE" }, `"${w.name}" deleted`)
     }
 
+    const link = (w: { id: string; name: string }, linked: boolean) =>
+        call(`/api/shop/warehouses/${w.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ linked }) }, linked ? `This shop now sells from "${w.name}"` : `This shop no longer sells from "${w.name}"`)
+
+    async function startLink(w: { id: string; name: string }) {
+        const yes = await confirm({
+            title: `Sell from "${w.name}"?`,
+            message: "The stock there of the products this shop sells is added to its own. A sale in either shop takes from the same stock.",
+            confirmLabel: "Sell from it",
+        })
+        if (yes) await link(w, true)
+    }
+
+    async function stopLink(w: WarehouseRow) {
+        const yes = await confirm({
+            title: `Stop selling from "${w.name}"?`,
+            message: `Its stock no longer counts for this shop. It stays there for ${w.sharedWith.join(", ")}.`,
+            confirmLabel: "Stop selling from it",
+        })
+        if (yes) await link(w, false)
+    }
+
     function menu(w: WarehouseRow): RowMenuItem[] {
         const items: RowMenuItem[] = [{ label: "View history", href: `${historyBase}?warehouse=${w.id}` }]
         if (!canManage) return items
-        items.push({ label: "Edit", onClick: () => setEditing(w) })
+        const mayChange = canLink || w.sharedWith.length === 0
+        if (mayChange) items.push({ label: "Edit", onClick: () => setEditing(w) })
         if (w.archivedAt) {
-            items.push({ label: "Restore", onClick: () => void patch(w, { archived: false }, `"${w.name}" restored`) })
+            if (mayChange) items.push({ label: "Restore", onClick: () => void patch(w, { archived: false }, `"${w.name}" restored`) })
         } else {
             if (!w.isDefault) items.push({ label: "Make default", onClick: () => void patch(w, { makeDefault: true }, `"${w.name}" is now the default`) })
-            if (!w.isDefault) items.push({ label: "Archive", onClick: () => void archive(w) })
+            if (canLink && !w.isDefault && w.sharedWith.length > 0) items.push({ label: "Stop selling from it", onClick: () => void stopLink(w) })
+            if (mayChange && !w.isDefault) items.push({ label: "Archive", onClick: () => void archive(w) })
         }
-        if (!w.isDefault && w.movementCount === 0) items.push({ label: "Delete", danger: true, onClick: () => void remove(w) })
+        if (mayChange && !w.isDefault && w.movementCount === 0) items.push({ label: "Delete", danger: true, onClick: () => void remove(w) })
         return items
     }
 
@@ -108,6 +138,7 @@ export default function WarehousesManager({
                                 <p className="mt-0.5 text-sm text-zinc-500">
                                     {[w.address, w.city, w.governorate && w.governorate !== w.city ? w.governorate : null].filter(Boolean).join(", ")}
                                 </p>
+                                {w.sharedWith.length > 0 && <p className="mt-0.5 text-sm text-zinc-500">Shared with {w.sharedWith.join(", ")}</p>}
                             </div>
                             <RowMenu label={`Actions for ${w.name}`} items={menu(w)} />
                         </div>
@@ -119,6 +150,28 @@ export default function WarehousesManager({
                     </li>
                 ))}
             </ul>
+
+            {canLink && linkable.length > 0 && (
+                <section className="space-y-3 pt-2">
+                    <div>
+                        <h2 className="text-sm font-semibold text-zinc-900">Your company&apos;s other warehouses</h2>
+                        <p className="mt-0.5 text-sm text-zinc-500">This shop does not sell from them. Link one to share its stock.</p>
+                    </div>
+                    <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+                        {linkable.map((w) => (
+                            <li key={w.id} className="flex items-center justify-between gap-3 p-4">
+                                <div className="min-w-0">
+                                    <p className="font-medium text-zinc-900">{w.name}</p>
+                                    <p className="text-sm text-zinc-500">{[w.city, w.shops.length > 0 ? `used by ${w.shops.join(", ")}` : null].filter(Boolean).join(" · ")}</p>
+                                </div>
+                                <button type="button" onClick={() => void startLink(w)} className="h-10 shrink-0 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 hover:border-zinc-300">
+                                    Sell from it
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             {editing && (
                 <WarehouseForm

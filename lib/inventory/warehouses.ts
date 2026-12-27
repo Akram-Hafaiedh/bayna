@@ -1,5 +1,5 @@
 // lib/inventory/warehouses.ts
-// Reads for the inventory screens and API: the shop's warehouses with their totals, and the stock history.
+// Reads for the inventory screens and API: the warehouses a shop sells from with their totals, and the stock history.
 // Writes are in stock-actions.ts.
 import { prisma } from "@/lib/prisma"
 import { toQty } from "@/lib/shared/quantity"
@@ -15,7 +15,10 @@ export type WarehouseRow = {
     latitude: number | null
     longitude: number | null
     locationSource: string | null
+    /** The one this shop receives into and ships from */
     isDefault: boolean
+    /** The other shops of the company that sell from it */
+    sharedWith: string[]
     archivedAt: string | null
     /** Products with stock here, and the total number of units */
     productCount: number
@@ -25,19 +28,24 @@ export type WarehouseRow = {
 }
 
 export async function listWarehouses(shopId: string, opts: { includeArchived?: boolean } = {}): Promise<WarehouseRow[]> {
-    const [rows, sums] = await Promise.all([
-        prisma.warehouse.findMany({
-            where: { shopId, ...(opts.includeArchived ? {} : { archivedAt: null }) },
-            orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-            include: { _count: { select: { movements: true } } },
+    const [links, sums] = await Promise.all([
+        prisma.shopWarehouse.findMany({
+            where: { shopId, ...(opts.includeArchived ? {} : { warehouse: { archivedAt: null } }) },
+            orderBy: [{ isDefault: "desc" }, { warehouse: { createdAt: "asc" } }],
+            select: {
+                isDefault: true,
+                warehouse: { include: { _count: { select: { movements: true } }, shops: { where: { shopId: { not: shopId }, shop: { deletedAt: null } }, select: { shop: { select: { name: true } } } } } },
+            },
         }),
         prisma.stockLevel.groupBy({
             by: ["warehouseId"],
-            where: { warehouse: { shopId }, quantity: { gt: 0 }, product: { deletedAt: null } },
+            // What this shop sells of it: another shop may keep other products there
+            where: { warehouse: { shops: { some: { shopId } } }, quantity: { gt: 0 }, product: { listings: { some: { shopId, deletedAt: null } } } },
             _sum: { quantity: true },
             _count: { _all: true },
         }),
     ])
+    const rows = links.map((l) => ({ ...l.warehouse, isDefault: l.isDefault }))
     const byId = new Map(sums.map((s) => [s.warehouseId, s]))
     return rows.map((w) => ({
         id: w.publicWarehouseId,
@@ -49,11 +57,32 @@ export async function listWarehouses(shopId: string, opts: { includeArchived?: b
         longitude: w.longitude,
         locationSource: w.locationSource,
         isDefault: w.isDefault,
+        sharedWith: w.shops.map((s) => s.shop.name).sort(),
         archivedAt: w.archivedAt ? w.archivedAt.toISOString() : null,
         productCount: byId.get(w.id)?._count._all ?? 0,
         unitTotal: toQty(byId.get(w.id)?._sum.quantity),
         movementCount: w._count.movements,
     }))
+}
+
+/** The shop's live warehouses for a "where from?" choice, its default first. */
+export async function warehouseChoices(shopId: string): Promise<{ publicWarehouseId: string; name: string; isDefault: boolean }[]> {
+    const rows = await prisma.shopWarehouse.findMany({
+        where: { shopId, warehouse: { archivedAt: null } },
+        orderBy: [{ isDefault: "desc" }, { warehouse: { name: "asc" } }],
+        select: { isDefault: true, warehouse: { select: { publicWarehouseId: true, name: true } } },
+    })
+    return rows.map((r) => ({ ...r.warehouse, isDefault: r.isDefault }))
+}
+
+/** The live warehouses of the company this shop does not sell from yet. */
+export async function linkableWarehouses(shopId: string): Promise<{ id: string; name: string; city: string; shops: string[] }[]> {
+    const rows = await prisma.warehouse.findMany({
+        where: { archivedAt: null, company: { shops: { some: { id: shopId } } }, shops: { none: { shopId } } },
+        orderBy: { createdAt: "asc" },
+        select: { publicWarehouseId: true, name: true, city: true, shops: { where: { shop: { deletedAt: null } }, select: { shop: { select: { name: true } } } } },
+    })
+    return rows.map((w) => ({ id: w.publicWarehouseId, name: w.name, city: w.city, shops: w.shops.map((s) => s.shop.name).sort() }))
 }
 
 export type MovementRow = {
@@ -74,7 +103,8 @@ export type MovementRow = {
 
 export async function listMovements(shopId: string, q: MovementQuery): Promise<{ items: MovementRow[]; total: number; page: number; pageSize: number; pageCount: number }> {
     const where: Prisma.StockMovementWhereInput = {
-        shopId,
+        // Also what another shop did in a warehouse this one sells from: it changes this shop's stock too
+        OR: [{ shopId }, { warehouse: { shops: { some: { shopId } } }, product: { listings: { some: { shopId } } } }],
         // the query carries public ids
         ...(q.warehouseId ? { warehouse: { publicWarehouseId: q.warehouseId } } : {}),
         ...(q.productId ? { product: { publicProductId: q.productId } } : {}),

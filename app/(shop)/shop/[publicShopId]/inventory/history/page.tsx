@@ -46,10 +46,10 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
     query.pageSize = Math.min(query.pageSize, MOVEMENT_MAX_PAGE_SIZE)
 
     const warehouses = await listWarehouses(shop.id, { includeArchived: true })
-    // Only this shop's own warehouse and product are used as filters
+    // Only a warehouse the shop sells from and a product it lists are used as filters
     if (query.warehouseId && !warehouses.some((w) => w.id === query.warehouseId)) query.warehouseId = null
     const product = query.productId
-        ? await prisma.product.findFirst({ where: { publicProductId: query.productId, shopId: shop.id }, select: { publicProductId: true, name: true } })
+        ? await prisma.product.findFirst({ where: { publicProductId: query.productId, listings: { some: { shopId: shop.id } } }, select: { publicProductId: true, name: true } })
         : null
     if (!product) query.productId = null
 

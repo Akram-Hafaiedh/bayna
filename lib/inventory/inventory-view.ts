@@ -16,7 +16,7 @@ export type InventoryItem = {
     unit: string
     /** Decimals the unit allows in a quantity */
     decimals: number
-    /** All warehouses together (Product.stock) */
+    /** All the shop's warehouses together (ShopListing.stock) */
     total: number
     /** By warehouse id; a warehouse missing here holds none of it */
     levels: Record<string, InventoryLevel>
@@ -47,9 +47,9 @@ export async function lowStockProductIds(shopId: string, publicWarehouseId: stri
         SELECT DISTINCT sl."productId"
           FROM "StockLevel" sl
           JOIN "Warehouse" w ON w."id" = sl."warehouseId"
-          JOIN "Product" p ON p."id" = sl."productId" AND p."deletedAt" IS NULL
-         WHERE w."shopId" = ${shopId}
-           AND w."archivedAt" IS NULL
+          JOIN "ShopWarehouse" sw ON sw."warehouseId" = w."id" AND sw."shopId" = ${shopId}
+          JOIN "ShopListing" p ON p."productId" = sl."productId" AND p."shopId" = ${shopId} AND p."deletedAt" IS NULL
+         WHERE w."archivedAt" IS NULL
            AND sl."quantity" > 0
            AND sl."reorderPoint" IS NOT NULL
            AND sl."quantity" <= sl."reorderPoint"
@@ -58,33 +58,38 @@ export async function lowStockProductIds(shopId: string, publicWarehouseId: stri
 }
 
 export async function listInventory(shopId: string, q: InventoryQuery): Promise<InventoryPage> {
-    const and: Prisma.ProductWhereInput[] = searchClauses(q.q)
+    const and: Prisma.ShopListingWhereInput[] = searchClauses(q.q).map((product) => ({ product }))
     if (q.warehouseId) {
         // A warehouse is picked: judge its own quantity
-        if (q.stock === "out") and.push({ stockLevels: { none: { warehouse: { publicWarehouseId: q.warehouseId }, quantity: { gt: 0 } } } })
-        if (q.stock === "all") and.push({ stockLevels: { some: { warehouse: { publicWarehouseId: q.warehouseId } } } })
+        if (q.stock === "out") and.push({ product: { stockLevels: { none: { warehouse: { publicWarehouseId: q.warehouseId }, quantity: { gt: 0 } } } } })
+        if (q.stock === "all") and.push({ product: { stockLevels: { some: { warehouse: { publicWarehouseId: q.warehouseId } } } } })
     } else if (q.stock === "out") {
         and.push({ stock: { lte: 0 } })
     }
-    if (q.stock === "low") and.push({ id: { in: await lowStockProductIds(shopId, q.warehouseId) } })
+    if (q.stock === "low") and.push({ productId: { in: await lowStockProductIds(shopId, q.warehouseId) } })
 
-    const where: Prisma.ProductWhereInput = { shopId, deletedAt: null, AND: and }
-    const total = await prisma.product.count({ where })
+    const where: Prisma.ShopListingWhereInput = { shopId, deletedAt: null, AND: and }
+    const total = await prisma.shopListing.count({ where })
     const pageCount = Math.max(1, Math.ceil(total / q.pageSize))
     const page = Math.min(q.page, pageCount)
 
-    const rows = await prisma.product.findMany({
+    const rows = await prisma.shopListing.findMany({
         where,
-        orderBy: [{ name: "asc" }, { id: "asc" }],
+        orderBy: [{ product: { name: "asc" } }, { id: "asc" }],
         skip: (page - 1) * q.pageSize,
         take: q.pageSize,
         select: {
-            publicProductId: true, name: true, brand: true, sku: true, unit: true, unitRef: { select: { decimals: true } }, stock: true,
-            stockLevels: { select: { warehouse: { select: { publicWarehouseId: true } }, quantity: true, reorderPoint: true } },
+            stock: true,
+            product: {
+                select: {
+                    publicProductId: true, name: true, brand: true, sku: true, unit: true, unitRef: { select: { decimals: true } },
+                    stockLevels: { where: { warehouse: { shops: { some: { shopId } } } }, select: { warehouse: { select: { publicWarehouseId: true } }, quantity: true, reorderPoint: true } },
+                },
+            },
         },
     })
-    const items: InventoryItem[] = rows.map((p) => ({
-        id: p.publicProductId, name: p.name, brand: p.brand, sku: p.sku, unit: p.unit, decimals: p.unitRef.decimals, total: toQty(p.stock),
+    const items: InventoryItem[] = rows.map(({ stock, product: p }) => ({
+        id: p.publicProductId, name: p.name, brand: p.brand, sku: p.sku, unit: p.unit, decimals: p.unitRef.decimals, total: toQty(stock),
         levels: Object.fromEntries(p.stockLevels.map((l) => [l.warehouse.publicWarehouseId, { quantity: toQty(l.quantity), reorderPoint: toQtyOrNull(l.reorderPoint) }])),
     }))
     return { items, total, page, pageSize: q.pageSize, pageCount }
@@ -93,8 +98,8 @@ export async function listInventory(shopId: string, q: InventoryQuery): Promise<
 /** What the inventory header shows: how many products are out, and how many are low, in the live warehouses. */
 export async function inventoryCounts(shopId: string): Promise<{ products: number; out: number; low: number }> {
     const [products, out, low] = await Promise.all([
-        prisma.product.count({ where: { shopId, deletedAt: null } }),
-        prisma.product.count({ where: { shopId, deletedAt: null, stock: { lte: 0 } } }),
+        prisma.shopListing.count({ where: { shopId, deletedAt: null } }),
+        prisma.shopListing.count({ where: { shopId, deletedAt: null, stock: { lte: 0 } } }),
         lowStockProductIds(shopId, null),
     ])
     return { products, out, low: low.length }
@@ -108,10 +113,10 @@ export async function stockValueAtPriceHt(shopId: string): Promise<number> {
     const rows = await prisma.$queryRaw<{ v: Prisma.Decimal | null }[]>(Prisma.sql`
         SELECT COALESCE(SUM(sl."quantity" * p."price"), 0) AS v
           FROM "StockLevel" sl
-          JOIN "Product" p ON p."id" = sl."productId" AND p."deletedAt" IS NULL
+          JOIN "ShopListing" p ON p."productId" = sl."productId" AND p."shopId" = ${shopId} AND p."deletedAt" IS NULL
           JOIN "Warehouse" w ON w."id" = sl."warehouseId"
-         WHERE w."shopId" = ${shopId}
-           AND w."archivedAt" IS NULL
+          JOIN "ShopWarehouse" sw ON sw."warehouseId" = w."id" AND sw."shopId" = ${shopId}
+         WHERE w."archivedAt" IS NULL
            AND sl."quantity" > 0`)
     return Number(rows[0]?.v ?? 0)
 }
