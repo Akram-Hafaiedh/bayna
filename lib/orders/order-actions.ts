@@ -6,8 +6,9 @@
 //   await withAudit(guard.actor, (tx) => applyOrderMove(tx, { orderShopId, action: "accept", actor: "SHOP", warehouseId }))
 import type { Tx } from "@/lib/audit/run"
 import { applyMovement, ensureDefaultWarehouse, StockError } from "@/lib/inventory/stock-actions"
-import { actionsFor, deriveOrderStatus, moveFor, type OrderAction, type OrderActorValue, type OrderShopStatusValue } from "./order-status"
+import { actionsFor, moveFor, shownStatus, type OrderAction, type OrderActorValue, type OrderShopStatusValue } from "./order-status"
 import { OrderError } from "./create-order"
+import { lockOrderOf, recomputeOrder } from "./order-lock"
 import { notify, notifications } from "@/lib/notifications"
 import { loadShopMembersWith } from "@/lib/access/members"
 
@@ -16,7 +17,10 @@ export type { OrderAction, OrderActorValue }
 
 const STOCK_MOVEMENT = { take: "SOLD", restore: "RETURNED" } as const
 
-/** Move one slice. `orderShopId` is the internal id (routes resolve the public one first). */
+/**
+ * Move one slice. `orderShopId` is the internal id (routes resolve the public one first, and call
+ * expireLateRequests before this).
+ */
 export async function applyOrderMove(
     tx: Tx,
     a: {
@@ -30,26 +34,20 @@ export async function applyOrderMove(
         warehouseId?: string | null
     }
 ) {
+    await lockOrderOf(tx, a.orderShopId)
     const slice = await tx.orderShop.findUnique({
         where: { id: a.orderShopId },
         include: {
             order: { select: { id: true, publicOrderId: true, orderNumber: true, buyerId: true } },
             shop: { select: { id: true, publicShopId: true, name: true } },
-            items: { select: { id: true, productId: true, productName: true, quantity: true } },
+            // Always in the same order, so two orders with the same products cannot wait on each other
+            items: { orderBy: { productId: "asc" }, select: { id: true, productId: true, productName: true, quantity: true } },
         },
     })
     if (!slice) throw new OrderError("Order not found", 404)
 
-    // Lazy expiry: a request the shop never answered is expired the first time anyone looks at it
-    let from: OrderShopStatusValue = slice.status
-    if (from === "REQUESTED" && slice.expiresAt && slice.expiresAt < new Date()) {
-        await tx.orderShop.update({ where: { id: slice.id }, data: { status: "EXPIRED" } })
-        await tx.orderStatusHistory.create({
-            data: { orderShopId: slice.id, fromStatus: "REQUESTED", toStatus: "EXPIRED", actor: "SYSTEM", customerVisible: true },
-        })
-        await recomputeOrder(tx, slice.orderId)
-        throw new OrderError("This request expired: the shop did not answer in time", 409)
-    }
+    const from: OrderShopStatusValue = shownStatus(slice.status, slice.expiresAt, new Date())
+    if (from === "EXPIRED") throw new OrderError("This request expired: the shop did not answer in time", 409)
 
     const move = moveFor(a.action, from, a.actor)
     if (!move) throw new OrderError(`Cannot ${a.action} an order that is ${from.toLowerCase()}`, 409)
@@ -121,11 +119,4 @@ export async function applyOrderMove(
     }
 
     return slice
-}
-
-/** The order's status is derived from its slices every time one moves. */
-async function recomputeOrder(tx: Tx, orderId: string) {
-    const slices = await tx.orderShop.findMany({ where: { orderId }, select: { status: true } })
-    const status = deriveOrderStatus(slices.map((s) => s.status))
-    await tx.order.update({ where: { id: orderId }, data: { status } })
 }

@@ -86,6 +86,9 @@ export function shownStatus(status: OrderShopStatusValue, expiresAt: Date | null
     return status === "REQUESTED" && expiresAt !== null && expiresAt < now ? "EXPIRED" : status
 }
 
+/** Database filter: requests the shop can still answer. A late one is not waiting any more, even before it is saved as expired. */
+export const stillWaiting = (now = new Date()) => ({ status: "REQUESTED" as const, OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] })
+
 /** The parts an order's total is made of: a cancelled, declined or unanswered part is not paid for. When every part is dead, all of them. */
 export function countedParts<T>(parts: T[], statusOf: (part: T) => OrderShopStatusValue): T[] {
     const live = parts.filter((p) => !isDeadSlice(statusOf(p)))

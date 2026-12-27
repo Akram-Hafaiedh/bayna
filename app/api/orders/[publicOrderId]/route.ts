@@ -9,6 +9,7 @@ import { actorFromSession, requestMeta } from "@/lib/audit/actor";
 import { applyOrderMove, actionsFor } from "@/lib/orders/order-actions";
 import { deriveOrderStatus, shownStatus } from "@/lib/orders/order-status";
 import { OrderError } from "@/lib/orders/create-order";
+import { expireLateRequests } from "@/lib/orders/expire-orders";
 
 const unauthorized = () => NextResponse.json({ error: "Sign in to see your orders" }, { status: 401 });
 const failed = () => NextResponse.json({ error: "Something went wrong" }, { status: 500 });
@@ -131,6 +132,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
             : order.shops;
         if (targets.length === 0) return NextResponse.json({ error: "Nothing to cancel" }, { status: 409 });
 
+        await expireLateRequests({ orderId: order.id });
         await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
             for (const s of targets) {
                 try {

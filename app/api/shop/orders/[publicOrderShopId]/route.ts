@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { withAudit } from "@/lib/audit/run";
 import { applyOrderMove, actionsFor, type OrderAction } from "@/lib/orders/order-actions";
 import { OrderError } from "@/lib/orders/create-order";
+import { expireLateRequests } from "@/lib/orders/expire-orders";
 import type { ShopPermission } from "@/lib/access/catalogue";
 import { SHOP_ACTION_PERMISSION } from "@/lib/orders/order-permissions";
 
@@ -89,7 +90,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
         const slice = await prisma.orderShop.findFirst({
             where: { publicOrderShopId, shopId: guard.shop.id },
-            select: { id: true },
+            select: { id: true, orderId: true },
         });
         if (!slice) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
@@ -105,6 +106,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
         }
         const note = typeof body?.note === "string" ? body.note.slice(0, 300) : null;
 
+        await expireLateRequests({ orderId: slice.orderId });
         await withAudit(guard.actor, async (tx) =>
             applyOrderMove(tx, {
                 orderShopId: slice.id,
