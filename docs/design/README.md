@@ -25,7 +25,7 @@ These were remade from the finished pages on 26 Dec 2026, so they show exactly w
 
 `Loader` is the logo loader (`components/LogoLoader.tsx`): the first load of a section, and right after signing in. A Google or Facebook sign-in can use it too, once those exist.
 
-All other mockups are the original export: a plan for pages that may differ or not exist yet. The original versions of the remade ones are in the git history.
+All other mockups are the original export: a plan for pages that may differ or not exist yet. `Shop-Product-Edit`, `Shop-Warehouses` and `Shop-Taxes` were corrected on 27 Dec 2026 to say what the company shares and what each shop decides. The original versions of the remade ones are in the git history.
 
 ## Read first
 
