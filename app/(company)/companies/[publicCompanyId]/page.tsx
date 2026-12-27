@@ -51,7 +51,7 @@ async function Overview({ params }: { params: Params }) {
             name: true,
             city: true,
             status: true,
-            _count: { select: { products: { where: { deletedAt: null } } } },
+            _count: { select: { listings: { where: { deletedAt: null } } } },
         },
     })
 
@@ -125,7 +125,7 @@ async function Overview({ params }: { params: Params }) {
                                 <dl className="mt-3 space-y-1 text-sm">
                                     <div className="flex justify-between">
                                         <dt className="text-zinc-500">Products</dt>
-                                        <dd className="tabular-nums text-zinc-800">{s._count.products}</dd>
+                                        <dd className="tabular-nums text-zinc-800">{s._count.listings}</dd>
                                     </div>
                                     {canSeeOrders && (
                                         <div className="flex justify-between">

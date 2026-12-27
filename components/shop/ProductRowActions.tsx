@@ -14,7 +14,7 @@ import { PRICE_CHECK_NOTE, restoreProduct } from "./restore-product"
 export type ProductActions = {
     /** product.listing.edit: change the status */
     edit: boolean
-    /** product.listing.create and product.price.edit: a copy has a price */
+    /** product.listing.create and product.price.edit from a company role: a copy is a new product of the company */
     clone: boolean
     /** product.listing.delete */
     remove: boolean
@@ -87,7 +87,7 @@ export default function ProductRowActions({
     async function remove() {
         const yes = await confirm({
             title: `Move "${name}" to trash?`,
-            message: "It disappears from your list and from search. You can restore it from the Trash at any time.",
+            message: "This shop stops selling it. Other shops of your company keep it. You can restore it from the Trash at any time.",
             confirmLabel: "Move to trash",
             tone: "danger",
         })

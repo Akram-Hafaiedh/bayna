@@ -103,6 +103,7 @@ export default function ProductsTable({
     items,
     filters,
     canEditPrice,
+    canEditCost,
     canEditStock,
     stockPerWarehouse,
     shopBase,
@@ -114,6 +115,8 @@ export default function ProductsTable({
     items: ProductRow[]
     filters: ProductFilters
     canEditPrice: boolean
+    /** The cost is the company's: it needs a company role */
+    canEditCost: boolean
     canEditStock: boolean
     /** With several warehouses the total cannot be typed over: stock is changed per warehouse on the Inventory page */
     stockPerWarehouse: boolean
@@ -305,7 +308,7 @@ export default function ProductsTable({
                                     <td className={`${TD} hidden text-[#5B6D6B] lg:table-cell`}>{p.category?.name ?? "—"}</td>
                                     <td className={`${TD} hidden text-[#5B6D6B] md:table-cell`}>{soldByEn(units, p)}</td>
                                     <td className={`${TD_R} hidden lg:table-cell`}>
-                                        <InlineEdit productId={p.id} field="costPrice" value={p.costPrice} canEdit={canEditPrice}>
+                                        <InlineEdit productId={p.id} field="costPrice" value={p.costPrice} canEdit={canEditCost}>
                                             {p.costPrice === null ? (
                                                 <span className="font-mono text-[#8A9794]">—</span>
                                             ) : (

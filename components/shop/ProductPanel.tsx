@@ -70,14 +70,19 @@ export default function ProductPanel({
     product,
     shopBase,
     canEditPrice,
+    canEditCost,
     canEditStock,
     canEditListing,
+    canEditDetails,
     stockPerWarehouse,
 }: {
     product: ProductPanelData
     /** the shop's address, "/shop/<publicShopId>" */
     shopBase: string
     canEditPrice: boolean
+    /** The cost, and the details and photos, are the company's: they need a company role */
+    canEditCost: boolean
+    canEditDetails: boolean
     canEditStock: boolean
     canEditListing: boolean
     stockPerWarehouse: boolean
@@ -107,16 +112,16 @@ export default function ProductPanel({
             </div>
 
             {product.photo ? (
-                <Link href={`${shopBase}/products/${product.id}/edit`} title="Edit photos" className="block">
+                <Link href={`${shopBase}/products/${product.id}/edit`} title={canEditDetails ? "Edit photos" : "Open the product"} className="block">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={product.photo} alt="" className="aspect-[3/2] w-full rounded-[10px] border border-[#DAD4C6] bg-white object-cover" />
                     <span className="mt-1.5 block text-[12.5px] text-[#5B6D6B]">
-                        {product.ownPhotos === 0 ? "Catalogue photo. Add your own on the edit page." : `${product.ownPhotos} ${product.ownPhotos === 1 ? "photo" : "photos"}`}
+                        {product.ownPhotos === 0 ? canEditDetails ? "Catalogue photo. Add your own on the edit page." : "Catalogue photo" : `${product.ownPhotos} ${product.ownPhotos === 1 ? "photo" : "photos"}`}
                     </span>
                 </Link>
             ) : (
                 <Link href={`${shopBase}/products/${product.id}/edit`} className="flex h-16 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-[#D3CCBB] text-[13px] font-semibold text-[#0A3A41] hover:bg-white">
-                    {canEditListing ? "Add photos" : "No photos yet"}
+                    {canEditDetails ? "Add photos" : "No photos yet"}
                 </Link>
             )}
 
@@ -140,7 +145,7 @@ export default function ProductPanel({
             <div className="grid grid-cols-2 gap-2.5">
                 <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-[#5B6D6B]">
                     Cost HT
-                    <InlineEdit productId={product.id} field="costPrice" value={product.costPrice} canEdit={canEditPrice} fill>
+                    <InlineEdit productId={product.id} field="costPrice" value={product.costPrice} canEdit={canEditCost} fill>
                         <span className="flex h-[38px] w-full items-center rounded-lg border border-[#D3CCBB] bg-white px-3 font-mono text-sm font-medium text-[#0A2A30]">
                             {product.costPrice === null ? <span className="text-[#8A9794]">—</span> : num(product.costPrice)}
                         </span>
@@ -186,7 +191,7 @@ export default function ProductPanel({
             )}
             {product.taxState === "UNSET" && (
                 <p className="text-[13px] text-[#7A4A00]">
-                    Tax is not set — buyers see this product without tax until you choose one on the edit page.
+                    Tax is not set — buyers see this product without tax until {canEditCost ? "you choose one on the edit page" : "someone with a company role chooses one"}.
                 </p>
             )}
 

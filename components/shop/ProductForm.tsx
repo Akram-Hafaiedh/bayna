@@ -6,14 +6,16 @@ import Link from "next/link"
 import { useToast } from "@/components/ui/Toast"
 import type { CategoryTree, ProductDetail } from "@/lib/shops/shop-products"
 import { useUnits } from "@/components/units/UnitsProvider"
-import { findUnit, unitName } from "@/lib/catalogue/units"
+import { findUnit, soldByEn, unitName } from "@/lib/catalogue/units"
 import CatalogPicker, { type CatalogResult } from "./CatalogPicker"
+import CompanyPicker from "./CompanyPicker"
 import {
     CustomFields,
     Field,
     OfferFields,
     PacksField,
     Section,
+    SharedFields,
     textareaClass,
     type FormValues,
     type SetField,
@@ -60,7 +62,7 @@ function fromProduct(p: ProductDetail): FormValues {
     }
 }
 
-type Source = "catalogue" | "custom"
+type Source = "catalogue" | "custom" | "company"
 
 function categoryName(tree: CategoryTree[], id: string): string | null {
     for (const root of tree) {
@@ -77,17 +79,27 @@ export default function ProductForm({
     product,
     stockManagedAt,
     taxes,
+    canEditPrice,
+    canEditShared,
     canEditTaxes,
+    companyHasMore = false,
 }: {
-    mode: "create" | "edit"
+    /** "add": sell in this shop a product the company already has (`product`) */
+    mode: "create" | "add" | "edit"
     categories: CategoryTree[]
     product?: ProductDetail
     /** The Inventory page of this product, when its stock is in several warehouses */
     stockManagedAt?: string
-    /** The shop's taxes, in the order they apply */
+    /** The company's taxes, in the order they apply */
     taxes: TaxRow[]
-    /** Choosing taxes is part of the price: needs product.price.edit */
+    /** product.price.edit in this shop: the price of a pack */
+    canEditPrice: boolean
+    /** A company role that may change products: the details every shop of the company shows */
+    canEditShared: boolean
+    /** A company role with product.price.edit: the taxes are shared too */
     canEditTaxes: boolean
+    /** The company has products this shop does not sell yet: offer them first */
+    companyHasMore?: boolean
 }) {
     const router = useRouter()
     const shopHref = useShopHref()
@@ -98,7 +110,7 @@ export default function ProductForm({
         product?.catalogItem ?? null
     )
     const [source, setSource] = useState<Source>(
-        mode === "edit" && !product?.catalogItem ? "custom" : "catalogue"
+        product && !product.catalogItem ? "custom" : mode === "create" && companyHasMore ? "company" : "catalogue"
     )
     const [tax, setTax] = useState<TaxFormValue>({ taxIds: product?.taxIds ?? [], taxExempt: product?.taxExempt ?? false })
     const [photos, setPhotos] = useState<PhotoDraft[]>(product?.photos ?? [])
@@ -110,7 +122,7 @@ export default function ProductForm({
 
     const isLinked = catalog !== null
     // Catalogue source with nothing picked yet: the picker is shown, nothing to save
-    const picking = mode === "create" && source === "catalogue" && !catalog
+    const picking = mode === "create" && source !== "custom" && !catalog
 
     const set: SetField = (key, value) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -156,9 +168,10 @@ export default function ProductForm({
         setLoading(true)
         try {
             const isEdit = mode === "edit" && product
+            const isAdd = mode === "add" && product
             // Taxes go with the price. Without permission to change prices nothing about them is sent, so the
             // rest of the form still saves. A new product sends them only when something was chosen.
-            const taxPayload = !canEditTaxes
+            const taxPayload = !canEditTaxes || isAdd
                 ? {}
                 : isEdit
                     ? { taxIds: tax.taxExempt ? [] : tax.taxIds, taxExempt: tax.taxExempt }
@@ -170,7 +183,7 @@ export default function ProductForm({
             // Photos are sent first. A photo that is already on the server is not sent again.
             let sent: (PhotoDraft & { key: string })[]
             try {
-                sent = await sendPhotos(photos, "/api/shop/photos", shopFetch as typeof fetch)
+                sent = isAdd || !canEditShared ? [] : await sendPhotos(photos, "/api/shop/photos", shopFetch as typeof fetch)
             } catch (e) {
                 setError(e instanceof Error && e.message ? e.message : "A photo could not be sent. Try again.")
                 return
@@ -178,18 +191,20 @@ export default function ProductForm({
             const images = sent.map((p) => p.key)
             // Only a package has a content; what was typed for a bag does not follow a change to tons
             const isPackage = findUnit(units, form.unit)?.kind === "COUNT"
-            const { packs, ...fields } = form
+            const { packs, price, stock, minOrderQty, status, ...shared } = form
             const values = {
-                ...fields,
-                contentQty: isPackage ? form.contentQty : "",
-                ...(canEditTaxes ? { packs: packs.map(({ id, name, size, price }) => ({ id, name, size, price })) } : {}),
+                price, stock, minOrderQty, status,
+                // Only what the person may change is sent: the rest belongs to every shop of the company
+                ...(canEditShared && !isAdd ? { ...shared, contentQty: isPackage ? form.contentQty : "", images } : {}),
+                ...(canEditPrice ? { packs: packs.map(({ id, name, size, price }) => ({ id, name, size, price })) } : {}),
             }
             const payload = isEdit
-                ? { ...values, ...taxPayload, images }
+                ? { ...values, ...taxPayload }
+                : isAdd
+                ? { ...values, productId: product.id }
                 : {
                     ...values,
                     ...taxPayload,
-                    images,
                     catalogItemId: catalog?.id,
                     ...(source === "custom" && suggest
                         ? { suggestToCatalogue: true, suggestionNote: suggestNote }
@@ -206,7 +221,9 @@ export default function ProductForm({
             const data = await res.json()
             if (!res.ok) {
                 setError(data.error || "Failed to save product")
-                if (data.inTrash) {
+                if (data.companyProductId) {
+                    setExisting({ href: shopHref(`products/new?product=${data.companyProductId}`), label: "Add it to this shop" })
+                } else if (data.inTrash) {
                     setExisting({ href: shopHref("products/trash"), label: "Open the Trash" })
                 } else if (data.productId) {
                     setExisting({
@@ -228,11 +245,28 @@ export default function ProductForm({
         }
     }
 
+    // The shared details are read, not typed, by people without a company role and when adding a product the company has
+    const readOnly = mode === "add" || (mode === "edit" && !canEditShared)
+    const shops = product?.otherShops ?? []
+    const sharedNote = readOnly ? (
+        <p className="rounded-lg bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
+            {mode === "add"
+                ? `Your company already has this product${shops.length > 0 ? `, sold by ${shops.join(", ")}` : ""}. Set the price of this shop; the rest is shared.`
+                : "The details and taxes belong to your company, so only people with a company role can change them. You can change what this shop charges and shows."}
+        </p>
+    ) : shops.length > 0 ? (
+        <p className="rounded-lg bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
+            Also sold by {shops.join(", ")}. The details, photos and taxes are shared, so a change shows there too. The offer and pack prices are only for this shop.
+        </p>
+    ) : null
+
     const submitLabel = loading
         ? "Saving..."
         : mode === "edit"
             ? "Save changes"
-            : "Create product"
+            : mode === "add"
+                ? "Add to this shop"
+                : "Create product"
 
     return (
         <form
@@ -240,7 +274,7 @@ export default function ProductForm({
             className="rounded-xl border border-zinc-200 bg-white p-6 space-y-6"
         >
             {mode === "create" && (
-                <SourceChoice value={source} onChange={chooseSource} />
+                <SourceChoice value={source} onChange={chooseSource} company={companyHasMore} />
             )}
 
             {mode === "edit" && product?.suggestion && !isLinked && (
@@ -250,11 +284,13 @@ export default function ProductForm({
                 />
             )}
 
-            {picking && (
-                <CatalogPicker onPick={pick} onCantFind={cantFind} />
-            )}
+            {picking && (source === "company" ? <CompanyPicker /> : <CatalogPicker onPick={pick} onCantFind={cantFind} />)}
 
-            {isLinked && (
+            {product && sharedNote}
+
+            {readOnly && product && <SharedSummary product={product} category={categoryName(categories, product.categoryId ?? "")} />}
+
+            {isLinked && !readOnly && (
                 <>
                     <LinkedSummary
                         name={catalog.name}
@@ -271,10 +307,8 @@ export default function ProductForm({
                                 : undefined
                         }
                     />
-                    <OfferFields form={form} set={set} stockManagedAt={stockManagedAt} />
-                    <PacksField form={form} set={set} canEdit={canEditTaxes} />
-                    <TaxFields taxes={taxes} value={tax} onChange={setTax} price={form.price} canEdit={canEditTaxes} />
                     <Section title="Details" description="Optional. Shown with your offer.">
+                        <SharedFields form={form} set={set} />
                         <Field label="Description">
                             <textarea
                                 rows={3}
@@ -287,12 +321,10 @@ export default function ProductForm({
                 </>
             )}
 
-            {!picking && !isLinked && (
+            {!picking && !isLinked && !readOnly && (
                 <>
                     <CustomFields form={form} set={set} categories={categories} />
-                    <OfferFields form={form} set={set} stockManagedAt={stockManagedAt} />
-                    <PacksField form={form} set={set} canEdit={canEditTaxes} />
-                    <TaxFields taxes={taxes} value={tax} onChange={setTax} price={form.price} canEdit={canEditTaxes} />
+                    <SharedFields form={form} set={set} />
                     {mode === "create" && (
                         <SuggestBox
                             checked={suggest}
@@ -304,7 +336,7 @@ export default function ProductForm({
                 </>
             )}
 
-            {!picking && (
+            {!picking && !readOnly && (
                 <Section title="Photos" description="Up to 5. The first one is what buyers see in lists.">
                     <PhotosField
                         photos={photos}
@@ -313,6 +345,14 @@ export default function ProductForm({
                         hint={isLinked ? "Optional. Without your own photos, buyers see the catalogue's photo when there is one." : "JPG or PNG. Photos are made smaller for you before they are sent."}
                     />
                 </Section>
+            )}
+
+            {!picking && (
+                <>
+                    <OfferFields form={form} set={set} stockManagedAt={stockManagedAt} />
+                    <PacksField form={form} set={set} canEdit={canEditPrice} canEditShared={canEditShared && mode !== "add"} others={product?.otherPacks ?? []} />
+                    <TaxFields taxes={taxes} value={tax} onChange={setTax} price={form.price} canEdit={canEditTaxes && mode !== "add"} lockedNote={canEditTaxes ? "Taxes are shared by your company's shops. To change them, edit the product after adding it." : undefined} />
+                </>
             )}
 
             {error && (
@@ -360,11 +400,15 @@ export default function ProductForm({
 function SourceChoice({
     value,
     onChange,
+    company,
 }: {
+    /** Offer the products the company already has */
+    company: boolean
     value: Source
     onChange: (next: Source) => void
 }) {
     const options: { id: Source; title: string; text: string }[] = [
+        ...(company ? [{ id: "company" as const, title: "From your company", text: "Already sold by another of your shops. Set this shop's price." }] : []),
         {
             id: "catalogue",
             title: "From the catalogue",
@@ -377,7 +421,7 @@ function SourceChoice({
         },
     ]
     return (
-        <div role="radiogroup" aria-label="Product type" className="grid gap-3 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Product type" className={`grid gap-3 ${company ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {options.map((o) => {
                 const on = value === o.id
                 return (
@@ -397,6 +441,29 @@ function SourceChoice({
                     </button>
                 )
             })}
+        </div>
+    )
+}
+
+/** The shared details of a product, for people who may not change them here. */
+function SharedSummary({ product, category }: { product: ProductDetail; category: string | null }) {
+    const units = useUnits()
+    return (
+        <div className="space-y-2 rounded-lg border border-zinc-200 px-4 py-3.5">
+            <p className="font-medium text-zinc-900">{product.name}</p>
+            {product.nameAr && <p className="text-sm text-zinc-500" dir="rtl">{product.nameAr}</p>}
+            <p className="text-sm text-zinc-500">{[product.brand, category, soldByEn(units, product), product.sku].filter(Boolean).join(" · ")}</p>
+            {product.description && <p className="whitespace-pre-line text-sm text-zinc-700">{product.description}</p>}
+            {product.photos.length > 0 && (
+                <ul className="flex flex-wrap gap-2 pt-1">
+                    {product.photos.map((p, i) => (
+                        <li key={p.key}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={p.url} alt={`Photo ${i + 1}`} className="h-16 w-24 rounded-lg border border-zinc-200 object-cover" />
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     )
 }

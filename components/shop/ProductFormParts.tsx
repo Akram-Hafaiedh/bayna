@@ -85,21 +85,18 @@ export function Section({
 export function OfferFields({
     form,
     set,
-    showSku = true,
     stockManagedAt,
 }: {
     form: FormValues
     set: SetField
-    showSku?: boolean
     /** When set, the stock is kept in several warehouses: the field is read-only and points here (the Inventory page) */
     stockManagedAt?: string
 }) {
     const units = useUnits()
     const label = unitLabel(units, form.unit)
     const step = smallestQty(unitDecimals(units, form.unit))
-    const isPackage = findUnit(units, form.unit)?.kind === "COUNT"
     return (
-        <Section title="Your offer" description="What you charge and have in stock.">
+        <Section title="Your offer" description="What this shop charges and has in stock.">
             <div className="grid gap-4 sm:grid-cols-3">
                 <Field label={`Price of one ${label} before tax (TND)`} required>
                     <input
@@ -141,32 +138,6 @@ export function OfferFields({
                     />
                 </Field>
             </div>
-            {isPackage && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label={`One ${label} contains`} hint="Optional, for example 50 kg. Buyers then see the price per kg. List another size as its own product.">
-                        <input type="number" inputMode="decimal" step="0.001" min="0.001" placeholder="Not stated" value={form.contentQty} onChange={(e) => set("contentQty", e.target.value)} className={inputClass} />
-                    </Field>
-                    <Field label="Unit of the content" required={form.contentQty !== ""}>
-                        <select required={form.contentQty !== ""} value={form.contentUnit} onChange={(e) => set("contentUnit", e.target.value)} className={inputClass}>
-                            <option value="">Choose…</option>
-                            {unitOptions(units, form.contentUnit).filter((u) => u.value !== form.unit).map((u) => (
-                                <option key={u.value} value={u.value}>
-                                    {u.label}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                </div>
-            )}
-            {showSku && (
-                <Field label="Your SKU" hint="Optional. Your own reference for this product.">
-                    <input
-                        value={form.sku}
-                        onChange={(e) => set("sku", e.target.value)}
-                        className={inputClass}
-                    />
-                </Field>
-            )}
             <Field
                 label="Status"
                 hint={form.status === "BLOCKED" ? "The platform team removed this product from sale. Contact support to ask why." : "Active products are visible to customers. Draft and hidden ones are only visible to your team."}
@@ -185,13 +156,55 @@ export function OfferFields({
     )
 }
 
+/** What the product is, for every shop that sells it: the content of a package and the company's reference. */
+export function SharedFields({ form, set }: { form: FormValues; set: SetField }) {
+    const units = useUnits()
+    const label = unitLabel(units, form.unit)
+    const isPackage = findUnit(units, form.unit)?.kind === "COUNT"
+    return (
+        <>
+            {isPackage && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={`One ${label} contains`} hint="Optional, for example 50 kg. Buyers then see the price per kg. List another size as its own product.">
+                        <input type="number" inputMode="decimal" step="0.001" min="0.001" placeholder="Not stated" value={form.contentQty} onChange={(e) => set("contentQty", e.target.value)} className={inputClass} />
+                    </Field>
+                    <Field label="Unit of the content" required={form.contentQty !== ""}>
+                        <select required={form.contentQty !== ""} value={form.contentUnit} onChange={(e) => set("contentUnit", e.target.value)} className={inputClass}>
+                            <option value="">Choose…</option>
+                            {unitOptions(units, form.contentUnit).filter((u) => u.value !== form.unit).map((u) => (
+                                <option key={u.value} value={u.value}>
+                                    {u.label}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+            )}
+            <Field label="Your SKU" hint="Optional. Your own reference for this product.">
+                <input value={form.sku} onChange={(e) => set("sku", e.target.value)} className={inputClass} />
+            </Field>
+        </>
+    )
+}
+
 /** Bigger lots at their own price (a pallet of 40 bags). They draw on the same stock. */
-export function PacksField({ form, set, canEdit }: { form: FormValues; set: SetField; canEdit: boolean }) {
+export function PacksField({ form, set, canEdit, canEditShared, others }: {
+    form: FormValues
+    set: SetField
+    /** Set the price of a pack, or stop selling it */
+    canEdit: boolean
+    /** Make a pack, rename or resize it: every shop of the company sees it */
+    canEditShared: boolean
+    /** Packs the company has for this product that this shop does not sell */
+    others: { id: string; name: string; size: number }[]
+}) {
     const units = useUnits()
     const label = unitLabel(units, form.unit)
     const step = smallestQty(unitDecimals(units, form.unit))
     const change = (key: string, patch: Partial<PackDraft>) => set("packs", form.packs.map((p) => (p.key === key ? { ...p, ...patch } : p)))
-    if (!canEdit && form.packs.length === 0) return null
+    const unsold = others.filter((o) => !form.packs.some((p) => p.id === o.id))
+    const room = canEdit && form.packs.length < MAX_PACKS
+    if (form.packs.length === 0 && (!canEdit || (!canEditShared && unsold.length === 0))) return null
     return (
         <Section title="Packs" description="Optional. A bigger lot at its own price, like a pallet of 40. It uses the same stock.">
             {form.packs.map((p) => {
@@ -200,10 +213,10 @@ export function PacksField({ form, set, canEdit }: { form: FormValues; set: SetF
                     <div key={p.key} className="space-y-1.5">
                         <div className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_1fr_auto]">
                             <Field label="Name" required>
-                                <input required maxLength={40} placeholder="Pallet" disabled={!canEdit} value={p.name} onChange={(e) => change(p.key, { name: e.target.value })} className={inputClass} />
+                                <input required maxLength={40} placeholder="Pallet" disabled={!canEdit || !canEditShared} value={p.name} onChange={(e) => change(p.key, { name: e.target.value })} className={inputClass} />
                             </Field>
                             <Field label={`Contains (${label})`} required>
-                                <input required type="number" inputMode="decimal" step={step} min={step} disabled={!canEdit} value={p.size} onChange={(e) => change(p.key, { size: e.target.value })} className={inputClass} />
+                                <input required type="number" inputMode="decimal" step={step} min={step} disabled={!canEdit || !canEditShared} value={p.size} onChange={(e) => change(p.key, { size: e.target.value })} className={inputClass} />
                             </Field>
                             <Field label="Price before tax (TND)" required>
                                 <input required type="number" inputMode="decimal" step="0.001" min="0.001" disabled={!canEdit} value={p.price} onChange={(e) => change(p.key, { price: e.target.value })} className={inputClass} />
@@ -222,7 +235,17 @@ export function PacksField({ form, set, canEdit }: { form: FormValues; set: SetF
                     </div>
                 )
             })}
-            {canEdit && form.packs.length < MAX_PACKS && (
+            {room && unsold.map((o) => (
+                <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => set("packs", [...form.packs, { key: o.id, id: o.id, name: o.name, size: String(o.size), price: "" }])}
+                    className="mr-2 h-10 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 hover:border-zinc-300"
+                >
+                    Sell &ldquo;{o.name}&rdquo; ({o.size} {label})
+                </button>
+            ))}
+            {room && canEditShared && (
                 <button
                     type="button"
                     onClick={() => set("packs", [...form.packs, { key: crypto.randomUUID(), id: null, name: "", size: "", price: "" }])}

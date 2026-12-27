@@ -35,7 +35,7 @@ async function ShopsContent({ params }: { params: Params }) {
                 description: true, phone: true, whatsapp: true, address: true, latitude: true, longitude: true,
                 _count: {
                     select: {
-                        products: { where: { deletedAt: null } },
+                        listings: { where: { deletedAt: null } },
                         accessAssignments: { where: { status: "ACTIVE" } },
                     },
                 },
@@ -56,7 +56,7 @@ async function ShopsContent({ params }: { params: Params }) {
             city: s.city,
             governorate: s.governorate,
             status: s.status,
-            products: s._count.products,
+            products: s._count.listings,
             team: s._count.accessAssignments,
             setupDone: required - setup.missing,
             setupTotal: required,

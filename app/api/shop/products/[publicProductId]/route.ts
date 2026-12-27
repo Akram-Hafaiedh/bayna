@@ -1,4 +1,6 @@
 // app/api/shop/products/[publicProductId]/route.ts
+// A product in one shop. Its details, taxes and cost belong to the company and show in every shop that sells it: changing
+// them needs a company role. The price, packs' prices, minimum order, status and Trash are this shop's.
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
@@ -10,7 +12,7 @@ import { withAudit } from "@/lib/audit/run"
 import type { ShopPermission } from "@/lib/access/catalogue"
 import { priceEffect } from "@/lib/products/price-review"
 import { setTotalStock, StockError } from "@/lib/inventory/stock-actions"
-import { PricingError, recomputeProducts, setProductPacks, setProductTaxes } from "@/lib/pricing/price-actions"
+import { PricingError, recomputeProducts, setListingPacks, setProductTaxes, SHARED_ONLY } from "@/lib/pricing/price-actions"
 import { parseTaxChoice } from "@/lib/pricing/price-rules"
 import {
     parseMinOrderQty,
@@ -22,6 +24,7 @@ import {
 import { isProductStatus, shopMayChange } from "@/lib/products/product-status"
 import { deleteUnused } from "@/lib/photos/photos"
 import { parsePhotos, shopFolder } from "@/lib/photos/photo-rules"
+import { changedFields, refuseTwin } from "@/lib/products/listings"
 import { productDto } from "@/lib/products/product-dto"
 import { resolveTaxIds } from "@/lib/pricing/taxes"
 import { isPublicId } from "@/lib/shared/public-id"
@@ -33,18 +36,22 @@ async function getOwnedProduct(publicProductId: string, key: ShopPermission, req
     if (!guard.ok) return { ok: false as const, error: guard.error, status: guard.status }
 
     if (!isPublicId(publicProductId)) return { ok: false as const, error: "Product not found", status: 404 as const }
-    const product = await prisma.product.findFirst({
-        where: { publicProductId, shopId: guard.shop.id, deletedAt: null },
+    const listing = await prisma.shopListing.findFirst({
+        where: { shopId: guard.shop.id, deletedAt: null, product: { publicProductId } },
         include: {
-            category: { select: { id: true, name: true } },
             shop: { select: { publicShopId: true } },
-            packs: { orderBy: { sortOrder: "asc" } },
-            catalogItem: { select: { id: true, name: true, slug: true } },
+            packs: { orderBy: { pack: { sortOrder: "asc" } }, include: { pack: true } },
+            product: {
+                include: {
+                    category: { select: { id: true, name: true } },
+                    catalogItem: { select: { id: true, name: true, slug: true } },
+                },
+            },
         },
     })
-    if (!product) return { ok: false as const, error: "Product not found", status: 404 as const }
+    if (!listing) return { ok: false as const, error: "Product not found", status: 404 as const }
 
-    return { ok: true as const, product, guard }
+    return { ok: true as const, listing, product: listing.product, guard }
 }
 
 export async function GET(
@@ -55,10 +62,10 @@ export async function GET(
         const { publicProductId } = await params
         const result = await getOwnedProduct(publicProductId, "product.listing.view", req)
         if (!result.ok) return bad(result.error, result.status)
-        const { shop: _shop, packs: _packs, ...product } = result.product
+        const { shop: _shop, packs: _packs, ...listing } = result.listing
         void _shop
         void _packs
-        return NextResponse.json({ product: productDto(product) })
+        return NextResponse.json({ product: productDto(listing) })
     } catch (error) {
         console.error("Get product error:", error)
         return bad("Something went wrong", 500)
@@ -73,11 +80,14 @@ export async function PATCH(
         const { publicProductId } = await params
         const result = await getOwnedProduct(publicProductId, "product.listing.edit", req)
         if (!result.ok) return bad(result.error, result.status)
-        const current = result.product
+        const { product: current, listing, guard } = result
+        const { companyId, id: shopId } = guard.shop
         const isLinked = current.catalogItemId !== null
 
         const body = await req.json()
+        // What every shop of the company shares, and what is this shop's
         const data: Prisma.ProductUncheckedUpdateInput = {}
+        const offer: Prisma.ShopListingUncheckedUpdateInput = {}
         // Stock is not a plain column: it is the total of the warehouses, changed through the ledger (lib/inventory)
         let newStock: number | undefined
 
@@ -135,7 +145,7 @@ export async function PATCH(
         if (body.price !== undefined) {
             const r = parsePrice(body.price)
             if (!r.ok) return bad(r.error)
-            data.price = r.value
+            offer.price = r.value
         }
         if (body.costPrice !== undefined) {
             if (body.costPrice === null) {
@@ -154,18 +164,18 @@ export async function PATCH(
         if (body.minOrderQty !== undefined) {
             const r = parseMinOrderQty(body.minOrderQty, decimals)
             if (!r.ok) return bad(r.error)
-            data.minOrderQty = r.value
+            offer.minOrderQty = r.value
         }
         if (body.status !== undefined) {
             if (!isProductStatus(body.status)) return bad("Unknown status")
-            if (!shopMayChange(current.status, body.status)) {
-                return bad(current.status === "BLOCKED" ? "The platform team removed this product from sale" : "Only the platform team can block a product", 403)
+            if (!shopMayChange(listing.status, body.status)) {
+                return bad(listing.status === "BLOCKED" ? "The platform team removed this product from sale" : "Only the platform team can block a product", 403)
             }
-            data.status = body.status
+            offer.status = body.status
         }
 
         if (body.images !== undefined) {
-            const photos = parsePhotos(body.images, shopFolder(current.shop.publicShopId), current.images)
+            const photos = parsePhotos(body.images, shopFolder(listing.shop.publicShopId), current.images)
             if (!photos.ok) return bad(photos.error)
             data.images = photos.value
         }
@@ -190,86 +200,80 @@ export async function PATCH(
         const taxChoice = parseTaxChoice(body)
         if (!taxChoice.ok) return bad(taxChoice.error)
         const carried = new Set((await prisma.productTax.findMany({ where: { productId: current.id }, select: { taxRateId: true } })).map((t) => t.taxRateId))
-        // The form sends the taxes' public ids; only this shop's own taxes are accepted
+        // The form sends the taxes' public ids; only the company's own taxes are accepted
         let wanted: string[] | undefined
         if (taxChoice.value.taxIds !== undefined) {
-            const resolved = await resolveTaxIds(current.shopId, taxChoice.value.taxIds)
+            const resolved = await resolveTaxIds(companyId, taxChoice.value.taxIds)
             if (!resolved) return bad("Tax not found", 404)
             wanted = resolved
         }
         const taxesChanged =
             (wanted !== undefined && (wanted.length !== carried.size || wanted.some((t) => !carried.has(t)))) ||
             (taxChoice.value.taxExempt !== undefined && taxChoice.value.taxExempt !== current.taxExempt)
-        if (taxesChanged && !result.guard.can("product.price.edit")) {
-            return bad("You do not have permission to change taxes", 403)
-        }
+        if (taxesChanged && !guard.canCompany("product.price.edit")) return bad(SHARED_ONLY, 403)
+
+        // The shared details: the cost follows the price permission, the rest the product permission
+        const shared = changedFields(current, data)
+        const { costPrice: newCost, ...details } = shared
+        if (newCost !== undefined && !guard.canCompany("product.price.edit")) return bad(SHARED_ONLY, 403)
+        if (Object.keys(details).length > 0 && !guard.canCompany("product.listing.edit")) return bad(SHARED_ONLY, 403)
 
         // Price and stock have their own permissions. Only a real change is checked, so an edit form
         // that resends the unchanged values still works for someone without them.
-        if (data.price !== undefined && Number(data.price) !== Number(current.price) && !result.guard.can("product.price.edit")) {
+        const priceChanged = offer.price !== undefined && Number(offer.price) !== Number(listing.price)
+        if (priceChanged && !guard.can("product.price.edit")) {
             return bad("You do not have permission to change prices", 403)
         }
-        if (data.costPrice !== undefined && Number(data.costPrice ?? -1) !== Number(current.costPrice ?? -1) && !result.guard.can("product.price.edit")) {
-            return bad("You do not have permission to change prices", 403)
-        }
-        if (newStock !== undefined && newStock !== toQty(current.stock) && !result.guard.can("product.stock.edit")) {
+        if (newStock !== undefined && newStock !== toQty(listing.stock) && !guard.can("product.stock.edit")) {
             return bad("You do not have permission to change stock", 403)
         }
 
         const packsChanged =
             packs?.ok === true &&
             JSON.stringify(packs.value.map((p) => [p.id, p.name, p.size, Number(p.price)])) !==
-                JSON.stringify(current.packs.map((p) => [p.publicPackId, p.name, toQtyOrNull(p.size), Number(p.price)]))
-        if (packsChanged && !result.guard.can("product.price.edit")) {
+                JSON.stringify(listing.packs.map((p) => [p.pack.publicPackId, p.pack.name, toQtyOrNull(p.pack.size), Number(p.price)]))
+        if (packsChanged && !guard.can("product.price.edit")) {
             return bad("You do not have permission to change prices", 403)
         }
 
         // Saving a different price, or choosing "keep this price", confirms the price: it stamps the
         // date and clears a pending price review. Sending the same price again changes nothing.
         const confirm = body.confirmPrice === true
-        if (confirm && !result.guard.can("product.price.edit")) {
+        if (confirm && !guard.can("product.price.edit")) {
             return bad("You do not have permission to confirm prices", 403)
         }
         const effect = priceEffect({
-            currentPrice: Number(current.price),
-            nextPrice: data.price !== undefined ? Number(data.price) : undefined,
+            currentPrice: Number(listing.price),
+            nextPrice: offer.price !== undefined ? Number(offer.price) : undefined,
             confirm,
         })
-        if (effect.stampDate) data.priceUpdatedAt = new Date()
-        if (effect.clearReview && current.needsPriceReview) {
-            data.needsPriceReview = false
-            data.priceReviewReason = null
+        if (effect.stampDate) offer.priceUpdatedAt = new Date()
+        if (effect.clearReview && listing.needsPriceReview) {
+            offer.needsPriceReview = false
+            offer.priceReviewReason = null
         }
 
-        const product = await withAudit(result.guard.actor, async (tx) => {
-            const updated = await tx.product.update({ where: { id: current.id }, data })
-            let touched = false
+        const updated = await withAudit(guard.actor, async (tx) => {
+            if (current.catalogItemId && ("contentQty" in shared || "contentUnit" in shared)) {
+                const content = { contentQty: data.contentQty === undefined ? current.contentQty : data.contentQty, contentUnit: data.contentUnit === undefined ? current.contentUnit : data.contentUnit }
+                await refuseTwin(tx, companyId, current.catalogItemId, { contentQty: toQtyOrNull(content.contentQty as number | null), contentUnit: content.contentUnit as string | null }, current.id)
+            }
+            if (Object.keys(shared).length > 0) await tx.product.update({ where: { id: current.id }, data: shared })
+            await tx.shopListing.update({ where: { id: listing.id }, data: offer })
             // The price with tax follows the price; a tax change below does the same work, so one change is one history row
-            if (data.price !== undefined && Number(data.price) !== Number(current.price) && !taxesChanged) {
-                await recomputeProducts(tx, current.shopId, [current.id])
-                touched = true
-            }
-            if (taxesChanged) {
-                await setProductTaxes(tx, { shopId: current.shopId, productId: current.id, taxIds: wanted, exempt: taxChoice.value.taxExempt })
-                touched = true
-            }
+            if (priceChanged && !taxesChanged) await recomputeProducts(tx, companyId, [current.id])
+            if (taxesChanged) await setProductTaxes(tx, { companyId, productId: current.id, taxIds: wanted, exempt: taxChoice.value.taxExempt })
             if (packs?.ok && packsChanged) {
-                await setProductPacks(tx, { shopId: current.shopId, productId: current.id, packs: packs.value })
-                touched = true
+                await setListingPacks(tx, { companyId, productId: current.id, listingId: listing.id, packs: packs.value, mayEditShared: guard.canCompany("product.listing.edit") })
             }
-            if (newStock !== undefined && newStock !== toQty(current.stock)) {
-                await setTotalStock(tx, { shopId: current.shopId, productId: current.id, target: newStock })
-                touched = true
-            }
-            return touched ? tx.product.findUniqueOrThrow({ where: { id: current.id } }) : updated
+            if (newStock !== undefined && newStock !== toQty(listing.stock)) await setTotalStock(tx, { shopId, productId: current.id, target: newStock })
+            return tx.shopListing.findUniqueOrThrow({ where: { id: listing.id }, include: { product: true } })
         })
-        await deleteUnused(current.images, product.images)
-        return NextResponse.json({ product: productDto(product) })
+        await deleteUnused(current.images, updated.product.images)
+        return NextResponse.json({ product: productDto(updated) })
     } catch (error) {
         if (error instanceof StockError) return bad(error.message, error.status)
         if (error instanceof PricingError) return bad(error.message, error.status)
-        // Unique (shop, catalogue item, content): the same item with this content is already listed
-        if ((error as { code?: string })?.code === "P2002") return bad("You already list this catalogue item with this content", 409)
         console.error("Update product error:", error)
         return bad("Something went wrong", 500)
     }
@@ -284,11 +288,11 @@ export async function DELETE(
         const result = await getOwnedProduct(publicProductId, "product.listing.delete", req)
         if (!result.ok) return bad(result.error, result.status)
 
-        // Soft delete: the row stays (orders will point at it) but disappears from every list.
-        // It sits in the shop's Trash until someone with product.listing.restore brings it back.
+        // Soft delete, in this shop only: the row stays and the company's other shops keep selling the product,
+        // and it disappears from every list of this one. It sits in the shop's Trash until someone with product.listing.restore brings it back.
         await withAudit(result.guard.actor, (tx) =>
-            tx.product.update({
-                where: { id: result.product.id },
+            tx.shopListing.update({
+                where: { id: result.listing.id },
                 data: { deletedAt: new Date(), deletedById: result.guard.userId },
             })
         )

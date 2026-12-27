@@ -35,7 +35,7 @@ async function ShopContent({ params }: { params: Params }) {
             address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true,
             offersDelivery: true, deliveryFee: true, deliveryFees: true, deliveryGovernorates: true,
             status: true, createdAt: true,
-            _count: { select: { products: { where: { deletedAt: null } } } },
+            _count: { select: { listings: { where: { deletedAt: null } } } },
         },
     })
     if (!shop) notFound()
@@ -59,7 +59,7 @@ async function ShopContent({ params }: { params: Params }) {
     const todo = setup.items.filter((i) => !i.done && !i.optional)
 
     const facts: [string, string][] = [
-        ["Products", String(shop._count.products)],
+        ["Products", String(shop._count.listings)],
         ["People in the shop team", String(people)],
         ["Created", shop.createdAt.toISOString().slice(0, 10)],
     ]

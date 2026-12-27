@@ -117,13 +117,13 @@ async function ShopToday({ params }: { params: Params }) {
             : Promise.resolve(null),
         canSeeOrders ? prisma.orderShop.count({ where: { shopId: shop.id, ...stillWaiting() } }) : Promise.resolve(0),
         canSeeOrders ? prisma.orderShop.count({ where: { shopId: shop.id, status: "READY" } }) : Promise.resolve(0),
-        canSeeProducts ? prisma.product.count({ where: { shopId: shop.id, deletedAt: null } }) : Promise.resolve(0),
+        canSeeProducts ? prisma.shopListing.count({ where: { shopId: shop.id, deletedAt: null } }) : Promise.resolve(0),
         canSeeProducts
-            ? prisma.product.count({ where: { shopId: shop.id, deletedAt: null, status: "ACTIVE" } })
+            ? prisma.shopListing.count({ where: { shopId: shop.id, deletedAt: null, status: "ACTIVE" } })
             : Promise.resolve(0),
         canSeeStock ? inventoryCounts(shop.id) : Promise.resolve({ products: 0, out: 0, low: 0 }),
         perms["product.price.edit"]
-            ? prisma.product.count({ where: { shopId: shop.id, deletedAt: null, needsPriceReview: true } })
+            ? prisma.shopListing.count({ where: { shopId: shop.id, deletedAt: null, needsPriceReview: true } })
             : Promise.resolve(0),
         canSeeOrderTable
             ? prisma.orderShop.findMany({
@@ -162,32 +162,32 @@ async function ShopToday({ params }: { params: Params }) {
     // A name to quote in the stock alert ("3 are out, including …") — only fetched when it will show.
     const stockSample =
         canSeeStock && lowStock.out > 0
-            ? await prisma.product.findFirst({
+            ? (await prisma.shopListing.findFirst({
                   where: { shopId: shop.id, deletedAt: null, stock: { lte: 0 } },
-                  orderBy: { name: "asc" },
-                  select: { name: true },
-              })
+                  orderBy: { product: { name: "asc" } },
+                  select: { product: { select: { name: true } } },
+              }))?.product ?? null
             : null
 
     // Stock watch: products out of stock, then the ones closest to (or under) their reorder point.
     const stockWatch = canSeeStock
         ? (
-              await prisma.product.findMany({
+              await prisma.shopListing.findMany({
                   where: {
                       shopId: shop.id,
                       deletedAt: null,
-                      OR: [{ stock: { lte: 0 } }, { stockLevels: { some: { reorderPoint: { not: null } } } }],
+                      OR: [{ stock: { lte: 0 } }, { product: { stockLevels: { some: { reorderPoint: { not: null }, warehouse: { shops: { some: { shopId: shop.id } } } } } } }],
                   },
-                  select: { name: true, stock: true, stockLevels: { select: { reorderPoint: true } } },
+                  select: { stock: true, product: { select: { name: true, stockLevels: { where: { warehouse: { shops: { some: { shopId: shop.id } } } }, select: { reorderPoint: true } } } } },
                   take: 200,
               })
           )
               .map((p) => {
-                  const point = Math.max(0, ...p.stockLevels.map((l) => toQty(l.reorderPoint))) || null
+                  const point = Math.max(0, ...p.product.stockLevels.map((l) => toQty(l.reorderPoint))) || null
                   const stock = toQty(p.stock)
                   const out = stock <= 0
                   const low = !out && point !== null && stock <= point
-                  return { name: p.name, stock, point, out, low, ratio: point ? stock / point : 0 }
+                  return { name: p.product.name, stock, point, out, low, ratio: point ? stock / point : 0 }
               })
               .filter((i) => i.out || i.low)
               .sort((a, b) => Number(b.out) - Number(a.out) || a.ratio - b.ratio)

@@ -5,7 +5,7 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { getCategoryTree, getShopProduct } from "@/lib/shops/shop-products"
 import ProductForm from "@/components/shop/ProductForm"
 import ConfirmPriceButton from "@/components/shop/ConfirmPriceButton"
-import { shopCan } from "@/lib/access/page"
+import { companyCan, shopCan } from "@/lib/access/page"
 import { listTaxes } from "@/lib/pricing/taxes"
 import { prisma } from "@/lib/prisma"
 import { timeAgo } from "@/lib/shared/time-ago"
@@ -34,17 +34,23 @@ async function EditProductContent({ params }: { params: Promise<{ publicShopId: 
     const shop = await requireShopPage(publicShopId)
     if (shop?.status !== "ACTIVE") notFound()
 
-    const [product, categories, perms, warehouseCount, taxes] = await Promise.all([
+    const [product, categories, perms, shared, warehouseCount, taxes] = await Promise.all([
         getShopProduct(shop.id, publicProductId),
         getCategoryTree(),
         shopCan(shop.id, ["product.price.edit"] as const),
-        prisma.warehouse.count({ where: { shopId: shop.id, archivedAt: null } }),
-        listTaxes(shop.id),
+        companyCan(shop.companyId, ["product.listing.edit", "product.price.edit"] as const),
+        prisma.warehouse.count({ where: { shops: { some: { shopId: shop.id } }, archivedAt: null } }),
+        listTaxes(shop.companyId),
     ])
     if (!product) notFound()
 
     // "Last changed by": the audit columns hold who and when (set by the database, not the app)
-    const stamp = await prisma.product.findUnique({ where: { publicProductId: product.id }, select: { updatedAt: true, updatedById: true } })
+    // The product (shared) or this shop's offer, whichever changed last.
+    const rows = await prisma.shopListing.findFirst({
+        where: { shopId: shop.id, product: { publicProductId: product.id } },
+        select: { updatedAt: true, updatedById: true, product: { select: { updatedAt: true, updatedById: true } } },
+    })
+    const stamp = rows && (rows.product.updatedAt > rows.updatedAt ? rows.product : rows)
     const changer = stamp?.updatedById
         ? await prisma.user.findUnique({ where: { id: stamp.updatedById }, select: { name: true, email: true } })
         : null
@@ -81,7 +87,9 @@ async function EditProductContent({ params }: { params: Promise<{ publicShopId: 
                 categories={categories}
                 product={product}
                 taxes={taxes}
-                canEditTaxes={perms["product.price.edit"]}
+                canEditPrice={perms["product.price.edit"]}
+                canEditShared={shared["product.listing.edit"]}
+                canEditTaxes={shared["product.price.edit"]}
                 stockManagedAt={warehouseCount > 1 ? `${shopPath(publicShopId, "inventory")}?q=${encodeURIComponent(product.name)}` : undefined}
             />
         </div>

@@ -3,17 +3,20 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getUnits } from "@/lib/catalogue/unit-store"
 import { parseContent, parseUnit, unitDecimals } from "@/lib/catalogue/units"
-import { requireShop } from "@/lib/access/guard"
+import { requireShop, type ShopGuard } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { parsePhotos, shopFolder } from "@/lib/photos/photo-rules"
 import { listProducts } from "@/lib/shops/shop-products"
 import { SHOP_CHOICES } from "@/lib/products/product-status"
 import { limitBlock } from "@/lib/plans/plan-limits"
 import { openingStock, StockError } from "@/lib/inventory/stock-actions"
-import { PricingError, setProductPacks, setProductTaxes } from "@/lib/pricing/price-actions"
+import { PricingError, recomputeProducts, setListingPacks, setProductTaxes, SHARED_ONLY } from "@/lib/pricing/price-actions"
 import { recordPriceHistory } from "@/lib/pricing/price-history"
 import { parseTaxChoice } from "@/lib/pricing/price-rules"
 import { resolveTaxIds } from "@/lib/pricing/taxes"
+import { addListing, companyProductFor, refuseTwin } from "@/lib/products/listings"
+import { isPublicId } from "@/lib/shared/public-id"
+import { toQty } from "@/lib/shared/quantity"
 import { productDto } from "@/lib/products/product-dto"
 import { parseProductFilters } from "@/lib/products/product-filters"
 import {
@@ -49,18 +52,14 @@ export async function GET(req: Request) {
     }
 }
 
+// POST  sell a product in this shop. With { productId }, one the company already has: the body gives only this shop's
+//       price, packs, minimum order and status. Without it, a new product of the company, which its other shops can
+//       then sell too, so that needs a company role.
 export async function POST(req: Request) {
     try {
         const guard = await requireShop("product.listing.create", req)
         if (!guard.ok) return bad(guard.error, guard.status)
-        const shopId = guard.shop.id
-
-        // The company's plan may cap how many products it can list (off until plans are switched on)
-        if (guard.shop.companyId) {
-            const blocked = await limitBlock(guard.shop.companyId, "products")
-            if (blocked) return bad(blocked, 403)
-        }
-
+        const { id: shopId, companyId } = guard.shop
         const body = await req.json()
 
         // Setting a price or opening stock needs its own permission (an inventory clerk may not).
@@ -70,6 +69,8 @@ export async function POST(req: Request) {
         if (Number(body.stock) > 0 && !guard.can("product.stock.edit")) {
             return bad("You do not have permission to set stock", 403)
         }
+
+        if (body.productId !== undefined) return await listExisting(guard, body)
 
         // Optional link to the shared catalogue. A linked product inherits the
         // catalogue unit and category so prices stay comparable across shops.
@@ -96,22 +97,19 @@ export async function POST(req: Request) {
         if (packs.value.length > 0 && !guard.can("product.price.edit")) return bad("You do not have permission to set prices", 403)
 
         if (catalog) {
-            const existing = await prisma.product.findFirst({
-                where: { shopId, catalogItemId: catalog.id, ...content.value },
-                select: { publicProductId: true, deletedAt: true },
-            })
-            if (existing && !existing.deletedAt) {
-                return bad(`You already list this catalogue item${content.value.contentQty === null ? "" : " with this content"}`, 409, { productId: existing.publicProductId })
-            }
-            // A shop lists a catalogue item once per content, so a removed listing blocks a new one.
-            // It is restored from the Trash, never silently brought back by adding it again.
+            // A company has a catalogue item once per content; its shops share it
+            const existing = await companyProductFor(prisma, companyId, catalog.id, content.value)
             if (existing) {
-                return bad("You removed this item earlier. Restore it from your Trash instead of adding it again.", 409, {
-                    inTrash: true,
-                    productId: existing.publicProductId,
-                })
+                const listed = await alreadyListed(shopId, existing.id, content.value.contentQty !== null)
+                if (listed) return listed
+                return bad("Your company already has this product. Add it to this shop with your own price.", 409, { companyProductId: existing.publicProductId })
             }
         }
+        if (!guard.canCompany("product.listing.create")) return bad(`${SHARED_ONLY}. Choose a product your company already has.`, 403)
+
+        // The company's plan may cap how many products it can list (off until plans are switched on)
+        const blocked = await limitBlock(companyId, "products")
+        if (blocked) return bad(blocked, 403)
 
         const name = parseText(body.name, "Name", 200)
         const nameAr = parseText(body.nameAr, "Arabic name", 200)
@@ -127,7 +125,7 @@ export async function POST(req: Request) {
         }
         let taxIds: string[] | undefined
         if (taxChoice.value.taxIds !== undefined) {
-            const resolved = await resolveTaxIds(shopId, taxChoice.value.taxIds)
+            const resolved = await resolveTaxIds(companyId, taxChoice.value.taxIds)
             if (!resolved) return bad("Tax not found", 404)
             taxIds = resolved
         }
@@ -195,10 +193,11 @@ export async function POST(req: Request) {
             images = photos.value
         }
 
-        const product = await withAudit(guard.actor, async (tx) => {
+        const listing = await withAudit(guard.actor, async (tx) => {
+            if (catalog) await refuseTwin(tx, companyId, catalog.id, content.value)
             const created = await tx.product.create({
                 data: {
-                    shopId,
+                    companyId,
                     catalogItemId: catalog?.id ?? null,
                     name: finalName,
                     nameAr: nameAr.ok ? nameAr.value : null,
@@ -207,15 +206,7 @@ export async function POST(req: Request) {
                     sku: sku.ok ? sku.value : null,
                     unit,
                     ...content.value,
-                    price: price.ok ? price.value : "0.000",
-                    // No taxes yet, so the price with tax is the price; setProductTaxes below works it out
-                    priceTtc: price.ok ? price.value : "0.000",
-                    // Opening stock goes through the ledger below; Product.stock is the total of the warehouses
-                    stock: 0,
-                    minOrderQty: minOrderQty.ok ? minOrderQty.value : null,
                     categoryId,
-                    status,
-                    priceUpdatedAt: new Date(),
                     images,
                     ...(wantsSuggestion && categoryId
                         ? {
@@ -234,30 +225,84 @@ export async function POST(req: Request) {
                         : {}),
                 },
             })
-            let touched = false
+            const offer = await addListing(tx, { shopId, productId: created.id, price: price.ok ? price.value : "0.000", minOrderQty: minOrderQty.ok ? minOrderQty.value : null, status })
             if (taxChoice.value.taxIds !== undefined || taxChoice.value.taxExempt !== undefined) {
-                await setProductTaxes(tx, { shopId, productId: created.id, taxIds, exempt: taxChoice.value.taxExempt })
-                touched = true
+                await setProductTaxes(tx, { companyId, productId: created.id, taxIds, exempt: taxChoice.value.taxExempt })
             }
-            if (packs.value.length > 0) await setProductPacks(tx, { shopId, productId: created.id, packs: packs.value.map((p) => ({ ...p, id: null })) })
+            if (packs.value.length > 0) await setListingPacks(tx, { companyId, productId: created.id, listingId: offer.id, packs: packs.value.map((p) => ({ ...p, id: null })), mayEditShared: true })
             // The first price, with the price with tax the taxes above give it: one row, not an untaxed one then a taxed one
-            await recordPriceHistory(tx, shopId, [created.id])
+            await recordPriceHistory(tx, companyId, [created.id])
             if (stock.ok && stock.value > 0) {
                 await openingStock(tx, { shopId, productId: created.id, quantity: stock.value })
-                touched = true
             }
-            return touched ? tx.product.findUniqueOrThrow({ where: { id: created.id } }) : created
+            return tx.shopListing.findUniqueOrThrow({ where: { id: offer.id }, include: { product: true } })
         })
 
-        return NextResponse.json({ product: productDto(product) }, { status: 201 })
+        return NextResponse.json({ product: productDto(listing) }, { status: 201 })
     } catch (error) {
         if (error instanceof StockError) return bad(error.message, error.status)
         if (error instanceof PricingError) return bad(error.message, error.status)
-        // Unique (shop, catalogue item, content) hit by a concurrent request
+        // Unique (shop, product) hit by a concurrent request
         if ((error as { code?: string })?.code === "P2002") {
-            return bad("You already list this catalogue item", 409)
+            return bad("You already sell this product", 409)
         }
         console.error("Create product error:", error)
         return bad("Something went wrong", 500)
     }
+}
+
+/** The answer when the shop already has the product, live or in its Trash; null when it does not. */
+async function alreadyListed(shopId: string, productId: string, hasContent = false) {
+    const row = await prisma.shopListing.findUnique({ where: { shopId_productId: { shopId, productId } }, select: { deletedAt: true, product: { select: { publicProductId: true } } } })
+    if (!row) return null
+    if (!row.deletedAt) return bad(`You already sell this product${hasContent ? " with this content" : ""}`, 409, { productId: row.product.publicProductId })
+    // It is restored from the Trash, never silently brought back by adding it again
+    return bad("You removed this item earlier. Restore it from your Trash instead of adding it again.", 409, { inTrash: true, productId: row.product.publicProductId })
+}
+
+/** Sell a product the company already has in this shop. */
+async function listExisting(guard: ShopGuard, body: Record<string, unknown>) {
+    const { id: shopId, companyId } = guard.shop
+    const product = isPublicId(body.productId)
+        ? await prisma.product.findFirst({
+            where: { publicProductId: body.productId, companyId },
+            select: { id: true, unitRef: { select: { decimals: true } }, listings: { where: { deletedAt: null }, take: 1, select: { id: true } } },
+        })
+        : null
+    if (!product) return bad("Product not found", 404)
+    const listed = await alreadyListed(shopId, product.id)
+    if (listed) return listed
+    if (product.listings.length === 0) {
+        const blocked = await limitBlock(companyId, "products") // no shop sells it now, so it takes a place again
+        if (blocked) return bad(blocked, 403)
+    }
+
+    const decimals = product.unitRef.decimals
+    const price = parsePrice(body.price)
+    if (!price.ok) return bad(price.error)
+    const minOrderQty = parseMinOrderQty(body.minOrderQty, decimals)
+    if (!minOrderQty.ok) return bad(minOrderQty.error)
+    const stock = parseStock(body.stock, decimals)
+    if (!stock.ok) return bad(stock.error)
+    const packs = parsePacks(body.packs ?? [], decimals)
+    if (!packs.ok) return bad(packs.error)
+    const status = body.status === undefined ? "ACTIVE" : SHOP_CHOICES.find((s) => s === body.status)
+    if (!status) return bad("Status must be draft, active or hidden")
+
+    const listing = await withAudit(guard.actor, async (tx) => {
+        const { id } = await addListing(tx, { shopId, productId: product.id, price: price.value, minOrderQty: minOrderQty.value, status })
+        if (packs.value.length > 0) {
+            await setListingPacks(tx, { companyId, productId: product.id, listingId: id, packs: packs.value, mayEditShared: guard.canCompany("product.listing.edit") })
+        } else {
+            await recomputeProducts(tx, companyId, [product.id])
+        }
+        if (stock.value > 0) {
+            // Another shop may have filled a warehouse this one sells from: that stock is already counted
+            const { stock: already } = await tx.shopListing.findUniqueOrThrow({ where: { id }, select: { stock: true } })
+            if (toQty(already) > 0) throw new StockError("Your warehouses already hold this product. Leave the opening stock empty.")
+            await openingStock(tx, { shopId, productId: product.id, quantity: stock.value })
+        }
+        return tx.shopListing.findUniqueOrThrow({ where: { id }, include: { product: true } })
+    })
+    return NextResponse.json({ product: productDto(listing) }, { status: 201 })
 }

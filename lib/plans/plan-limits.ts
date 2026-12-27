@@ -81,7 +81,8 @@ export async function usageFor(companyId: string, key: LimitKey): Promise<number
             // A closed shop gives its place back
             return prisma.shop.count({ where: { companyId, deletedAt: null, status: { not: "CLOSED" } } })
         case "products":
-            return prisma.product.count({ where: { deletedAt: null, shop: { companyId, deletedAt: null } } })
+            // A product counts once, however many shops sell it
+            return prisma.product.count({ where: { companyId, listings: { some: { deletedAt: null, shop: { deletedAt: null } } } } })
         case "teamSeats": {
             // One seat per person with a live role in the company or in any of its shops
             const rows = await prisma.accessAssignment.findMany({
@@ -92,11 +93,11 @@ export async function usageFor(companyId: string, key: LimitKey): Promise<number
             return rows.length
         }
         case "warehouses":
-            // Every live (not archived) warehouse of the company's shops; the default one of each shop counts too
-            return prisma.warehouse.count({ where: { archivedAt: null, shop: { companyId, deletedAt: null } } })
+            // Every live (not archived) warehouse a shop of the company sells from, once
+            return prisma.warehouse.count({ where: { companyId, archivedAt: null, shops: { some: { shop: { deletedAt: null } } } } })
         case "customTaxes":
-            // Every tax the company's shops define (active or not)
-            return prisma.taxRate.count({ where: { shop: { companyId, deletedAt: null } } })
+            // Every tax of the company (active or not)
+            return prisma.taxRate.count({ where: { companyId } })
         // Nothing to count yet: a role is not marked as custom, so custom roles cannot be told apart from the
         // default copies
         case "customRoles":

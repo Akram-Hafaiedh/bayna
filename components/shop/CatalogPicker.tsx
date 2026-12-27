@@ -20,6 +20,8 @@ export type CatalogResult = {
     listedProductId: string | null
     /** The shop removed this item earlier: it is in the trash */
     trashedProductId: string | null
+    /** The company has it and this shop does not sell it yet */
+    companyProductId: string | null
 }
 
 export default function CatalogPicker({
@@ -124,6 +126,14 @@ export default function CatalogPicker({
                                 className="shrink-0 text-xs text-zinc-500 hover:text-zinc-900"
                             >
                                 Already listed · Edit
+                            </Link>
+                        ) : item.companyProductId ? (
+                            <Link
+                                href={shopHref(`products/new?product=${item.companyProductId}`)}
+                                className="inline-flex h-8 shrink-0 items-center rounded-lg border border-zinc-200 px-3 text-sm text-zinc-700 hover:border-zinc-400"
+                                title="Another shop of your company sells it"
+                            >
+                                Set your price
                             </Link>
                         ) : (
                             <button

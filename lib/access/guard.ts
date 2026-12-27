@@ -40,9 +40,11 @@ export type ShopGuard = {
     ok: true
     userId: string
     access: Access
-    shop: { id: string; companyId: string | null }
+    shop: { id: string; companyId: string }
     actor: AuditActor
     can: (key: ShopPermission) => boolean
+    /** The same key, but only from a role on the whole company: needed to change what all its shops share */
+    canCompany: (key: ShopPermission) => boolean
 }
 
 export type CompanyGuard = {
@@ -160,6 +162,7 @@ export async function requireShop(
     const eff = effective(a.access.assignments, ctx, now)
     if (!has(eff, key)) return fail("Forbidden", 403)
 
+    const ofCompany = effective(a.access.assignments, { companyId: shop.companyId }, now)
     const label = roleNames(a.access.assignments, ctx, now).map((r) => `shop:${r}`).join(", ")
     return {
         ok: true,
@@ -168,6 +171,7 @@ export async function requireShop(
         shop: { id: shop.id, companyId: shop.companyId },
         actor: actorFor(a.access, a.meta, label, a.view),
         can: (k) => has(eff, k),
+        canCompany: (k) => has(ofCompany, k),
     }
 }
 

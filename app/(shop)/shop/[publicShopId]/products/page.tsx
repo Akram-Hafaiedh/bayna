@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
-import { shopCan } from "@/lib/access/page"
+import { companyCan, shopCan } from "@/lib/access/page"
 import {
     getFilterCategories,
     getProductPanel,
@@ -56,12 +56,13 @@ async function ProductsContent({ params, searchParams }: { params: Params; searc
         )
     }
 
-    const [result, stats, categories, perms, warehouseCount] = await Promise.all([
+    const [result, stats, categories, perms, shared, warehouseCount] = await Promise.all([
         listProducts(shop.id, filters),
         getProductStats(shop.id),
         getFilterCategories(shop.id),
         shopCan(shop.id, ["product.listing.view", "product.price.edit", "product.stock.edit", "product.listing.edit", "product.listing.create", "product.listing.delete"] as const),
-        prisma.warehouse.count({ where: { shopId: shop.id, archivedAt: null } }),
+        companyCan(shop.companyId, ["product.listing.create", "product.listing.edit", "product.price.edit"] as const),
+        prisma.warehouse.count({ where: { shops: { some: { shopId: shop.id } }, archivedAt: null } }),
     ])
     const panel = selectedId && perms["product.listing.view"] ? await getProductPanel(shop.id, selectedId) : null
 
@@ -145,13 +146,14 @@ async function ProductsContent({ params, searchParams }: { params: Params; searc
                             items={result.items}
                             filters={filters}
                             canEditPrice={perms["product.price.edit"]}
+                            canEditCost={shared["product.price.edit"]}
                             canEditStock={perms["product.stock.edit"]}
                             stockPerWarehouse={warehouseCount > 1}
                             shopBase={base}
                             selectedId={selectedId}
                             actions={{
                                 edit: perms["product.listing.edit"],
-                                clone: perms["product.listing.create"] && perms["product.price.edit"],
+                                clone: shared["product.listing.create"] && shared["product.price.edit"],
                                 remove: perms["product.listing.delete"],
                             }}
                         />
@@ -181,6 +183,8 @@ async function ProductsContent({ params, searchParams }: { params: Params; searc
                     canEditPrice={perms["product.price.edit"]}
                     canEditStock={perms["product.stock.edit"]}
                     canEditListing={perms["product.listing.edit"]}
+                    canEditCost={shared["product.price.edit"]}
+                    canEditDetails={shared["product.listing.edit"]}
                     stockPerWarehouse={warehouseCount > 1}
                 />
             )}
