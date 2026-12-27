@@ -5,6 +5,8 @@ import { photosOf } from "@/lib/photos/photos"
 import { cache } from "react"
 import { prisma } from "@/lib/prisma"
 import { deliveryFeesOf } from "@/lib/shops/delivery"
+import { toQty } from "@/lib/shared/quantity"
+import { SOLD_SELECT, soldFields } from "./sold"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { filterCategories, pathOfEach, STORE_PAGE_SIZE, type StoreQuery } from "./store-query"
 
@@ -67,8 +69,8 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
         skip: (page - 1) * STORE_PAGE_SIZE,
         take: STORE_PAGE_SIZE,
         select: {
-            publicProductId: true, name: true, nameAr: true, brand: true, unit: true, price: true, priceTtc: true,
-            stock: true, minOrderQty: true, needsPriceReview: true, images: true,
+            publicProductId: true, name: true, nameAr: true, brand: true, price: true, priceTtc: true, ...SOLD_SELECT,
+            stock: true, needsPriceReview: true, images: true,
             catalogItem: { select: { slug: true, isActive: true, deletedAt: true, images: true } },
         },
     })
@@ -80,11 +82,10 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
             name: p.name,
             nameAr: p.nameAr,
             brand: p.brand,
-            unit: p.unit,
+            sold: soldFields(p),
             priceHt: Number(p.price),
             priceTtc: Number(p.priceTtc),
-            stock: p.stock,
-            minOrderQty: Math.max(1, p.minOrderQty ?? 1),
+            stock: toQty(p.stock),
             needsPriceReview: p.needsPriceReview,
             photos: photosOf(p.images, p.catalogItem?.images),
             /** The "same product in every shop" page, when the product is linked to a live catalogue item */

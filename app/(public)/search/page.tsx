@@ -13,7 +13,7 @@ import { parsePublicSearch, searchHref, searchProducts, SEARCH_PAGE_SIZE, type P
 import { storePath } from "@/lib/catalogue/store-query"
 import { GOVERNORATES, findGovernorate } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
-import { STORE_WIDTH } from "@/components/storefront/StoreFrame"
+import { STORE_WIDTH } from "@/components/storefront/width"
 import StoreProductCard from "@/components/storefront/StoreProductCard"
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -119,11 +119,10 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
                                     name: o.name,
                                     nameAr: o.nameAr,
                                     brand: o.brand,
-                                    unit: o.unit,
+                                    sold: o.sold,
                                     priceTtc: Number(o.priceTtc),
                                     priceHt: Number(o.price),
                                     stock: o.stock,
-                                    minOrderQty: Math.max(1, o.minOrderQty ?? 1),
                                     needsPriceReview: o.needsPriceReview,
                                     photos: o.photos,
                                     compareSlug: o.catalogItem?.slug ?? null,

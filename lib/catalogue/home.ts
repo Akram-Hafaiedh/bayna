@@ -2,7 +2,8 @@
 // What the public home page shows: categories, shops and one worked comparison, all from live offers.
 // Server-only (imports prisma).
 import { prisma } from "@/lib/prisma"
-import { compareOffer, rankOffers, type RankedOffer } from "./compare"
+import { getUnits } from "./unit-store"
+import { compareBasis, compareOffer, rankOffers, type RankedOffer } from "./compare"
 import { buyableWhere, listOffersOf } from "./public-catalogue"
 
 const EXAMPLE_NEAR = "Tunis"
@@ -56,6 +57,8 @@ export type HomeExample = {
     item: { slug: string; name: string; nameAr: string | null }
     near: string
     quantity: number
+    /** The unit of `quantity` when shops are compared by what a package holds (kg); null = the unit sold */
+    basis: string | null
     rows: RankedOffer<Offer>[]
     /** The shop with the cheapest goods is not the one with the lowest total */
     surprising: boolean
@@ -76,18 +79,23 @@ export async function homeExample(): Promise<HomeExample | null> {
     const ids = widest.filter((w) => w._count._all > 1).flatMap((w) => (w.catalogItemId ? [w.catalogItemId] : []))
     if (ids.length === 0) return null
 
-    const [items, offers] = await Promise.all([
-        prisma.catalogItem.findMany({ where: { id: { in: ids }, isActive: true, deletedAt: null }, select: { id: true, slug: true, name: true, nameAr: true } }),
+    const [units, items, offers] = await Promise.all([
+        getUnits(),
+        prisma.catalogItem.findMany({ where: { id: { in: ids }, isActive: true, deletedAt: null }, select: { id: true, slug: true, name: true, nameAr: true, compareUnit: true } }),
         listOffersOf(ids, EXAMPLE_NEAR),
     ])
     const examples = ids.flatMap((id) => {
         const item = items.find((i) => i.id === id)
         if (!item) return []
-        const mine = offers.filter((o) => o.catalogItem?.slug === item.slug).map(compareOffer)
-        const rows = rankOffers(mine, { near: EXAMPLE_NEAR, quantity: EXAMPLE_QUANTITY }).filter((r) => r.extra !== null)
+        const own = offers.filter((o) => o.catalogItem?.slug === item.slug)
+        const basis = compareBasis(item.compareUnit, own, units)
+        const mine = own.map((o) => compareOffer(o, basis, units))
+        // The same 20 packages, said in what they hold: 20 bags of 50 kg are 1000 kg
+        const quantity = EXAMPLE_QUANTITY * Math.max(...mine.map((o) => o.holds ?? 0))
+        const rows = rankOffers(mine, { near: EXAMPLE_NEAR, quantity }).filter((r) => r.extra !== null)
         if (rows.length < 2) return []
         const surprising = rows.some((r) => r.goodsTtc < rows[0].goodsTtc)
-        return [{ item: { slug: item.slug, name: item.name, nameAr: item.nameAr }, near: EXAMPLE_NEAR, quantity: EXAMPLE_QUANTITY, rows, surprising }]
+        return [{ item: { slug: item.slug, name: item.name, nameAr: item.nameAr }, near: EXAMPLE_NEAR, quantity, basis, rows, surprising }]
     })
     return examples.find((e) => e.surprising) ?? examples[0] ?? null
 }

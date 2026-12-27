@@ -13,7 +13,7 @@ import { storefrontT } from "@/lib/i18n/storefront"
 import { homeCategories, homeExample, homeShops } from "@/lib/catalogue/home"
 import { storePath } from "@/lib/catalogue/store-query"
 import { GOVERNORATES } from "@/lib/shared/governorates"
-import { STORE_WIDTH } from "@/components/storefront/StoreFrame"
+import { STORE_WIDTH } from "@/components/storefront/width"
 import HomeComparison from "@/components/storefront/HomeComparison"
 
 export async function generateMetadata(): Promise<Metadata> {

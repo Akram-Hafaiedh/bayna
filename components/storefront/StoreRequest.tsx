@@ -8,7 +8,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { AuthLocale } from "@/lib/i18n/auth"
 import { storefrontT } from "@/lib/i18n/storefront"
 import { formatAmount } from "@/lib/money"
-import type { RequestLine as Line } from "@/lib/orders/request"
+import { cleanQtyText, formatQty, readQty, roundQty, roundUpTo, smallestQty } from "@/lib/shared/quantity"
+import { packText, unitLabel } from "@/lib/catalogue/units"
+import type { SoldFields } from "@/lib/catalogue/sold"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { lineAmount, lineKey, type RequestLine as Line } from "@/lib/orders/request"
 
 type RequestState = {
     lang: AuthLocale
@@ -18,10 +22,10 @@ type RequestState = {
     lines: Line[]
     loading: boolean
     error: string
-    /** The product being changed; the others wait, so answers cannot overwrite each other */
+    /** The line being changed (see lineKey); the others wait, so answers cannot overwrite each other */
     busy: string | null
     /** Sets the quantity (null removes the line). Resolves to an error message, or null when it worked */
-    setQuantity: (productId: string, quantity: number | null) => Promise<string | null>
+    setQuantity: (productId: string, quantity: number | null, packId?: string | null) => Promise<string | null>
     /** Reads the request again, when stock or prices may have changed */
     reload: () => Promise<void>
 }
@@ -67,19 +71,19 @@ export function StoreRequestProvider({ lang, signedIn, children }: { lang: AuthL
     }, [signedIn, lang])
 
     const setQuantity = useCallback(
-        async (productId: string, quantity: number | null) => {
+        async (productId: string, quantity: number | null, packId: string | null = null) => {
             if (!signedIn) {
                 router.push(signInHref)
                 return null
             }
             if (busyRef.current) return null
             busyRef.current = true
-            setBusy(productId)
+            setBusy(lineKey(productId, packId))
             try {
                 const res = await fetch("/api/cart", {
                     method: quantity === null ? "DELETE" : "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(quantity === null ? { productId } : { productId, quantity }),
+                    body: JSON.stringify(quantity === null ? { productId, packId } : { productId, packId, quantity }),
                 })
                 if (res.status === 401) {
                     router.push(signInHref)
@@ -113,7 +117,7 @@ export function StoreRequestProvider({ lang, signedIn, children }: { lang: AuthL
     return <RequestContext.Provider value={value}>{children}</RequestContext.Provider>
 }
 
-const lineTotal = (lines: Line[]) => lines.reduce((sum, l) => sum + (l.buyable ? (l.priceTtc ?? 0) * l.quantity : 0), 0)
+const lineTotal = (lines: Line[]) => lines.reduce((sum, l) => sum + (l.buyable ? lineAmount(l.priceTtc, l.quantity) : 0), 0)
 
 function BagIcon() {
     return (
@@ -151,17 +155,26 @@ export function RequestButton() {
 }
 
 /** Quantity and "Add" on a product card. Adding again raises the quantity already in the request. */
-export function AddToRequest({ productId, name, min, stock }: { productId: string; name: string; min: number; stock: number }) {
-    const { t, lines, busy, loading, setQuantity } = useRequest()
-    const [value, setValue] = useState(String(min))
+export function AddToRequest({ productId, name, sold, stock }: { productId: string; name: string; sold: SoldFields; stock: number }) {
+    const { lang, t, lines, busy, loading, setQuantity } = useRequest()
+    const units = useUnits()
+    const [packId, setPackId] = useState("")
     const [error, setError] = useState("")
-    const inRequest = lines.find((l) => l.productId === productId)?.quantity ?? 0
-    const parsed = Number.parseInt(value, 10)
-    const quantity = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 1), stock) : min
+    // Packs are counted whole, single units as their unit allows
+    const pack = sold.packs.find((p) => p.id === packId) ?? null
+    const decimals = pack ? 0 : sold.decimals
+    const smallest = smallestQty(decimals)
+    const most = pack ? Math.floor(roundQty(stock / pack.size)) : stock
+    const first = pack ? 1 : (sold.minOrderQty ?? Math.min(1, stock))
+    const [value, setValue] = useState(formatQty(first))
+    const inRequest = lines.find((l) => l.productId === productId && (l.pack?.id ?? "") === packId)?.quantity ?? 0
+    const parsed = readQty(value)
+    const quantity = parsed === null ? first : Math.min(Math.max(roundUpTo(parsed, decimals), smallest), most)
+    const choices = sold.packs.filter((p) => p.size <= stock)
 
     async function add() {
         setError("")
-        const problem = await setQuantity(productId, inRequest + quantity)
+        const problem = await setQuantity(productId, roundQty(inRequest + quantity), pack?.id)
         if (problem) setError(problem)
         else setValue("1") // the minimum is met now, so any amount can be added
     }
@@ -169,18 +182,35 @@ export function AddToRequest({ productId, name, min, stock }: { productId: strin
     const stepClass = "w-[38px] text-xl font-semibold text-ink hover:bg-warm disabled:opacity-30"
     return (
         <div className="mt-3.5">
+            {choices.length > 0 && (
+                <select
+                    aria-label={t("unit.buyBy")}
+                    value={packId}
+                    onChange={(e) => {
+                        setPackId(e.target.value)
+                        setValue(e.target.value ? "1" : formatQty(sold.minOrderQty ?? Math.min(1, stock)))
+                        setError("")
+                    }}
+                    className="mb-2.5 h-11 w-full rounded-xl border-[1.5px] border-[#B9B4A4] bg-white px-3 text-[14px] font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-mint"
+                >
+                    <option value="">{t("unit.each", { unit: unitLabel(units, sold.unit, lang) })}</option>
+                    {choices.map((p) => (
+                        <option key={p.id} value={p.id}>{packText(units, p, sold.unit, lang)} · {formatAmount(p.priceTtc)} DT TTC</option>
+                    ))}
+                </select>
+            )}
             <div className="flex items-center gap-2.5">
                 <div className="inline-flex h-11 shrink-0 items-stretch overflow-hidden rounded-xl border-[1.5px] border-[#B9B4A4] bg-white focus-within:ring-2 focus-within:ring-mint">
-                    <button type="button" aria-label={t("product.less")} disabled={quantity <= 1} onClick={() => setValue(String(quantity - 1))} className={stepClass}>−</button>
+                    <button type="button" aria-label={t("product.less")} disabled={quantity - 1 < smallest} onClick={() => setValue(formatQty(quantity - 1))} className={stepClass}>−</button>
                     <input
-                        inputMode="numeric"
+                        inputMode={decimals === 0 ? "numeric" : "decimal"}
                         value={value}
-                        onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                        onBlur={() => setValue(String(quantity))}
+                        onChange={(e) => setValue(cleanQtyText(e.target.value, decimals))}
+                        onBlur={() => setValue(formatQty(quantity))}
                         aria-label={t("product.quantity", { name })}
-                        className="font-account-mono w-[42px] border-x-[1.5px] border-[#E3DECF] text-center text-[15px] font-medium text-ink outline-none"
+                        className={`font-account-mono ${decimals === 0 ? "w-[42px]" : "w-[62px]"} border-x-[1.5px] border-[#E3DECF] text-center text-[15px] font-medium text-ink outline-none`}
                     />
-                    <button type="button" aria-label={t("product.more")} disabled={quantity >= stock} onClick={() => setValue(String(quantity + 1))} className={stepClass}>+</button>
+                    <button type="button" aria-label={t("product.more")} disabled={quantity >= most} onClick={() => setValue(formatQty(Math.min(quantity + 1, most)))} className={stepClass}>+</button>
                 </div>
                 <button
                     type="button"
@@ -189,11 +219,11 @@ export function AddToRequest({ productId, name, min, stock }: { productId: strin
                     aria-label={t("product.addLabel", { name })}
                     className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-full bg-ink px-3 text-[14.5px] font-bold text-white hover:bg-teal disabled:opacity-50"
                 >
-                    {busy === productId ? t("product.adding") : t("product.add")}
+                    {busy === lineKey(productId, pack?.id) ? t("product.adding") : t("product.add")}
                 </button>
             </div>
             <p aria-live="polite" className={`mt-1.5 min-h-[18px] text-[12.5px] font-semibold ${error ? "text-danger" : "text-teal"}`}>
-                {error || (inRequest > 0 ? t("product.inRequest", { n: inRequest }) : "")}
+                {error || (inRequest > 0 ? t("product.inRequest", { n: formatQty(inRequest) }) : "")}
             </p>
         </div>
     )
@@ -203,12 +233,12 @@ export function AddToRequest({ productId, name, min, stock }: { productId: strin
 export function OrderButton({ productId, quantity, label, main, className = "" }: { productId: string; quantity: number; label: string; main: boolean; className?: string }) {
     const { t, lines, busy, loading, setQuantity } = useRequest()
     const [error, setError] = useState("")
-    const inRequest = lines.find((l) => l.productId === productId)?.quantity ?? 0
+    const inRequest = lines.find((l) => l.productId === productId && l.pack === null)?.quantity ?? 0
     const shape = `inline-flex min-h-[50px] w-full items-center justify-center rounded-full border-[1.5px] px-6 py-2 text-center text-[15px] font-bold ${className}`
     return (
         <div className="min-w-0">
             {inRequest === quantity ? (
-                <Link href="/cart" className={`${shape} border-teal bg-focus-ring text-teal hover:border-ink`}>{t("compare.inRequest", { n: quantity })}</Link>
+                <Link href="/cart" className={`${shape} border-teal bg-focus-ring text-teal hover:border-ink`}>{t("compare.inRequest", { n: formatQty(quantity) })}</Link>
             ) : (
                 <button
                     type="button"
@@ -216,7 +246,7 @@ export function OrderButton({ productId, quantity, label, main, className = "" }
                     disabled={busy !== null || loading}
                     className={`${shape} border-ink disabled:opacity-50 ${main ? "bg-ink text-white hover:bg-teal" : "hover:bg-white"}`}
                 >
-                    {busy === productId ? t("product.adding") : label}
+                    {busy === lineKey(productId, null) ? t("product.adding") : label}
                 </button>
             )}
             {error && <p role="alert" className="mt-1.5 text-[13px] font-semibold text-danger">{error}</p>}
@@ -228,6 +258,7 @@ export function OrderButton({ productId, quantity, label, main, className = "" }
 export function RequestPanel({ publicShopId, shopName }: { publicShopId: string; shopName: string }) {
     const { lang, t, signedIn, signInHref, lines, loading, error, busy, setQuantity } = useRequest()
     const [problem, setProblem] = useState("")
+    const units = useUnits()
     const mine = lines.filter((l) => l.shopPublicId === publicShopId)
     const [whole, decimals] = formatAmount(lineTotal(mine)).split(",")
     const mainButton = "flex h-[50px] w-full items-center justify-center rounded-full bg-ink px-6 text-[15px] font-bold text-white hover:bg-teal"
@@ -252,18 +283,19 @@ export function RequestPanel({ publicShopId, shopName }: { publicShopId: string;
                         {mine.map((l) => {
                             const name = lang === "ar" ? (l.nameAr ?? l.name) : l.name
                             return (
-                                <li key={l.productId} className="flex items-start gap-2.5 border-t border-line py-2.5 text-[14.5px]">
+                                <li key={lineKey(l.productId, l.pack?.id)} className="flex items-start gap-2.5 border-t border-line py-2.5 text-[14.5px]">
                                     <span className="min-w-0 flex-1">
                                         {name}
+                                        {l.pack && l.sold && <span className="block text-[12.5px] text-muted">{packText(units, l.pack, l.sold.unit, lang)}</span>}
                                         {!l.buyable && <span className="block text-[12.5px] font-semibold text-danger">{t("cart.unavailable")}</span>}
                                     </span>
-                                    <span className="font-account-mono text-muted" dir="ltr">× {l.quantity}</span>
-                                    <span className="font-account-mono min-w-[76px] whitespace-nowrap text-end" dir="ltr">{l.buyable ? formatAmount((l.priceTtc ?? 0) * l.quantity) : "—"}</span>
+                                    <span className="font-account-mono text-muted" dir="ltr">× {formatQty(l.quantity)}</span>
+                                    <span className="font-account-mono min-w-[76px] whitespace-nowrap text-end" dir="ltr">{l.buyable ? formatAmount(lineAmount(l.priceTtc, l.quantity)) : "—"}</span>
                                     <button
                                         type="button"
                                         disabled={busy !== null}
                                         aria-label={t("cart.remove", { name })}
-                                        onClick={async () => setProblem((await setQuantity(l.productId!, null)) ?? "")}
+                                        onClick={async () => setProblem((await setQuantity(l.productId!, null, l.pack?.id)) ?? "")}
                                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-warm hover:text-danger disabled:opacity-40"
                                     >
                                         ×

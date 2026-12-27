@@ -7,8 +7,11 @@ import { compareHref } from "@/lib/catalogue/compare"
 import type { HomeExample } from "@/lib/catalogue/home"
 import { findGovernorate } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
+import { formatQty } from "@/lib/shared/quantity"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitLabel } from "@/lib/catalogue/units"
 
-export default function HomeComparison({ example, lang }: { example: HomeExample; lang: AuthLocale }) {
+export default async function HomeComparison({ example, lang }: { example: HomeExample; lang: AuthLocale }) {
     const t = (key: string, vars?: Record<string, string | number>) => storefrontT(lang, key, vars)
     const { item, near, quantity } = example
     const cheapestGoods = example.rows.reduce((a, b) => (b.goodsTtc < a.goodsTtc ? b : a))
@@ -22,7 +25,7 @@ export default function HomeComparison({ example, lang }: { example: HomeExample
     return (
         <section aria-labelledby="home-example" className="min-w-0 rounded-[26px] bg-card p-6 text-ink shadow-[0_30px_60px_-30px_rgba(10,42,48,0.9)] md:p-7">
             <h2 id="home-example" className="font-account-title text-[22px] font-bold leading-tight tracking-[-0.01em]">{t(example.surprising ? "home.exampleSurprise" : "home.examplePlain")}</h2>
-            <p className="mt-2 text-[14.5px] text-muted">{t("home.exampleFor", { n: quantity, name, place })}</p>
+            <p className="mt-2 text-[14.5px] text-muted">{t(example.basis ? "home.exampleIn" : "home.exampleFor", { n: example.basis ? `${formatQty(quantity)} ${unitLabel(await getUnits(), example.basis, lang)}` : formatQty(quantity), name, place })}</p>
             <ol className="mt-5 flex flex-col gap-5">
                 {rows.map((r, i) => (
                     <li key={r.offer.id}>

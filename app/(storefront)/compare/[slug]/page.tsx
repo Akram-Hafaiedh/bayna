@@ -12,13 +12,17 @@ import { categoryName } from "@/lib/i18n/categories"
 import { storefrontT } from "@/lib/i18n/storefront"
 import { GOVERNORATES, findGovernorate } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
-import { compareOffer, comparePath, MAX_COMPARE_QUANTITY, parseCompareQuery, rankOffers, startQuantity } from "@/lib/catalogue/compare"
+import { smallestQty } from "@/lib/shared/quantity"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { qtyText, unitDecimals, unitLabel } from "@/lib/catalogue/units"
+import { compareBasis, compareOffer, comparePath, MAX_COMPARE_QUANTITY, parseCompareQuery, rankOffers, startQuantity } from "@/lib/catalogue/compare"
 import { storePath } from "@/lib/catalogue/store-query"
 import { getCatalogItem, listOffersOf } from "@/lib/catalogue/public-catalogue"
-import { STORE_SURFACE, STORE_WIDTH, StoreShell } from "@/components/storefront/StoreFrame"
+import { STORE_SURFACE, StoreShell } from "@/components/storefront/StoreFrame"
+import { STORE_WIDTH } from "@/components/storefront/width"
 import PhotoViewer from "@/components/photos/PhotoViewer"
 import { photosOf } from "@/lib/photos/photos"
-import { NoPhoto, photoTexts } from "@/components/storefront/StoreProductCard"
+import { NoPhoto, photoTexts } from "@/components/storefront/photo-bits"
 import { OrderButton } from "@/components/storefront/StoreRequest"
 import ShopsWithMap from "@/components/storefront/ShopsMap"
 import CompareRow, { BigAmount } from "@/components/storefront/CompareRow"
@@ -52,7 +56,11 @@ async function CompareContent({ params, searchParams }: Props) {
 
     const t = (key: string, vars?: Record<string, string | number>) => storefrontT(lang, key, vars)
     const asked = parseCompareQuery(sp)
-    const offers = (await listOffersOf([item.id], asked.near)).map(compareOffer)
+    const [listed, units] = await Promise.all([listOffersOf([item.id], asked.near), getUnits()])
+    const basis = compareBasis(item.compareUnit, listed, units)
+    const offers = listed.map((o) => compareOffer(o, basis, units))
+    const quantityUnit = basis ?? item.unit
+    const step = smallestQty(unitDecimals(units, quantityUnit))
     const query = { near: asked.near, quantity: asked.quantity ?? startQuantity(offers) }
     const rows = rankOffers(offers, query)
     const best = rows[0]?.extra === 0 ? rows[0] : null
@@ -73,7 +81,7 @@ async function CompareContent({ params, searchParams }: Props) {
                   rank: i + 1,
                   name: r.offer.shop.name,
                   label: r.offer.distanceKm !== null ? t("map.km", { n: Math.max(1, Math.round(r.offer.distanceKm)) }) : r.offer.shop.city,
-                  detail: `${r.offer.shop.city} · ${formatAmount(r.total)} DT TTC`,
+                  detail: `${r.offer.shop.city} · ${formatAmount(r.total)} DT TTC${r.status === "content" ? ` · ${t("compare.noContent")}` : ""}`,
                   href: storePath(r.offer.shop.publicShopId),
                   point: r.offer.shop.point,
                   best: r === best,
@@ -108,7 +116,7 @@ async function CompareContent({ params, searchParams }: Props) {
 
                     <div className="min-w-0 lg:max-w-[620px] lg:flex-1">
                         <h1 className="font-account-title text-[clamp(30px,3.4vw,44px)] font-bold leading-[1.05] tracking-[-0.025em]">{name}</h1>
-                        <p className="mt-2.5 text-[15px] text-muted">{[item.brand, t("product.per", { unit: t(`unit.${item.unit}`) })].filter(Boolean).join(" · ")}</p>
+                        <p className="mt-2.5 text-[15px] text-muted">{[item.brand, t("product.per", { unit: unitLabel(units, item.unit, lang) })].filter(Boolean).join(" · ")}</p>
                         {item.description && <p className="mt-3 max-w-[60ch] whitespace-pre-line text-base leading-relaxed text-muted">{item.description}</p>}
 
                         {rows.length > 0 && (
@@ -121,7 +129,7 @@ async function CompareContent({ params, searchParams }: Props) {
                                             <span dir="ltr">{formatAmount(best.goodsHt)} DT <span className="font-medium text-ink">HT</span></span> · {t("compare.goodsOnly")}
                                         </p>
                                         <p className="mt-2.5 text-[14.5px]">
-                                            <b><bdi>{best.offer.shop.name}</bdi></b> · <bdi>{best.offer.shop.city}</bdi> · <bdi>{t("compare.stock", { n: best.offer.stock })}</bdi>
+                                            <b><bdi>{best.offer.shop.name}</bdi></b> · <bdi>{best.offer.shop.city}</bdi> · <bdi>{t("compare.stock", { n: qtyText(units, best.offer.stock, best.offer.sold.unit, lang) })}</bdi>
                                         </p>
                                         {dearest > 0 && (
                                             <p className="mt-1 text-[13.5px] font-semibold text-badge-warn-text">{t("compare.less", { amount: formatAmount(dearest), n: compared })}</p>
@@ -135,9 +143,9 @@ async function CompareContent({ params, searchParams }: Props) {
                                 )}
 
                                 <form key={`${query.near}|${query.quantity}`} action={comparePath(slug)} className="flex flex-wrap items-end gap-x-4 gap-y-3.5">
-                                    <label className="w-[110px] text-[13.5px] font-bold">
-                                        <span className="mb-1.5 block">{t("compare.quantity")}</span>
-                                        <input type="number" name="qty" min={1} max={MAX_COMPARE_QUANTITY} required defaultValue={query.quantity} className={`${field} font-account-mono`} />
+                                    <label className="w-[130px] text-[13.5px] font-bold">
+                                        <span className="mb-1.5 block">{t("compare.quantityIn", { unit: unitLabel(units, quantityUnit, lang) })}</span>
+                                        <input type="number" name="qty" min={step} step={step} max={MAX_COMPARE_QUANTITY} required defaultValue={query.quantity} className={`${field} font-account-mono`} />
                                     </label>
                                     <label className="min-w-0 flex-[1_1_180px] text-[13.5px] font-bold">
                                         <span className="mb-1.5 block">{t("compare.near")}</span>
@@ -152,7 +160,7 @@ async function CompareContent({ params, searchParams }: Props) {
                                 {best && (
                                     <div className="flex flex-wrap gap-3">
                                         <div className="min-w-0 flex-[1_1_240px]">
-                                            <OrderButton productId={best.offer.id} quantity={query.quantity} label={t("compare.orderFrom", { shop: best.offer.shop.name })} main />
+                                            <OrderButton productId={best.offer.id} quantity={best.units} label={t("compare.orderFrom", { shop: best.offer.shop.name })} main />
                                         </div>
                                         {rows.length > 1 && <a href="#shops" className={`${pill} flex-[1_1_190px]`}>{t("compare.seeAll", { n: rows.length })}</a>}
                                     </div>
@@ -183,7 +191,7 @@ async function CompareContent({ params, searchParams }: Props) {
                             <p className="mb-8 mt-2 max-w-[80ch] text-[14.5px] leading-relaxed text-muted">{near ? t("compare.hint", { place }) : t("compare.hintPlain")}</p>
                             <ol className="flex flex-col gap-6">
                                 {rows.map((r, i) => (
-                                    <CompareRow key={r.offer.id} row={r} rank={i + 1} quantity={query.quantity} located={Boolean(near)} winner={r === best && compared > 1} scale={scale} lang={lang} />
+                                    <CompareRow key={r.offer.id} row={r} rank={i + 1} basis={basis} located={Boolean(near)} winner={r === best && compared > 1} scale={scale} lang={lang} />
                                 ))}
                             </ol>
                         </section>

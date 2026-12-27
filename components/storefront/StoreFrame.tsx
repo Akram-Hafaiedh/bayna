@@ -1,6 +1,7 @@
 // components/storefront/StoreFrame.tsx
 // The header and footer of the public shop pages: languages, search across all shops, the buyer's request.
 import Link from "next/link"
+import { STORE_WIDTH } from "./width"
 import type { AuthLocale } from "@/lib/i18n/auth"
 import { storefrontT } from "@/lib/i18n/storefront"
 import Logo from "@/components/Logo"
@@ -8,17 +9,19 @@ import NotificationBell from "@/components/NotificationBell"
 import LangSwitch from "@/components/auth/LangSwitch"
 import { AuthLocaleProvider } from "@/components/auth/AuthLocaleProvider"
 import { bricolage, manrope, plexArabic, plexMono } from "@/lib/account-fonts"
+import { UnitsProvider } from "@/components/units/UnitsProvider"
+import { getUnits } from "@/lib/catalogue/unit-store"
 import { AccountLink, RequestButton, StoreRequestProvider } from "./StoreRequest"
 
-export const STORE_WIDTH = "mx-auto w-full max-w-[1320px] px-[18px] md:px-10"
 
 /** Goes around the whole page, loading state included */
 export const STORE_SURFACE = `${manrope.variable} ${plexMono.variable} ${bricolage.variable} ${plexArabic.variable} font-account min-h-screen bg-[#F4F1EA] text-ink`
 
 /** Language, the buyer's request, header and footer: the same around every storefront page. */
-export function StoreShell({ lang, signedIn, role, children }: { lang: AuthLocale; signedIn: boolean; role?: string; children: React.ReactNode }) {
+export async function StoreShell({ lang, signedIn, role, children }: { lang: AuthLocale; signedIn: boolean; role?: string; children: React.ReactNode }) {
     return (
         <AuthLocaleProvider locale={lang}>
+            <UnitsProvider units={await getUnits()}>
             <StoreRequestProvider lang={lang} signedIn={signedIn}>
                 <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`group/shell flex min-h-screen flex-col ${lang === "ar" ? "font-account-arabic" : ""}`}>
                     <StoreHeader lang={lang} role={role} signedIn={signedIn} />
@@ -26,6 +29,7 @@ export function StoreShell({ lang, signedIn, role, children }: { lang: AuthLocal
                     <StoreFooter lang={lang} />
                 </div>
             </StoreRequestProvider>
+            </UnitsProvider>
         </AuthLocaleProvider>
     )
 }

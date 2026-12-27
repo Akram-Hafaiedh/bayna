@@ -6,10 +6,13 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { GOVERNORATES } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
+import { cleanQtyText, formatQty, readQty, roundUpTo } from "@/lib/shared/quantity"
+import { packText, qtyText, soldBy } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
 import { storePath } from "@/lib/catalogue/store-query"
-import { feeTo, groupByShop, lineProblem, requestTotals, type Fulfilment, type RequestLine, type RequestShop } from "@/lib/orders/request"
-import { STORE_WIDTH } from "./StoreFrame"
-import { NoPhoto } from "./StoreProductCard"
+import { feeTo, groupByShop, lineAmount, lineKey, lineProblem, requestTotals, type Fulfilment, type RequestLine, type RequestShop } from "@/lib/orders/request"
+import { STORE_WIDTH } from "./width"
+import { NoPhoto } from "./photo-bits"
 import { TaxTag, useRequest } from "./StoreRequest"
 
 type Initial = { name: string; phone: string; governorate: string; city: string; address: string }
@@ -103,7 +106,7 @@ export default function SendRequest({ initial }: { initial: Initial }) {
                                     <Link href={storePath(s.publicId)} className="text-[14.5px] font-bold text-teal hover:underline">{t("send.addMore")}</Link>
                                 </div>
                                 <ul>
-                                    {s.lines.map((l) => <Item key={l.productId ?? l.name} line={l} />)}
+                                    {s.lines.map((l) => <Item key={l.productId ? lineKey(l.productId, l.pack?.id) : l.name} line={l} />)}
                                 </ul>
                             </section>
                         ))}
@@ -205,6 +208,7 @@ function Sum({ label, value }: { label: string; value: string }) {
 
 function Item({ line: l }: { line: RequestLine }) {
     const { lang, t, busy, setQuantity } = useRequest()
+    const units = useUnits()
     const [typed, setTyped] = useState<string | null>(null)
     const [error, setError] = useState("")
     const name = lang === "ar" ? (l.nameAr ?? l.name) : l.name
@@ -214,10 +218,11 @@ function Item({ line: l }: { line: RequestLine }) {
     async function change(quantity: number | null) {
         setTyped(null)
         if (!l.productId || quantity === l.quantity) return
-        setError((await setQuantity(l.productId, quantity)) ?? "")
+        setError((await setQuantity(l.productId, quantity, l.pack?.id)) ?? "")
     }
     // Keeps what is typed between the shop's minimum and its stock
-    const fit = (n: number) => Math.min(Math.max(n, l.minOrderQty), Math.max(l.stock, l.minOrderQty))
+    const fit = (n: number) => Math.min(Math.max(roundUpTo(n, l.decimals), l.min), Math.max(l.stock, l.min))
+    const amount = (n: number) => (l.sold && !l.pack ? qtyText(units, n, l.sold.unit, lang) : formatQty(n))
     const step = "w-10 text-xl font-semibold hover:bg-warm disabled:opacity-30"
 
     return (
@@ -234,26 +239,26 @@ function Item({ line: l }: { line: RequestLine }) {
                 <p className="font-account-title text-lg font-bold leading-tight">{name}</p>
                 {l.priceTtc !== null && (
                     <p className="mt-1 text-[13.5px] text-muted">
-                        <bdi className="font-account-mono">{formatAmount(l.priceTtc)} DT TTC</bdi> {l.unit && t("product.per", { unit: t(`unit.${l.unit}`) })}
+                        <bdi className="font-account-mono">{formatAmount(l.priceTtc)} DT TTC</bdi> {l.sold && t("product.per", { unit: l.pack ? packText(units, l.pack, l.sold.unit, lang) : soldBy(units, l.sold, lang, t) })}
                     </p>
                 )}
                 {problem && (
                     <p className="mt-1 text-[13.5px] font-semibold text-danger">
-                        {problem === "gone" ? t(`send.gone.${l.unavailableReason ?? "unavailable"}`) : problem === "stock" ? t("compare.onlyStock", { n: l.stock }) : t("product.min", { n: l.minOrderQty })}
+                        {problem === "gone" ? t(`send.gone.${l.unavailableReason ?? "unavailable"}`) : problem === "stock" ? t("compare.onlyStock", { n: amount(l.stock) }) : t("product.min", { n: amount(l.min) })}
                     </p>
                 )}
                 {error && <p role="alert" className="mt-1 text-[13.5px] font-semibold text-danger">{error}</p>}
             </div>
             {l.buyable && (
                 <div className="inline-flex h-11 shrink-0 items-stretch overflow-hidden rounded-xl border-[1.5px] border-[#B9B4A4] bg-white focus-within:ring-2 focus-within:ring-mint">
-                    <button type="button" aria-label={t("product.less")} disabled={locked || l.quantity <= l.minOrderQty} onClick={() => void change(fit(l.quantity - 1))} className={step}>−</button>
+                    <button type="button" aria-label={t("product.less")} disabled={locked || l.quantity <= l.min} onClick={() => void change(fit(l.quantity - 1))} className={step}>−</button>
                     <input
-                        inputMode="numeric"
+                        inputMode={l.decimals === 0 ? "numeric" : "decimal"}
                         aria-label={t("product.quantity", { name })}
-                        value={typed ?? String(l.quantity)}
+                        value={typed ?? formatQty(l.quantity)}
                         disabled={locked}
-                        onChange={(e) => setTyped(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                        onBlur={() => typed !== null && void change(typed === "" ? l.quantity : fit(Number(typed)))}
+                        onChange={(e) => setTyped(cleanQtyText(e.target.value, l.decimals))}
+                        onBlur={() => typed !== null && void change(fit(readQty(typed) ?? l.quantity))}
                         onKeyDown={(e) => {
                             if (e.key === "Enter") {
                                 e.preventDefault() // Enter sets the quantity; it does not send the request
@@ -266,7 +271,7 @@ function Item({ line: l }: { line: RequestLine }) {
                 </div>
             )}
             <p dir="ltr" className="font-account-title ms-auto min-w-[120px] whitespace-nowrap text-end text-xl font-bold rtl:text-left">
-                {l.buyable ? <>{formatAmount((l.priceTtc ?? 0) * l.quantity)} <span className="text-[13px] text-muted">DT</span></> : "—"}
+                {l.buyable ? <>{formatAmount(lineAmount(l.priceTtc, l.quantity))} <span className="text-[13px] text-muted">DT</span></> : "—"}
             </p>
             <button type="button" aria-label={t("cart.remove", { name })} disabled={locked} onClick={() => void change(null)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-muted hover:bg-warm hover:text-danger disabled:opacity-40">×</button>
         </li>

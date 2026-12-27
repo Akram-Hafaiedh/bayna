@@ -5,8 +5,10 @@
 // Server-only (imports prisma); the pure helpers it uses live in landed-cost.ts.
 import { photosOf, type Photo } from "@/lib/photos/photos"
 import { cache } from "react"
+import { toQty } from "@/lib/shared/quantity"
+import { SOLD_SELECT, soldFields, type SoldFields } from "./sold"
 import { prisma } from "@/lib/prisma"
-import { Prisma, type Unit } from "@/app/generated/prisma/client"
+import { Prisma } from "@/app/generated/prisma/client"
 import { deliveryFeeTo } from "@/lib/shops/delivery"
 import { findGovernorate } from "@/lib/shared/governorates"
 import type { LatLng } from "@/lib/shared/geo"
@@ -153,13 +155,12 @@ export type PublicOffer = {
     name: string
     nameAr: string | null
     brand: string | null
-    unit: Unit
+    sold: SoldFields
     /** Before tax */
     price: string
     priceTtc: string
     stock: number
     needsPriceReview: boolean
-    minOrderQty: number | null
     /** The shop's own photos, else the catalogue's */
     photos: Photo[]
     /** False when `photos` are the catalogue's (or empty) */
@@ -187,6 +188,8 @@ type ProductRow = Prisma.ProductGetPayload<{
         shop: { select: typeof SHOP_PUBLIC }
         catalogItem: { select: { slug: true; name: true; images: true } }
         category: { select: { slug: true; name: true } }
+        unitRef: (typeof SOLD_SELECT)["unitRef"]
+        packs: (typeof SOLD_SELECT)["packs"]
     }
 }>
 
@@ -204,12 +207,11 @@ function toOffer(p: ProductRow, near: BuyerPlace | null): PublicOffer {
         name: p.name,
         nameAr: p.nameAr,
         brand: p.brand,
-        unit: p.unit,
+        sold: soldFields(p),
         price: p.price.toString(),
         priceTtc: p.priceTtc.toString(),
-        stock: p.stock,
+        stock: toQty(p.stock),
         needsPriceReview: p.needsPriceReview,
-        minOrderQty: p.minOrderQty,
         photos: photosOf(p.images, p.catalogItem?.images),
         ownPhotos: p.images.length > 0,
         catalogItem: p.catalogItem ? { slug: p.catalogItem.slug, name: p.catalogItem.name } : null,
@@ -234,6 +236,8 @@ const INCLUDE = {
     shop: { select: SHOP_PUBLIC },
     catalogItem: { select: { slug: true, name: true, images: true } },
     category: { select: { slug: true, name: true } },
+    unitRef: SOLD_SELECT.unitRef,
+    packs: SOLD_SELECT.packs,
 } as const
 
 type SearchCategory = { slug: string; name: string; nameAr: string | null }
@@ -280,7 +284,7 @@ export const getCatalogItem = cache((slug: string) =>
     prisma.catalogItem.findFirst({
         where: { slug, isActive: true, deletedAt: null },
         select: {
-            id: true, slug: true, name: true, nameAr: true, brand: true, unit: true, description: true, images: true,
+            id: true, slug: true, name: true, nameAr: true, brand: true, unit: true, compareUnit: true, description: true, images: true,
             category: { select: { slug: true, name: true, nameAr: true } },
         },
     })

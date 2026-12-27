@@ -6,12 +6,15 @@ import { storefrontT } from "@/lib/i18n/storefront"
 import type { OfferInput, RankedOffer } from "@/lib/catalogue/compare"
 import { storePath } from "@/lib/catalogue/store-query"
 import { formatAmount } from "@/lib/money"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { qtyText, soldBy, unitLabel } from "@/lib/catalogue/units"
+import type { SoldFields } from "@/lib/catalogue/sold"
 import PhotoViewer from "@/components/photos/PhotoViewer"
 import type { Photo } from "@/lib/photos/photos"
-import { photoTexts } from "./StoreProductCard"
+import { photoTexts } from "./photo-bits"
 import { OrderButton, TaxTag } from "./StoreRequest"
 
-type Offer = OfferInput & { id: string; photos: Photo[]; ownPhotos: boolean; shop: { publicShopId: string; name: string; city: string } }
+type Offer = OfferInput & { id: string; sold: SoldFields; photos: Photo[]; ownPhotos: boolean; shop: { publicShopId: string; name: string; city: string } }
 
 export function BigAmount({ value }: { value: number }) {
     const [whole, decimals] = formatAmount(value).split(",")
@@ -26,10 +29,11 @@ export function BigAmount({ value }: { value: number }) {
     )
 }
 
-export default function CompareRow({ row, rank, quantity, located, winner, scale, lang }: {
+export default async function CompareRow({ row, rank, basis, located, winner, scale, lang }: {
     row: RankedOffer<Offer>
     rank: number
-    quantity: number
+    /** The unit shops are compared in when it is not the one sold (kg) */
+    basis: string | null
     /** The buyer chose a governorate, so delivery or the trip is part of the total */
     located: boolean
     winner: boolean
@@ -39,18 +43,25 @@ export default function CompareRow({ row, rank, quantity, located, winner, scale
 }) {
     const t = (key: string, vars?: Record<string, string | number>) => storefrontT(lang, key, vars)
     const { offer, move, status } = row
+    const units = await getUnits()
+    const amount = (n: number) => qtyText(units, n, offer.sold.unit, lang)
+    // Nothing to work out when the shop does not say what its package holds: only the price of one is shown
+    const known = status !== "content"
+    const each = basis !== null && offer.holds !== null ? { amount: offer.priceTtc / offer.holds, unit: unitLabel(units, basis, lang) } : null
     const facts = [
         offer.shop.city,
+        basis !== null && soldBy(units, offer.sold, lang, t),
         offer.distanceKm !== null && t("compare.km", { n: Math.max(1, Math.round(offer.distanceKm)) }),
         move && t(move.by === "delivery" ? "compare.delivered" : "compare.pickup"),
-        status === "ok" && t("compare.stock", { n: offer.stock }),
+        status === "ok" && t("compare.stock", { n: amount(offer.stock) }),
     ].filter(Boolean)
     const problem = {
         ok: "",
         review: t("product.priceCheck"),
         out: t("product.out"),
-        stock: t("compare.onlyStock", { n: offer.stock }),
-        min: t("product.min", { n: offer.minOrderQty }),
+        content: t("compare.cannot"),
+        stock: t("compare.onlyStock", { n: amount(offer.stock) }),
+        min: t("product.min", { n: amount(offer.min) }),
     }[status]
 
     return (
@@ -75,24 +86,27 @@ export default function CompareRow({ row, rank, quantity, located, winner, scale
                 </div>
                 <div className="shrink-0 sm:text-end">
                     <BigAmount value={row.total} />
+                    {!known && <p className="mt-1.5 text-[13.5px] text-muted">{t("product.per", { unit: soldBy(units, offer.sold, lang, t) })}</p>}
                     {row.extra !== null && row.extra > 0 && (
                         <p className="mt-1.5 text-[13.5px] font-semibold text-badge-warn-text">{t("compare.extra", { amount: formatAmount(row.extra) })}</p>
                     )}
                 </div>
             </div>
 
-            <div aria-hidden="true" className="mt-4 flex h-[18px] overflow-hidden rounded-full bg-[#E8E4D8]">
+            {known && <div aria-hidden="true" className="mt-4 flex h-[18px] overflow-hidden rounded-full bg-[#E8E4D8]">
                 <div className="bg-teal" style={{ width: `${(row.goodsTtc / scale) * 100}%` }} />
                 {move && <div className="bg-amber" style={{ width: `${(move.cost / scale) * 100}%` }} />}
-            </div>
+            </div>}
             <div className="mt-3 flex flex-col gap-x-6 gap-y-4 sm:flex-row sm:items-end sm:justify-between">
-                <dl className="flex min-w-0 flex-col gap-1.5 text-[13px] text-muted">
+                {!known && <p className="min-w-0 text-[13px] text-muted">{t("compare.noContent")}</p>}
+                {known && <dl className="flex min-w-0 flex-col gap-1.5 text-[13px] text-muted">
                     <div className="flex flex-wrap items-center gap-2">
                         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-teal" />
-                        <dt>{t("compare.goods", { n: quantity, price: formatAmount(offer.priceTtc) })}</dt>
+                        <dt>{t("compare.goods", { n: amount(row.units), price: formatAmount(offer.priceTtc) })}</dt>
                         <dd className="font-account-mono text-ink" dir="ltr">{formatAmount(row.goodsTtc)}</dd>
                         <dd className="font-account-mono" dir="ltr">({formatAmount(row.goodsHt)} HT)</dd>
                     </div>
+                    {each && <div><dt>{t("unit.price", { amount: formatAmount(each.amount), unit: each.unit })}</dt></div>}
                     {move ? (
                         <div className="flex items-center gap-2">
                             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-amber" />
@@ -102,10 +116,10 @@ export default function CompareRow({ row, rank, quantity, located, winner, scale
                     ) : (
                         located && <div><dt className="font-semibold text-badge-warn-text">{t("compare.tripUnknown")}</dt></div>
                     )}
-                </dl>
+                </dl>}
                 <div className="sm:w-[190px] sm:shrink-0">
                     {status === "ok" ? (
-                        <OrderButton productId={offer.id} quantity={quantity} label={t("compare.order")} main={winner} />
+                        <OrderButton productId={offer.id} quantity={row.units} label={t("compare.order")} main={winner} />
                     ) : (
                         <p className="rounded-full bg-[#EEE9DC] px-4 py-3 text-center text-[14px] font-bold text-muted">{problem}</p>
                     )}

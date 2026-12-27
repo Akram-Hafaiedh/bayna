@@ -6,7 +6,7 @@ import type { Store } from "@/lib/catalogue/store"
 import { whatsappNumber } from "@/lib/catalogue/store-query"
 import { GOVERNORATES } from "@/lib/shared/governorates"
 import { formatAmount } from "@/lib/money"
-import { STORE_WIDTH } from "./StoreFrame"
+import { STORE_WIDTH } from "./width"
 
 function initials(name: string): string {
     const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
