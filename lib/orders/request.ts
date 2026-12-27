@@ -4,7 +4,8 @@ import { timesQty } from "@/lib/pricing/price-rules"
 import type { Sold } from "@/lib/catalogue/units"
 
 export type RequestLine = {
-    productId: string | null
+    /** The product in its shop (ShopListing); null when it is gone */
+    listingId: string | null
     /** The pack chosen, whose price and count this line is about; null = single units */
     pack: { id: string; name: string; size: number } | null
     name: string
@@ -59,7 +60,7 @@ export const feeTo = (shop: RequestShop, governorate: string | null): number | n
 export const lineAmount = (price: number | null, quantity: number): number => Number(timesQty(price ?? 0, quantity))
 
 /** Tells the lines apart: a product can be there as single units and as packs */
-export const lineKey = (productId: string | null, packId: string | null | undefined) => `${productId}:${packId ?? ""}`
+export const lineKey = (listingId: string | null, packId: string | null | undefined) => `${listingId}:${packId ?? ""}`
 
 const round = (n: number) => Math.round(n * 1000) / 1000
 

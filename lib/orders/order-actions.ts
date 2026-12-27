@@ -61,7 +61,7 @@ export async function applyOrderMove(
     let warehouseId = slice.warehouseId
     if (move.stock === "take") {
         const wh = a.warehouseId
-            ? await tx.warehouse.findFirst({ where: { id: a.warehouseId, shopId: slice.shopId, archivedAt: null }, select: { id: true } })
+            ? await tx.warehouse.findFirst({ where: { id: a.warehouseId, shops: { some: { shopId: slice.shopId } }, archivedAt: null }, select: { id: true } })
             : await ensureDefaultWarehouse(tx, slice.shopId)
         if (!wh) throw new StockError("Warehouse not found", 404)
         warehouseId = wh.id

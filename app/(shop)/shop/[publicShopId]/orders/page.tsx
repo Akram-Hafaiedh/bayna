@@ -3,11 +3,11 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { connection } from "next/server"
+import { warehouseChoices } from "@/lib/inventory/warehouses"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
 import type { ShopPermission } from "@/lib/access/catalogue"
-import { prisma } from "@/lib/prisma"
 import { actionsFor, type OrderShopStatusValue } from "@/lib/orders/order-status"
 import { buildOrdersHref, ORDER_PAGE_SIZES, parseOrderFilters, statusesOfTab, type OrderTab } from "@/lib/orders/order-filters"
 import { SHOP_ACTION_PERMISSION } from "@/lib/orders/order-permissions"
@@ -55,11 +55,7 @@ async function OrdersContent({ params, searchParams }: { params: Params; searchP
         listShopOrders(shop.id, filters),
         shopOrderCounts(shop.id),
         selectedId ? getOrderPanel(shop.id, selectedId) : null,
-        prisma.warehouse.findMany({
-            where: { shopId: shop.id, archivedAt: null },
-            orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-            select: { publicWarehouseId: true, name: true, isDefault: true },
-        }),
+        warehouseChoices(shop.id),
     ])
     const all = Object.values(counts).reduce((a, n) => a + n, 0)
 

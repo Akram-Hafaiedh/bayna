@@ -5,6 +5,7 @@ import { Suspense } from "react"
 import Link from "next/link"
 import { connection } from "next/server"
 import { notFound } from "next/navigation"
+import { warehouseChoices } from "@/lib/inventory/warehouses"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
@@ -61,18 +62,14 @@ async function OrderContent({ params }: { params: Params }) {
 
     const keys = Object.values(SHOP_ACTION_PERMISSION)
     const perms = await shopCan(shop.id, [...new Set(keys), "product.stock.edit"] as ShopPermission[])
-    const warehouses = await prisma.warehouse.findMany({
-        where: { shopId: shop.id, archivedAt: null },
-        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-        select: { publicWarehouseId: true, name: true, isDefault: true },
-    })
+    const warehouses = await warehouseChoices(shop.id)
 
     // Stock on hand across the live warehouses, so the person answering can see if the order can be filled
     const productIds = slice.items.map((i) => i.productId).filter((x): x is string => !!x)
     const stockRows = productIds.length
         ? await prisma.stockLevel.groupBy({
               by: ["productId"],
-              where: { productId: { in: productIds }, warehouse: { shopId: shop.id, archivedAt: null } },
+              where: { productId: { in: productIds }, warehouse: { shops: { some: { shopId: shop.id } }, archivedAt: null } },
               _sum: { quantity: true },
           })
         : []

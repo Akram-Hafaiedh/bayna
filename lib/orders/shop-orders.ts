@@ -131,7 +131,7 @@ export async function getOrderPanel(shopId: string, publicOrderShopId: string) {
     const levels = productIds.length
         ? await prisma.stockLevel.groupBy({
               by: ["productId"],
-              where: { productId: { in: productIds }, warehouse: { shopId, archivedAt: null } },
+              where: { productId: { in: productIds }, warehouse: { shops: { some: { shopId } }, archivedAt: null } },
               _sum: { quantity: true },
           })
         : []

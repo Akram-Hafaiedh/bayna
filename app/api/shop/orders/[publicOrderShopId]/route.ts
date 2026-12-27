@@ -100,7 +100,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
         let warehouseId: string | null = null;
         if (typeof body?.warehouseId === "string" && body.warehouseId) {
             const wh = await prisma.warehouse.findFirst({
-                where: { publicWarehouseId: body.warehouseId, shopId: guard.shop.id, archivedAt: null },
+                where: { publicWarehouseId: body.warehouseId, shops: { some: { shopId: guard.shop.id } }, archivedAt: null },
                 select: { id: true },
             });
             if (!wh) return NextResponse.json({ error: "Warehouse not found" }, { status: 404 });
