@@ -6,7 +6,9 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import type { ProductPanelData } from "@/lib/shops/shop-products"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { pricePerContent, soldByEn, unitLabel } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
 import { formatMargin, marginPercent } from "@/lib/products/margin"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 import { useToast } from "@/components/ui/Toast"
@@ -80,10 +82,12 @@ export default function ProductPanel({
     canEditListing: boolean
     stockPerWarehouse: boolean
 }) {
+    const units = useUnits()
+    const each = pricePerContent(units, product, Number(product.priceTtc))
     const pill = product.status === "ACTIVE" && product.stock <= 0
         ? { label: "Out of stock", cls: "bg-[#FCE8E6] text-[#A3231B]" }
         : STATUS_PILL[product.status]
-    const sub = [product.sku, product.category?.name, UNIT_LABELS[product.unit]].filter(Boolean).join(" · ")
+    const sub = [product.sku, product.category?.name, soldByEn(units, product)].filter(Boolean).join(" · ")
     const shown = product.status === "ACTIVE"
     const taxNames = product.taxes.map((t) => t.name)
     const taxLabel = taxNames.length === 0 ? "" : taxNames.join(" + ").length <= 42 ? `, ${taxNames.join(" + ")}` : `, ${taxNames.length} taxes`
@@ -163,6 +167,23 @@ export default function ProductPanel({
                     </span>
                 </div>
             </div>
+            {each && (
+                <p className="text-[13px] text-[#5B6D6B]">
+                    <span className="font-mono text-[#0A2A30]">{num(each.amount)}</span> DT TTC per {unitLabel(units, each.unit)}
+                </p>
+            )}
+            {product.packs.length > 0 && (
+                <table className="w-full border-collapse text-[13.5px]" aria-label="Packs">
+                    <tbody>
+                        {product.packs.map((k) => (
+                            <tr key={k.id} className="h-[34px] border-b border-[#EFEADD] last:border-b-0">
+                                <td className="pr-3 text-[#0A2A30]">{k.name} <span className="text-[#5B6D6B]">· {formatQty(k.size)} × {unitLabel(units, product.unit)}</span></td>
+                                <td className="whitespace-nowrap text-right font-mono font-semibold text-[#0A2A30]">{num(k.priceTtc)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
             {product.taxState === "UNSET" && (
                 <p className="text-[13px] text-[#7A4A00]">
                     Tax is not set — buyers see this product without tax until you choose one on the edit page.
@@ -176,16 +197,16 @@ export default function ProductPanel({
                         <tr key={l.warehouse} className={`h-[34px] ${i === product.levels.length - 1 ? "border-b-0" : "border-b border-[#EFEADD]"}`}>
                             <td className="pr-3 text-[#0A2A30]">{l.warehouse}</td>
                             <td className={`pr-3 text-right font-mono font-semibold ${l.quantity <= 0 ? "text-[#A3231B]" : l.reorderPoint !== null && l.quantity <= l.reorderPoint ? "text-[#7A4A00]" : "text-[#0A2A30]"}`}>
-                                {l.quantity}
+                                {formatQty(l.quantity)}
                             </td>
                             <td className="w-14 text-right font-mono text-[#8A9794]">
-                                {l.reorderPoint !== null ? `min ${l.reorderPoint}` : ""}
+                                {l.reorderPoint !== null ? `min ${formatQty(l.reorderPoint)}` : ""}
                             </td>
                         </tr>
                     ))}
                     <tr className="h-[34px] border-t border-[#DAD4C6]">
                         <td className="pr-3 font-semibold text-[#0A2A30]">Total</td>
-                        <td className="pr-3 text-right font-mono font-bold text-[#0A2A30]">{product.stock}</td>
+                        <td className="pr-3 text-right font-mono font-bold text-[#0A2A30]">{formatQty(product.stock)}</td>
                         <td />
                     </tr>
                 </tbody>

@@ -1,5 +1,5 @@
 // app/api/shop/products/[publicProductId]/clone/route.ts
-// POST make a draft copy of a product: the same name (with "(copy)"), price, unit, category, brand,
+// POST make a draft copy of a product: the same name (with "(copy)"), price, packs, unit, content, category, brand,
 // description, minimum order, images and taxes. Not copied: the SKU (a reference belongs to one product), the
 // stock and its history (the copy starts empty), and the catalogue link (a shop lists a catalogue item once, so
 // the copy is a custom product). Needs product.listing.create, and product.price.edit when it has a price,
@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { limitBlock } from "@/lib/plans/plan-limits"
-import { PricingError, setProductTaxes } from "@/lib/pricing/price-actions"
+import { PricingError, setProductPacks, setProductTaxes } from "@/lib/pricing/price-actions"
 import { recordPriceHistory } from "@/lib/pricing/price-history"
 import { productDto } from "@/lib/products/product-dto"
 import { isPublicId } from "@/lib/shared/public-id"
@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicP
         if (!isPublicId(publicProductId)) return bad("Product not found", 404)
         const source = await prisma.product.findFirst({
             where: { publicProductId: publicProductId, shopId, deletedAt: null },
-            include: { taxes: { select: { taxRateId: true } } },
+            include: { taxes: { select: { taxRateId: true } }, packs: { orderBy: { sortOrder: "asc" } } },
         })
         if (!source) return bad("Product not found", 404)
         if (Number(source.price) > 0 && !guard.can("product.price.edit")) {
@@ -50,6 +50,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicP
                     brand: source.brand,
                     sku: null,
                     unit: source.unit,
+                    contentQty: source.contentQty,
+                    contentUnit: source.contentUnit,
                     price: source.price,
                     priceTtc: source.price, // worked out below when the product carries taxes
                     stock: 0,
@@ -60,6 +62,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicP
                     images: source.images,
                 },
             })
+            if (source.packs.length > 0) {
+                await setProductPacks(tx, { shopId, productId: created.id, packs: source.packs.map((p) => ({ id: null, name: p.name, size: Number(p.size), price: p.price.toString() })) })
+            }
             const taxIds = source.taxes.map((t) => t.taxRateId)
             if (source.taxExempt) {
                 await setProductTaxes(tx, { shopId, productId: created.id, exempt: true })

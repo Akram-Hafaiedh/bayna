@@ -7,6 +7,7 @@
 // below do it themselves.
 import type { Tx } from "@/lib/audit/run"
 import { computePrice, type TaxData, type TaxInput } from "@/lib/pricing/price-rules"
+import type { PackInput } from "@/lib/products/product-input"
 import { recordPriceHistory } from "@/lib/pricing/price-history"
 
 /** A refusal the person can fix. The API turns it into a response with this status. */
@@ -39,7 +40,7 @@ export async function recomputeProducts(tx: Tx, shopId: string, productIds?: str
     const taxes = await activeTaxes(tx, shopId)
     const products = await tx.product.findMany({
         where: { shopId, ...(productIds ? { id: { in: productIds } } : {}) },
-        select: { id: true, price: true, priceTtc: true, taxExempt: true, taxes: { select: { taxRateId: true } } },
+        select: { id: true, price: true, priceTtc: true, taxExempt: true, taxes: { select: { taxRateId: true } }, packs: { select: { id: true, size: true, price: true, priceTtc: true } } },
     })
     let changed = 0
     for (const p of products) {
@@ -50,10 +51,32 @@ export async function recomputeProducts(tx: Tx, shopId: string, productIds?: str
             await tx.product.update({ where: { id: p.id }, data: { priceTtc: next } })
             changed++
         }
+        for (const pack of p.packs) {
+            const ttc = computePrice(pack.price.toString(), applying, Number(pack.size)).total
+            if (ttc !== pack.priceTtc.toFixed(3)) await tx.productPack.update({ where: { id: pack.id }, data: { priceTtc: ttc } })
+        }
     }
     // The price history follows: a row for each product whose price or price with tax now differs from its last row
     await recordPriceHistory(tx, shopId, productIds)
     return changed
+}
+
+/** Make the product's packs exactly these. A pack that stays keeps its row, so carts holding it keep it. */
+export async function setProductPacks(tx: Tx, a: { shopId: string; productId: string; packs: readonly PackInput[] }): Promise<void> {
+    const have = await tx.productPack.findMany({ where: { productId: a.productId }, select: { id: true, publicPackId: true } })
+    const known = new Map(have.map((p) => [p.publicPackId, p.id]))
+    if (a.packs.some((p) => p.id !== null && !known.has(p.id))) throw new PricingError("Pack not found", 404)
+    const kept = a.packs.flatMap((p) => (p.id ? [p.id] : []))
+    if (new Set(kept).size !== kept.length) throw new PricingError("The same pack is listed twice", 400)
+    await tx.productPack.deleteMany({ where: { productId: a.productId, publicPackId: { notIn: kept } } })
+    // Two packs can swap sizes, and a size is unique per product: park the kept ones on sizes nobody uses first
+    for (const [i, id] of kept.entries()) await tx.productPack.update({ where: { publicPackId: id }, data: { size: 9_000_000_000 + i } })
+    for (const [i, p] of a.packs.entries()) {
+        const data = { name: p.name, size: p.size, price: p.price, sortOrder: i }
+        if (p.id) await tx.productPack.update({ where: { publicPackId: p.id }, data })
+        else await tx.productPack.create({ data: { ...data, productId: a.productId } })
+    }
+    await recomputeProducts(tx, a.shopId, [a.productId])
 }
 
 /** Product ids that carry a tax. */

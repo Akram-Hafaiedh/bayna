@@ -13,7 +13,7 @@ type Field = "price" | "costPrice" | "stock"
 type Props = {
     productId: string
     field: Field
-    /** The current value as shown: a price string like "12.500" or a whole number; null = not set */
+    /** The current value as shown: a price string like "12.500" or a quantity; null = not set */
     value: string | number | null
     canEdit: boolean
     /** What to show when not editing */
@@ -67,7 +67,7 @@ export default function InlineEdit({ productId, field, value, canEdit, children,
                 return
             }
             setEditing(false)
-            toast.success(next === null ? `${label.title.replace("Edit ", "")} cleared` : label.done(Number(next).toFixed(isDecimal ? 3 : 0)))
+            toast.success(next === null ? `${label.title.replace("Edit ", "")} cleared` : label.done(isDecimal ? Number(next).toFixed(3) : String(Number(next))))
             router.refresh()
         } catch {
             setError("Something went wrong")
@@ -94,8 +94,8 @@ export default function InlineEdit({ productId, field, value, canEdit, children,
             <input
                 autoFocus
                 type="number"
-                inputMode={isDecimal ? "decimal" : "numeric"}
-                step={isDecimal ? "0.001" : "1"}
+                inputMode="decimal"
+                step="0.001"
                 min={isDecimal ? "0" : "0"}
                 value={draft}
                 disabled={saving}

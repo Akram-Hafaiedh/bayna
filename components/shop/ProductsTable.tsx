@@ -10,7 +10,9 @@ import {
     type ProductFilters,
     type SortKey,
 } from "@/lib/products/product-filters"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { soldByEn } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
 import { formatMargin, marginPercent } from "@/lib/products/margin"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 import { useToast } from "@/components/ui/Toast"
@@ -87,7 +89,7 @@ function StockCell({ p }: { p: ProductRow }) {
     return (
         <span className="inline-flex items-center justify-end gap-2.5">
             <span className="font-mono font-semibold" style={{ color: tone }}>
-                {p.stock}
+                {formatQty(p.stock)}
             </span>
             {point !== null && <span className="font-mono text-[#8A9794]">/ {point}</span>}
             <span className="block h-1.5 w-[60px] rounded-[3px] bg-[#EFEADD]">
@@ -120,6 +122,7 @@ export default function ProductsTable({
     /** Which actions the row menu offers: what the person may do */
     actions: ProductActions
 }) {
+    const units = useUnits()
     const router = useRouter()
     const toast = useToast()
     const [, startTransition] = useTransition()
@@ -300,7 +303,7 @@ export default function ProductsTable({
                                     </td>
                                     <td className={`${TD} font-mono text-[#5B6D6B]`}>{p.sku ?? "—"}</td>
                                     <td className={`${TD} hidden text-[#5B6D6B] lg:table-cell`}>{p.category?.name ?? "—"}</td>
-                                    <td className={`${TD} hidden text-[#5B6D6B] md:table-cell`}>{UNIT_LABELS[p.unit]}</td>
+                                    <td className={`${TD} hidden text-[#5B6D6B] md:table-cell`}>{soldByEn(units, p)}</td>
                                     <td className={`${TD_R} hidden lg:table-cell`}>
                                         <InlineEdit productId={p.id} field="costPrice" value={p.costPrice} canEdit={canEditPrice}>
                                             {p.costPrice === null ? (

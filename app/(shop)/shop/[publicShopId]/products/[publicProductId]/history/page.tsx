@@ -6,9 +6,9 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { listPriceHistory, PRICE_HISTORY_LIMIT } from "@/lib/pricing/price-history"
 import { PRICE_REASON_LABEL, type PriceChange } from "@/lib/pricing/price-history-rules"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitLabel } from "@/lib/catalogue/units"
 import { timeAgo } from "@/lib/shared/time-ago"
-import type { Unit } from "@/app/generated/prisma/enums"
 
 export const metadata: Metadata = { title: "Price history" }
 
@@ -43,7 +43,7 @@ async function Content({ params }: { params: Params }) {
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Price history</h1>
                     <p className="mt-1 text-sm text-zinc-500">
-                        {product.name} <span className="text-zinc-400">/ {UNIT_LABELS[product.unit as Unit]}</span>. Every change of its price before tax, or of its price with tax, in TND.
+                        {product.name} <span className="text-zinc-400">/ {unitLabel(await getUnits(), product.unit)}</span>. Every change of its price before tax, or of its price with tax, in TND.
                     </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-4">

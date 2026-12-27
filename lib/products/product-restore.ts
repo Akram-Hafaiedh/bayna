@@ -4,12 +4,11 @@
 // A trashed product keeps its price and stock. But the shared catalogue may have moved on while it
 // sat there: the item may be archived, or sold by a different unit. In that case we do not bring
 // back a wrong price quietly: the unit is brought in line and the product is flagged for a price check.
-import type { Unit } from "@/app/generated/prisma/enums"
 import { unitChangeReason } from "@/lib/products/price-review"
 
 export type RestoreChanges = {
     categoryId?: string
-    unit?: Unit
+    unit?: string
     needsPriceReview?: true
     priceReviewReason?: string
 }
@@ -17,8 +16,10 @@ export type RestoreChanges = {
 export type RestorePlan = { ok: true; changes: RestoreChanges } | { ok: false; error: string }
 
 export function planRestore(
-    product: { catalogItemId: string | null; unit: Unit },
-    catalog: { isActive: boolean; unit: Unit; categoryId: string } | null
+    product: { catalogItemId: string | null; unit: string },
+    catalog: { isActive: boolean; unit: string; categoryId: string } | null,
+    /** The name of a unit from its code */
+    nameOf: (unit: string) => string
 ): RestorePlan {
     // A custom product depends on nothing else
     if (!product.catalogItemId) return { ok: true, changes: {} }
@@ -31,7 +32,7 @@ export function planRestore(
     if (catalog.unit !== product.unit) {
         changes.unit = catalog.unit
         changes.needsPriceReview = true
-        changes.priceReviewReason = unitChangeReason(product.unit, catalog.unit)
+        changes.priceReviewReason = unitChangeReason(nameOf(product.unit), nameOf(catalog.unit))
     }
     return { ok: true, changes }
 }

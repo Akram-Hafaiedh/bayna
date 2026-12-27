@@ -1,10 +1,15 @@
 "use client"
 
 // Building blocks shared by the product form (create and edit, linked and custom).
-import type { Unit } from "@/app/generated/prisma/enums"
 import type { CategoryTree } from "@/lib/shops/shop-products"
-import { UNIT_OPTIONS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { findUnit, unitDecimals, unitLabel, unitOptions } from "@/lib/catalogue/units"
+import { smallestQty } from "@/lib/shared/quantity"
+import { MAX_PACKS } from "@/lib/products/product-input"
 import { PRODUCT_STATUS_LABEL, SHOP_CHOICES, type ProductStatusValue } from "@/lib/products/product-status"
+
+/** `id` is set for a pack that is already saved; `key` only tells the rows apart */
+export type PackDraft = { key: string; id: string | null; name: string; size: string; price: string }
 
 export type FormValues = {
     name: string
@@ -12,7 +17,11 @@ export type FormValues = {
     description: string
     brand: string
     sku: string
-    unit: Unit
+    unit: string
+    /** What one unit holds, when it is a package; both empty = not stated */
+    contentQty: string
+    contentUnit: string
+    packs: PackDraft[]
     categoryId: string
     price: string
     stock: string
@@ -85,10 +94,14 @@ export function OfferFields({
     /** When set, the stock is kept in several warehouses: the field is read-only and points here (the Inventory page) */
     stockManagedAt?: string
 }) {
+    const units = useUnits()
+    const label = unitLabel(units, form.unit)
+    const step = smallestQty(unitDecimals(units, form.unit))
+    const isPackage = findUnit(units, form.unit)?.kind === "COUNT"
     return (
         <Section title="Your offer" description="What you charge and have in stock.">
             <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Price before tax (TND)" required>
+                <Field label={`Price of one ${label} before tax (TND)`} required>
                     <input
                         required
                         type="number"
@@ -100,11 +113,11 @@ export function OfferFields({
                         className={inputClass}
                     />
                 </Field>
-                <Field label="Stock" hint={stockManagedAt ? "Kept per warehouse. Change it on the Inventory page." : undefined}>
+                <Field label={`Stock (${label})`} hint={stockManagedAt ? "Kept per warehouse. Change it on the Inventory page." : undefined}>
                     <input
                         type="number"
-                        inputMode="numeric"
-                        step="1"
+                        inputMode="decimal"
+                        step={step}
                         min="0"
                         value={form.stock}
                         onChange={(e) => set("stock", e.target.value)}
@@ -115,12 +128,12 @@ export function OfferFields({
                         <a href={stockManagedAt} className="block text-xs text-zinc-600 underline">Manage stock</a>
                     )}
                 </Field>
-                <Field label="Min. order">
+                <Field label={`Min. order (${label})`}>
                     <input
                         type="number"
-                        inputMode="numeric"
-                        step="1"
-                        min="1"
+                        inputMode="decimal"
+                        step={step}
+                        min={step}
                         placeholder="None"
                         value={form.minOrderQty}
                         onChange={(e) => set("minOrderQty", e.target.value)}
@@ -128,6 +141,23 @@ export function OfferFields({
                     />
                 </Field>
             </div>
+            {isPackage && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={`One ${label} contains`} hint="Optional, for example 50 kg. Buyers then see the price per kg. List another size as its own product.">
+                        <input type="number" inputMode="decimal" step="0.001" min="0.001" placeholder="Not stated" value={form.contentQty} onChange={(e) => set("contentQty", e.target.value)} className={inputClass} />
+                    </Field>
+                    <Field label="Unit of the content" required={form.contentQty !== ""}>
+                        <select required={form.contentQty !== ""} value={form.contentUnit} onChange={(e) => set("contentUnit", e.target.value)} className={inputClass}>
+                            <option value="">Choose…</option>
+                            {unitOptions(units, form.contentUnit).filter((u) => u.value !== form.unit).map((u) => (
+                                <option key={u.value} value={u.value}>
+                                    {u.label}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+            )}
             {showSku && (
                 <Field label="Your SKU" hint="Optional. Your own reference for this product.">
                     <input
@@ -155,6 +185,56 @@ export function OfferFields({
     )
 }
 
+/** Bigger lots at their own price (a pallet of 40 bags). They draw on the same stock. */
+export function PacksField({ form, set, canEdit }: { form: FormValues; set: SetField; canEdit: boolean }) {
+    const units = useUnits()
+    const label = unitLabel(units, form.unit)
+    const step = smallestQty(unitDecimals(units, form.unit))
+    const change = (key: string, patch: Partial<PackDraft>) => set("packs", form.packs.map((p) => (p.key === key ? { ...p, ...patch } : p)))
+    if (!canEdit && form.packs.length === 0) return null
+    return (
+        <Section title="Packs" description="Optional. A bigger lot at its own price, like a pallet of 40. It uses the same stock.">
+            {form.packs.map((p) => {
+                const saving = Number(form.price) > 0 && Number(p.size) > 0 && Number(p.price) > 0 ? Math.round((1 - Number(p.price) / (Number(p.size) * Number(form.price))) * 100) : null
+                return (
+                    <div key={p.key} className="space-y-1.5">
+                        <div className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                            <Field label="Name" required>
+                                <input required maxLength={40} placeholder="Pallet" disabled={!canEdit} value={p.name} onChange={(e) => change(p.key, { name: e.target.value })} className={inputClass} />
+                            </Field>
+                            <Field label={`Contains (${label})`} required>
+                                <input required type="number" inputMode="decimal" step={step} min={step} disabled={!canEdit} value={p.size} onChange={(e) => change(p.key, { size: e.target.value })} className={inputClass} />
+                            </Field>
+                            <Field label="Price before tax (TND)" required>
+                                <input required type="number" inputMode="decimal" step="0.001" min="0.001" disabled={!canEdit} value={p.price} onChange={(e) => change(p.key, { price: e.target.value })} className={inputClass} />
+                            </Field>
+                            {canEdit && (
+                                <button type="button" aria-label={`Remove ${p.name || "pack"}`} onClick={() => set("packs", form.packs.filter((x) => x.key !== p.key))} className="h-11 px-2 text-sm text-zinc-500 hover:text-red-600">
+                                    Remove
+                                </button>
+                            )}
+                        </div>
+                        {saving !== null && saving !== 0 && (
+                            <p className={`text-xs ${saving > 0 ? "text-zinc-500" : "text-amber-700"}`}>
+                                {saving > 0 ? `${saving}% cheaper than buying them one by one` : `${-saving}% dearer than buying them one by one`}
+                            </p>
+                        )}
+                    </div>
+                )
+            })}
+            {canEdit && form.packs.length < MAX_PACKS && (
+                <button
+                    type="button"
+                    onClick={() => set("packs", [...form.packs, { key: crypto.randomUUID(), id: null, name: "", size: "", price: "" }])}
+                    className="h-10 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 hover:border-zinc-300"
+                >
+                    Add a pack
+                </button>
+            )}
+        </Section>
+    )
+}
+
 /** Identity and classification of a custom product (catalogue products inherit these). */
 export function CustomFields({
     form,
@@ -165,6 +245,7 @@ export function CustomFields({
     set: SetField
     categories: CategoryTree[]
 }) {
+    const units = useUnits()
     return (
         <>
             <Section title="Product">
@@ -232,10 +313,10 @@ export function CustomFields({
                     <Field label="Sold by">
                         <select
                             value={form.unit}
-                            onChange={(e) => set("unit", e.target.value as Unit)}
+                            onChange={(e) => set("unit", e.target.value)}
                             className={inputClass}
                         >
-                            {UNIT_OPTIONS.map((u) => (
+                            {unitOptions(units, form.unit).map((u) => (
                                 <option key={u.value} value={u.value}>
                                     {u.label}
                                 </option>

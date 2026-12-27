@@ -5,7 +5,9 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
 import { listTrash, TRASH_LIMIT } from "@/lib/shops/shop-products"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitLabel } from "@/lib/catalogue/units"
 import { timeAgo } from "@/lib/shared/time-ago"
 import RestoreButton from "@/components/shop/RestoreButton"
 
@@ -46,8 +48,9 @@ async function TrashContent({ params }: { params: Promise<{ publicShopId: string
         return <p className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">Shop not found.</p>
     }
 
-    const [{ items, total }, perms] = await Promise.all([
+    const [{ items, total }, units, perms] = await Promise.all([
         listTrash(shop.id),
+        getUnits(),
         shopCan(shop.id, ["product.listing.restore"] as const),
     ])
     const canRestore = perms["product.listing.restore"]
@@ -95,8 +98,8 @@ async function TrashContent({ params }: { params: Promise<{ publicShopId: string
                                     </p>
                                 </td>
                                 <td className="hidden px-4 py-3 text-zinc-700 md:table-cell">
-                                    {Number(p.price).toFixed(3)} TND <span className="text-zinc-400">/ {UNIT_LABELS[p.unit]}</span>
-                                    <p className="text-xs text-zinc-400">Stock {p.stock}</p>
+                                    {Number(p.price).toFixed(3)} TND <span className="text-zinc-400">/ {unitLabel(units, p.unit)}</span>
+                                    <p className="text-xs text-zinc-400">Stock {formatQty(p.stock)}</p>
                                 </td>
                                 <td className="hidden px-4 py-3 text-zinc-600 sm:table-cell">
                                     {timeAgo(p.deletedAt)}

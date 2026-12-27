@@ -66,13 +66,36 @@ export type PriceResult = { base: string; lines: PriceLine[]; taxTotal: string; 
 /** Round half up: numerator / denominator, both positive. */
 const divRound = (n: bigint, d: bigint) => (n + d / BigInt(2)) / d
 
+/** A price times a quantity with up to 3 decimals, rounded half up to the millime. */
+export function timesQty(amount: string | number, quantity: number): string {
+    const m = toMillimes(typeof amount === "number" ? amount.toFixed(3) : amount)
+    if (m === null) throw new Error(`timesQty: bad amount ${String(amount)}`)
+    return fromMillimes(divRound(m * BigInt(Math.round(quantity * 1000)), BigInt(1000)))
+}
+
 /**
- * The price with tax. `taxes` must already be in the order they apply (the shop's sort order) and contain only
+ * One order line: what the buyer saw (price with tax × quantity) is what is charged. The tax is the difference with
+ * the amount before tax, and the tax rows are made to add up to it, whatever a decimal quantity rounds to.
+ */
+export function priceOrderLine(price: PriceResult, quantity: number): { subtotalHt: string; taxTotal: string; totalTtc: string; taxAmounts: string[] } {
+    const m = (v: string) => toMillimes(v) as bigint
+    const subtotal = m(timesQty(price.base, quantity))
+    const total = m(timesQty(price.total, quantity))
+    const amounts = price.lines.map((l) => m(timesQty(l.amount, quantity)))
+    if (amounts.length > 0) {
+        const largest = amounts.reduce((best, a, i) => (a > amounts[best] ? i : best), 0)
+        amounts[largest] += total - subtotal - amounts.reduce((s, a) => s + a, BigInt(0))
+    }
+    return { subtotalHt: fromMillimes(subtotal), taxTotal: fromMillimes(total - subtotal), totalTtc: fromMillimes(total), taxAmounts: amounts.map(fromMillimes) }
+}
+
+/**
+ * The price with tax. A fixed tax is per unit, so a pack of `size` units carries it `size` times. `taxes` must already be in the order they apply (the shop's sort order) and contain only
  * the taxes that count (active ones). A tax with an unreadable value is a programming error, not a price.
  *   base 100.000, 1% on the base, 19% on the running total, 0.500 fixed
  *   -> 1.000, 19.190, 0.500 -> total 120.690
  */
-export function computePrice(base: string | number, taxes: readonly TaxInput[]): PriceResult {
+export function computePrice(base: string | number, taxes: readonly TaxInput[], size = 1): PriceResult {
     const baseM = toMillimes(base)
     if (baseM === null) throw new Error(`computePrice: bad base price ${String(base)}`)
     let running = baseM
@@ -83,7 +106,7 @@ export function computePrice(base: string | number, taxes: readonly TaxInput[]):
         if (t.kind === "FIXED") {
             const m = toMillimes(t.value)
             if (m === null) throw new Error(`computePrice: bad fixed amount ${String(t.value)} for ${t.name}`)
-            amount = m
+            amount = divRound(m * BigInt(Math.round(size * 1000)), BigInt(1000))
         } else {
             const p = toTenThousandths(t.value)
             if (p === null) throw new Error(`computePrice: bad percentage ${String(t.value)} for ${t.name}`)

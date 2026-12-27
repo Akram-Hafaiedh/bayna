@@ -1,7 +1,6 @@
 // lib/products/product-filters.ts
 // Pure (no database) helpers for the shop product list: filter types,
 // URL parsing and URL building. Safe to import from server AND client components.
-import { Unit } from "@/app/generated/prisma/enums"
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const
 export const DEFAULT_PAGE_SIZE = 25
@@ -24,7 +23,8 @@ export type ProductFilters = {
     linked: LinkedFilter
     review: ReviewFilter
     tax: TaxFilter
-    unit: Unit | null
+    /** A unit's code (table Unit) */
+    unit: string | null
     sort: SortKey
     dir: "asc" | "desc"
     page: number
@@ -69,7 +69,7 @@ export function parseProductFilters(raw: RawParams): ProductFilters {
         linked: oneOf(pick(raw, "linked"), ["all", "yes", "no"] as const, "all"),
         review: oneOf(pick(raw, "review"), ["all", "yes"] as const, "all"),
         tax: oneOf(pick(raw, "tax"), ["all", "unset"] as const, "all"),
-        unit: unit && (Object.values(Unit) as string[]).includes(unit) ? (unit as Unit) : null,
+        unit: unit && /^[A-Z_]{1,40}$/.test(unit) ? unit : null,
         sort,
         dir: oneOf(pick(raw, "dir"), ["asc", "desc"] as const, defaultDir(sort)),
         page: toPositiveInt(pick(raw, "page"), 1),

@@ -1,7 +1,8 @@
 // app/api/shop/products/route.ts
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { Unit } from "@/app/generated/prisma/enums"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { parseContent, parseUnit, unitDecimals } from "@/lib/catalogue/units"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { parsePhotos, shopFolder } from "@/lib/photos/photo-rules"
@@ -9,7 +10,7 @@ import { listProducts } from "@/lib/shops/shop-products"
 import { SHOP_CHOICES } from "@/lib/products/product-status"
 import { limitBlock } from "@/lib/plans/plan-limits"
 import { openingStock, StockError } from "@/lib/inventory/stock-actions"
-import { PricingError, setProductTaxes } from "@/lib/pricing/price-actions"
+import { PricingError, setProductPacks, setProductTaxes } from "@/lib/pricing/price-actions"
 import { recordPriceHistory } from "@/lib/pricing/price-history"
 import { parseTaxChoice } from "@/lib/pricing/price-rules"
 import { resolveTaxIds } from "@/lib/pricing/taxes"
@@ -19,8 +20,8 @@ import {
     parseMinOrderQty,
     parsePrice,
     parseStock,
+    parsePacks,
     parseText,
-    parseUnit,
 } from "@/lib/products/product-input"
 
 const bad = (error: string, status = 400, extra?: Record<string, unknown>) =>
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
 
         // Optional link to the shared catalogue. A linked product inherits the
         // catalogue unit and category so prices stay comparable across shops.
-        let catalog: { id: string; name: string; brand: string | null; unit: Unit; categoryId: string } | null = null
+        let catalog: { id: string; name: string; brand: string | null; unit: string; categoryId: string } | null = null
         if (body.catalogItemId) {
             catalog = await prisma.catalogItem.findFirst({
                 where: { id: String(body.catalogItemId), isActive: true },
@@ -80,14 +81,29 @@ export async function POST(req: Request) {
             })
             if (!catalog) return bad("Catalogue item not found")
 
+        }
+
+        // The unit first: it says how many decimals a quantity may have and whether the product is a package
+        const units = await getUnits()
+        const chosenUnit = catalog ? null : body.unit === undefined || body.unit === "" ? null : parseUnit(body.unit, units)
+        if (chosenUnit && !chosenUnit.ok) return bad(chosenUnit.error)
+        const unit = catalog?.unit ?? (chosenUnit?.ok ? chosenUnit.value : "PIECE")
+        const decimals = unitDecimals(units, unit)
+        const content = parseContent(body.contentQty, body.contentUnit, unit, units)
+        if (!content.ok) return bad(content.error)
+        const packs = parsePacks(body.packs ?? [], decimals)
+        if (!packs.ok) return bad(packs.error)
+        if (packs.value.length > 0 && !guard.can("product.price.edit")) return bad("You do not have permission to set prices", 403)
+
+        if (catalog) {
             const existing = await prisma.product.findFirst({
-                where: { shopId, catalogItemId: catalog.id },
+                where: { shopId, catalogItemId: catalog.id, ...content.value },
                 select: { publicProductId: true, deletedAt: true },
             })
             if (existing && !existing.deletedAt) {
-                return bad("You already list this catalogue item", 409, { productId: existing.publicProductId })
+                return bad(`You already list this catalogue item${content.value.contentQty === null ? "" : " with this content"}`, 409, { productId: existing.publicProductId })
             }
-            // A shop lists a catalogue item at most once, so a removed listing blocks a new one.
+            // A shop lists a catalogue item once per content, so a removed listing blocks a new one.
             // It is restored from the Trash, never silently brought back by adding it again.
             if (existing) {
                 return bad("You removed this item earlier. Restore it from your Trash instead of adding it again.", 409, {
@@ -115,8 +131,8 @@ export async function POST(req: Request) {
             if (!resolved) return bad("Tax not found", 404)
             taxIds = resolved
         }
-        const stock = parseStock(body.stock)
-        const minOrderQty = parseMinOrderQty(body.minOrderQty)
+        const stock = parseStock(body.stock, decimals)
+        const minOrderQty = parseMinOrderQty(body.minOrderQty, decimals)
         for (const r of [name, nameAr, description, brand, sku, price, stock, minOrderQty]) {
             if (!r.ok) return bad(r.error)
         }
@@ -124,16 +140,10 @@ export async function POST(req: Request) {
         const finalName = (name.ok && name.value) || catalog?.name
         if (!finalName) return bad("Product name is required")
 
-        let unit: Unit
         let categoryId: string | null
         if (catalog) {
-            unit = catalog.unit
             categoryId = catalog.categoryId
         } else {
-            const u = body.unit === undefined || body.unit === "" ? null : parseUnit(body.unit)
-            if (u && !u.ok) return bad(u.error)
-            unit = u && u.ok ? u.value : Unit.PIECE
-
             categoryId = body.categoryId ? String(body.categoryId) : null
             if (categoryId) {
                 const exists = await prisma.category.findUnique({
@@ -196,6 +206,7 @@ export async function POST(req: Request) {
                     brand: (brand.ok && brand.value) || catalog?.brand || null,
                     sku: sku.ok ? sku.value : null,
                     unit,
+                    ...content.value,
                     price: price.ok ? price.value : "0.000",
                     // No taxes yet, so the price with tax is the price; setProductTaxes below works it out
                     priceTtc: price.ok ? price.value : "0.000",
@@ -228,6 +239,7 @@ export async function POST(req: Request) {
                 await setProductTaxes(tx, { shopId, productId: created.id, taxIds, exempt: taxChoice.value.taxExempt })
                 touched = true
             }
+            if (packs.value.length > 0) await setProductPacks(tx, { shopId, productId: created.id, packs: packs.value.map((p) => ({ ...p, id: null })) })
             // The first price, with the price with tax the taxes above give it: one row, not an untaxed one then a taxed one
             await recordPriceHistory(tx, shopId, [created.id])
             if (stock.ok && stock.value > 0) {
@@ -241,7 +253,7 @@ export async function POST(req: Request) {
     } catch (error) {
         if (error instanceof StockError) return bad(error.message, error.status)
         if (error instanceof PricingError) return bad(error.message, error.status)
-        // Unique (shopId, catalogItemId) hit by a concurrent request
+        // Unique (shop, catalogue item, content) hit by a concurrent request
         if ((error as { code?: string })?.code === "P2002") {
             return bad("You already list this catalogue item", 409)
         }

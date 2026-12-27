@@ -7,7 +7,8 @@ import {
     hasActiveFilters,
     type ProductFilters,
 } from "@/lib/products/product-filters"
-import { UNIT_OPTIONS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { unitOptions } from "@/lib/catalogue/units"
 import type { CategoryOption } from "@/lib/shops/shop-products"
 
 // The filter row of the products board: one search box and chip selects.
@@ -23,6 +24,7 @@ export default function ProductsToolbar({
     filters: ProductFilters
     categories: CategoryOption[]
 }) {
+    const units = useUnits()
     const router = useRouter()
     const [isPending, startTransition] = useTransition()
 
@@ -137,7 +139,7 @@ export default function ProductsToolbar({
                 className={selectClass}
             >
                 <option value="">Unit · Any</option>
-                {UNIT_OPTIONS.map((u) => (
+                {unitOptions(units, filters.unit ?? undefined).map((u) => (
                     <option key={u.value} value={u.value}>
                         {u.label}
                     </option>

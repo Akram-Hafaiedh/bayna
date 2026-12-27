@@ -2,6 +2,8 @@ import { Suspense } from "react"
 import WorkspaceBar from "@/components/shell/WorkspaceBar"
 import BackofficeSidebar from "@/components/shell/BackofficeSidebar"
 import AppShell from "@/components/shell/AppShell"
+import { UnitsProvider } from "@/components/units/UnitsProvider"
+import { getUnits } from "@/lib/catalogue/unit-store"
 import WorkspaceSwitcherLoader from "@/components/backoffice/WorkspaceSwitcherLoader"
 import { backofficeGroups, type BusinessNavPerm } from "@/lib/backoffice/sidebar-nav"
 import { requireShopPage } from "@/lib/shops/shop-auth"
@@ -101,6 +103,7 @@ async function ShopShell({ params, children }: { params: Params; children: React
     const navItems = groups.flatMap((g) => g.items).flatMap((i) => (i.path ? [{ href: i.path, label: i.label, exact: i.exact }] : []))
 
     return (
+        <UnitsProvider units={await getUnits()}>
         <AppShell
             sidebar={
                 <BackofficeSidebar
@@ -129,5 +132,6 @@ async function ShopShell({ params, children }: { params: Params; children: React
         >
             {children}
         </AppShell>
+        </UnitsProvider>
     )
 }

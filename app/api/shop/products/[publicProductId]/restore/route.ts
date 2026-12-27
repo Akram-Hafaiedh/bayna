@@ -2,6 +2,8 @@
 // POST: bring a product back from the trash.
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitName } from "@/lib/catalogue/units"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import { isPublicId } from "@/lib/shared/public-id"
@@ -32,7 +34,8 @@ export async function POST(
         })
         if (!product) return bad("This product is not in your trash", 404)
 
-        const plan = planRestore(product, product.catalogItem)
+        const units = await getUnits()
+        const plan = planRestore(product, product.catalogItem, (code) => unitName(units, code))
         if (!plan.ok) return bad(plan.error, 409)
 
         await withAudit(guard.actor, (tx) =>

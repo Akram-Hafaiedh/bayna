@@ -2,19 +2,22 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
+import { findUnit, parseContent, parseUnit } from "@/lib/catalogue/units"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { toQty, toQtyOrNull } from "@/lib/shared/quantity"
 import { requireShop } from "@/lib/access/guard"
 import { withAudit } from "@/lib/audit/run"
 import type { ShopPermission } from "@/lib/access/catalogue"
 import { priceEffect } from "@/lib/products/price-review"
 import { setTotalStock, StockError } from "@/lib/inventory/stock-actions"
-import { PricingError, recomputeProducts, setProductTaxes } from "@/lib/pricing/price-actions"
+import { PricingError, recomputeProducts, setProductPacks, setProductTaxes } from "@/lib/pricing/price-actions"
 import { parseTaxChoice } from "@/lib/pricing/price-rules"
 import {
     parseMinOrderQty,
     parsePrice,
     parseStock,
+    parsePacks,
     parseText,
-    parseUnit,
 } from "@/lib/products/product-input"
 import { isProductStatus, shopMayChange } from "@/lib/products/product-status"
 import { deleteUnused } from "@/lib/photos/photos"
@@ -35,6 +38,7 @@ async function getOwnedProduct(publicProductId: string, key: ShopPermission, req
         include: {
             category: { select: { id: true, name: true } },
             shop: { select: { publicShopId: true } },
+            packs: { orderBy: { sortOrder: "asc" } },
             catalogItem: { select: { id: true, name: true, slug: true } },
         },
     })
@@ -51,8 +55,9 @@ export async function GET(
         const { publicProductId } = await params
         const result = await getOwnedProduct(publicProductId, "product.listing.view", req)
         if (!result.ok) return bad(result.error, result.status)
-        const { shop: _shop, ...product } = result.product
+        const { shop: _shop, packs: _packs, ...product } = result.product
         void _shop
+        void _packs
         return NextResponse.json({ product: productDto(product) })
     } catch (error) {
         console.error("Get product error:", error)
@@ -75,6 +80,31 @@ export async function PATCH(
         const data: Prisma.ProductUncheckedUpdateInput = {}
         // Stock is not a plain column: it is the total of the warehouses, changed through the ledger (lib/inventory)
         let newStock: number | undefined
+
+        // The unit first: quantities below follow it. Linked products take it from the catalogue.
+        const units = await getUnits()
+        let unit = current.unit
+        if (body.unit !== undefined) {
+            const r = parseUnit(body.unit, units, current.unit)
+            if (!r.ok) return bad(r.error)
+            if (isLinked && r.value !== current.unit) {
+                return bad("The unit is defined by the catalogue item")
+            }
+            data.unit = unit = r.value
+        }
+        const soldIn = findUnit(units, unit)
+        const decimals = soldIn?.decimals ?? 0
+        if (body.contentQty !== undefined) {
+            const r = parseContent(body.contentQty, body.contentUnit, unit, units)
+            if (!r.ok) return bad(r.error)
+            data.contentQty = r.value.contentQty
+            data.contentUnit = r.value.contentUnit
+        } else if (soldIn?.kind !== "COUNT") {
+            data.contentQty = null // a ton holds nothing but itself
+            data.contentUnit = null
+        }
+        const packs = body.packs === undefined ? null : parsePacks(body.packs, decimals)
+        if (packs && !packs.ok) return bad(packs.error)
 
         if (body.name !== undefined) {
             const r = parseText(body.name, "Name", 200)
@@ -117,12 +147,12 @@ export async function PATCH(
             }
         }
         if (body.stock !== undefined) {
-            const r = parseStock(body.stock)
+            const r = parseStock(body.stock, decimals)
             if (!r.ok) return bad(r.error)
             newStock = r.value
         }
         if (body.minOrderQty !== undefined) {
-            const r = parseMinOrderQty(body.minOrderQty)
+            const r = parseMinOrderQty(body.minOrderQty, decimals)
             if (!r.ok) return bad(r.error)
             data.minOrderQty = r.value
         }
@@ -140,15 +170,7 @@ export async function PATCH(
             data.images = photos.value
         }
 
-        // Unit and category come from the catalogue for linked products
-        if (body.unit !== undefined) {
-            const r = parseUnit(body.unit)
-            if (!r.ok) return bad(r.error)
-            if (isLinked && r.value !== current.unit) {
-                return bad("The unit is defined by the catalogue item")
-            }
-            data.unit = r.value
-        }
+        // The category comes from the catalogue for linked products
         if (body.categoryId !== undefined) {
             const categoryId = body.categoryId ? String(body.categoryId) : null
             if (isLinked && categoryId !== current.categoryId) {
@@ -190,8 +212,16 @@ export async function PATCH(
         if (data.costPrice !== undefined && Number(data.costPrice ?? -1) !== Number(current.costPrice ?? -1) && !result.guard.can("product.price.edit")) {
             return bad("You do not have permission to change prices", 403)
         }
-        if (newStock !== undefined && newStock !== current.stock && !result.guard.can("product.stock.edit")) {
+        if (newStock !== undefined && newStock !== toQty(current.stock) && !result.guard.can("product.stock.edit")) {
             return bad("You do not have permission to change stock", 403)
+        }
+
+        const packsChanged =
+            packs?.ok === true &&
+            JSON.stringify(packs.value.map((p) => [p.id, p.name, p.size, Number(p.price)])) !==
+                JSON.stringify(current.packs.map((p) => [p.publicPackId, p.name, toQtyOrNull(p.size), Number(p.price)]))
+        if (packsChanged && !result.guard.can("product.price.edit")) {
+            return bad("You do not have permission to change prices", 403)
         }
 
         // Saving a different price, or choosing "keep this price", confirms the price: it stamps the
@@ -223,7 +253,11 @@ export async function PATCH(
                 await setProductTaxes(tx, { shopId: current.shopId, productId: current.id, taxIds: wanted, exempt: taxChoice.value.taxExempt })
                 touched = true
             }
-            if (newStock !== undefined && newStock !== current.stock) {
+            if (packs?.ok && packsChanged) {
+                await setProductPacks(tx, { shopId: current.shopId, productId: current.id, packs: packs.value })
+                touched = true
+            }
+            if (newStock !== undefined && newStock !== toQty(current.stock)) {
                 await setTotalStock(tx, { shopId: current.shopId, productId: current.id, target: newStock })
                 touched = true
             }
@@ -234,6 +268,8 @@ export async function PATCH(
     } catch (error) {
         if (error instanceof StockError) return bad(error.message, error.status)
         if (error instanceof PricingError) return bad(error.message, error.status)
+        // Unique (shop, catalogue item, content): the same item with this content is already listed
+        if ((error as { code?: string })?.code === "P2002") return bad("You already list this catalogue item with this content", 409)
         console.error("Update product error:", error)
         return bad("Something went wrong", 500)
     }

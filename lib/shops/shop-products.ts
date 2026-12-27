@@ -2,13 +2,14 @@
 // Server-side querying for the shop's product list: search, filters, sort, pagination.
 // Used by the API route today and by the products page (Server Component) next.
 import type { Prisma } from "@/app/generated/prisma/client"
-import type { ProductStatus, SuggestionStatus, Unit } from "@/app/generated/prisma/enums"
+import type { ProductStatus, SuggestionStatus } from "@/app/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 import { taxState, type TaxState } from "@/lib/pricing/price-rules"
 import type { ProductFilters } from "@/lib/products/product-filters"
 import { lowStockProductIds } from "@/lib/inventory/inventory-view"
 import { editablePhotos, mainPhoto } from "@/lib/photos/photos"
 import { isPublicId } from "@/lib/shared/public-id"
+import { toQty, toQtyOrNull } from "@/lib/shared/quantity"
 
 /** JSON-safe row (Decimal -> string, Date -> ISO) so it can cross into client components. */
 export type ProductRow = {
@@ -17,7 +18,9 @@ export type ProductRow = {
     nameAr: string | null
     brand: string | null
     sku: string | null
-    unit: Unit
+    unit: string
+    contentQty: number | null
+    contentUnit: string | null
     price: string
     /** The price with tax: what a buyer sees */
     priceTtc: string
@@ -63,6 +66,8 @@ const rowSelect = {
     brand: true,
     sku: true,
     unit: true,
+    contentQty: true,
+    contentUnit: true,
     price: true,
     priceTtc: true,
     costPrice: true,
@@ -88,13 +93,16 @@ function toRow(p: RowRecord, low: ReadonlySet<string>): ProductRow {
     const { stockLevels, taxes, taxExempt, publicProductId, images, catalogItem, ...rest } = p
     return {
         ...rest,
+        stock: toQty(p.stock),
+        minOrderQty: toQtyOrNull(p.minOrderQty),
+        contentQty: toQtyOrNull(p.contentQty),
         photo: mainPhoto(images, catalogItem?.images),
         id: publicProductId, // the database id stays on the server
         priceTtc: p.priceTtc.toString(),
         taxState: taxState({ taxExempt, activeTaxCount: taxes.length }),
         low: low.has(p.id),
-        warehouses: stockLevels.filter((l) => l.quantity > 0).map((l) => ({ name: l.warehouse.name, quantity: l.quantity })),
-        reorderPoint: stockLevels.reduce<number | null>((max, l) => (l.reorderPoint !== null && (max === null || l.reorderPoint > max) ? l.reorderPoint : max), null),
+        warehouses: stockLevels.map((l) => ({ name: l.warehouse.name, quantity: toQty(l.quantity) })).filter((l) => l.quantity > 0),
+        reorderPoint: stockLevels.reduce<number | null>((max, l) => (l.reorderPoint === null ? max : Math.max(max ?? 0, toQty(l.reorderPoint))), null),
         price: p.price.toString(),
         costPrice: p.costPrice === null ? null : p.costPrice.toString(),
         updatedAt: p.updatedAt.toISOString(),
@@ -218,7 +226,7 @@ export type TrashRow = {
     name: string
     brand: string | null
     sku: string | null
-    unit: Unit
+    unit: string
     price: string
     stock: number
     catalogItemId: string | null
@@ -269,7 +277,7 @@ export async function listTrash(shopId: string): Promise<{ items: TrashRow[]; to
             sku: r.sku,
             unit: r.unit,
             price: r.price.toString(),
-            stock: r.stock,
+            stock: toQty(r.stock),
             catalogItemId: r.catalogItemId,
             deletedAt: (r.deletedAt as Date).toISOString(),
             deletedByName: r.deletedById ? names.get(r.deletedById) ?? null : null,
@@ -336,6 +344,17 @@ export async function getCategoryTree(): Promise<CategoryTree[]> {
     return [...roots.values()]
 }
 
+/** A bigger lot at its own price: a pallet of 40 bags */
+export type ProductPackRow = { id: string; name: string; size: number; price: string; priceTtc: string }
+
+const PACKS = {
+    orderBy: { sortOrder: "asc" },
+    select: { publicPackId: true, name: true, size: true, price: true, priceTtc: true },
+} satisfies Prisma.Product$packsArgs
+
+const packRows = (packs: Prisma.ProductPackGetPayload<Pick<typeof PACKS, "select">>[]): ProductPackRow[] =>
+    packs.map((k) => ({ id: k.publicPackId, name: k.name, size: toQty(k.size), price: k.price.toString(), priceTtc: k.priceTtc.toString() }))
+
 export type ProductDetail = {
     id: string
     name: string
@@ -343,7 +362,7 @@ export type ProductDetail = {
     description: string | null
     brand: string | null
     sku: string | null
-    unit: Unit
+    unit: string
     categoryId: string | null
     price: string
     priceTtc: string
@@ -354,6 +373,10 @@ export type ProductDetail = {
     taxIds: string[]
     stock: number
     minOrderQty: number | null
+    /** What one unit holds, when it is a package (a bag of 50 KILOGRAM) */
+    contentQty: number | null
+    contentUnit: string | null
+    packs: ProductPackRow[]
     status: ProductStatus
     priceUpdatedAt: string | null
     needsPriceReview: boolean
@@ -388,6 +411,9 @@ export async function getShopProduct(
             taxes: { select: { taxRate: { select: { publicTaxId: true } } } },
             stock: true,
             minOrderQty: true,
+            contentQty: true,
+            contentUnit: true,
+            packs: PACKS,
             status: true,
             priceUpdatedAt: true,
             needsPriceReview: true,
@@ -399,7 +425,7 @@ export async function getShopProduct(
     })
     if (!p) return null
     const { taxes, images, publicProductId: id, ...rest } = p
-    return { ...rest, id, photos: editablePhotos(images), taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), costPrice: p.costPrice === null ? null : p.costPrice.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
+    return { ...rest, id, stock: toQty(p.stock), minOrderQty: toQtyOrNull(p.minOrderQty), contentQty: toQtyOrNull(p.contentQty), packs: packRows(p.packs), photos: editablePhotos(images), taxIds: taxes.map((t) => t.taxRate.publicTaxId), price: p.price.toString(), priceTtc: p.priceTtc.toString(), costPrice: p.costPrice === null ? null : p.costPrice.toString(), priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null }
 }
 
 // ---------------------------------------------------------------------------
@@ -412,7 +438,7 @@ export type ProductPanelData = {
     nameAr: string | null
     brand: string | null
     sku: string | null
-    unit: Unit
+    unit: string
     category: { id: string; name: string } | null
     catalogItem: { name: string } | null
     price: string
@@ -424,6 +450,9 @@ export type ProductPanelData = {
     status: ProductStatus
     needsPriceReview: boolean
     priceReviewReason: string | null
+    contentQty: number | null
+    contentUnit: string | null
+    packs: ProductPackRow[]
     /** Active taxes on the product, by name ("TVA 19%") */
     taxes: { name: string }[]
     /** When the price was last set or confirmed; null for products from before this was tracked */
@@ -454,6 +483,9 @@ export async function getProductPanel(shopId: string, publicProductId: string): 
             taxes: { where: { taxRate: { isActive: true } }, select: { taxRate: { select: { name: true } } } },
             costPrice: true,
             stock: true,
+            contentQty: true,
+            contentUnit: true,
+            packs: PACKS,
             status: true,
             needsPriceReview: true,
             priceReviewReason: true,
@@ -480,6 +512,9 @@ export async function getProductPanel(shopId: string, publicProductId: string): 
     return {
         ...rest,
         id,
+        stock: toQty(p.stock),
+        contentQty: toQtyOrNull(p.contentQty),
+        packs: packRows(p.packs),
         catalogItem: catalogItem && { name: catalogItem.name },
         photo: mainPhoto(images, catalogItem?.images),
         ownPhotos: images.length,
@@ -491,7 +526,7 @@ export async function getProductPanel(shopId: string, publicProductId: string): 
         priceUpdatedAt: p.priceUpdatedAt ? p.priceUpdatedAt.toISOString() : null,
         levels: warehouses.map((w) => {
             const l = byWarehouse.get(w.publicWarehouseId)
-            return { warehouse: w.name, quantity: l?.quantity ?? 0, reorderPoint: l?.reorderPoint ?? null }
+            return { warehouse: w.name, quantity: toQty(l?.quantity), reorderPoint: toQtyOrNull(l?.reorderPoint) }
         }),
     }
 }

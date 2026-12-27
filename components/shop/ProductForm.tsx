@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useToast } from "@/components/ui/Toast"
 import type { CategoryTree, ProductDetail } from "@/lib/shops/shop-products"
-import { UNIT_NAMES } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { findUnit, unitName } from "@/lib/catalogue/units"
 import CatalogPicker, { type CatalogResult } from "./CatalogPicker"
 import {
     CustomFields,
     Field,
     OfferFields,
+    PacksField,
     Section,
     textareaClass,
     type FormValues,
@@ -29,6 +31,9 @@ const EMPTY: FormValues = {
     brand: "",
     sku: "",
     unit: "PIECE",
+    contentQty: "",
+    contentUnit: "",
+    packs: [],
     categoryId: "",
     price: "",
     stock: "0",
@@ -44,6 +49,9 @@ function fromProduct(p: ProductDetail): FormValues {
         brand: p.brand ?? "",
         sku: p.sku ?? "",
         unit: p.unit,
+        contentQty: p.contentQty === null ? "" : String(p.contentQty),
+        contentUnit: p.contentUnit ?? "",
+        packs: p.packs.map((k) => ({ key: k.id, id: k.id, name: k.name, size: String(k.size), price: k.price })),
         categoryId: p.categoryId ?? "",
         price: p.price,
         stock: String(p.stock),
@@ -83,6 +91,7 @@ export default function ProductForm({
 }) {
     const router = useRouter()
     const shopHref = useShopHref()
+    const units = useUnits()
     const toast = useToast()
     const [form, setForm] = useState<FormValues>(product ? fromProduct(product) : EMPTY)
     const [catalog, setCatalog] = useState<{ id: string; name: string } | null>(
@@ -167,10 +176,18 @@ export default function ProductForm({
                 return
             }
             const images = sent.map((p) => p.key)
+            // Only a package has a content; what was typed for a bag does not follow a change to tons
+            const isPackage = findUnit(units, form.unit)?.kind === "COUNT"
+            const { packs, ...fields } = form
+            const values = {
+                ...fields,
+                contentQty: isPackage ? form.contentQty : "",
+                ...(canEditTaxes ? { packs: packs.map(({ id, name, size, price }) => ({ id, name, size, price })) } : {}),
+            }
             const payload = isEdit
-                ? { ...form, ...taxPayload, images }
+                ? { ...values, ...taxPayload, images }
                 : {
-                    ...form,
+                    ...values,
                     ...taxPayload,
                     images,
                     catalogItemId: catalog?.id,
@@ -244,7 +261,7 @@ export default function ProductForm({
                         nameAr={form.nameAr}
                         brand={form.brand}
                         category={categoryName(categories, form.categoryId)}
-                        unit={UNIT_NAMES[form.unit]}
+                        unit={unitName(units, form.unit)}
                         onChange={
                             mode === "create"
                                 ? () => {
@@ -255,6 +272,7 @@ export default function ProductForm({
                         }
                     />
                     <OfferFields form={form} set={set} stockManagedAt={stockManagedAt} />
+                    <PacksField form={form} set={set} canEdit={canEditTaxes} />
                     <TaxFields taxes={taxes} value={tax} onChange={setTax} price={form.price} canEdit={canEditTaxes} />
                     <Section title="Details" description="Optional. Shown with your offer.">
                         <Field label="Description">
@@ -273,6 +291,7 @@ export default function ProductForm({
                 <>
                     <CustomFields form={form} set={set} categories={categories} />
                     <OfferFields form={form} set={set} stockManagedAt={stockManagedAt} />
+                    <PacksField form={form} set={set} canEdit={canEditTaxes} />
                     <TaxFields taxes={taxes} value={tax} onChange={setTax} price={form.price} canEdit={canEditTaxes} />
                     {mode === "create" && (
                         <SuggestBox

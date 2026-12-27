@@ -5,8 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/components/ui/Toast"
 import { PRICE_CHECK_NOTE, restoreProduct } from "./restore-product"
-import type { Unit } from "@/app/generated/prisma/enums"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { unitLabel } from "@/lib/catalogue/units"
 import { shopFetch } from "@/lib/shops/shop-fetch"
 import { useShopHref } from "@/lib/shops/use-shop"
 
@@ -15,7 +15,7 @@ export type CatalogResult = {
     name: string
     nameAr: string | null
     brand: string | null
-    unit: Unit
+    unit: string
     category: { id: string; name: string }
     listedProductId: string | null
     /** The shop removed this item earlier: it is in the trash */
@@ -30,6 +30,7 @@ export default function CatalogPicker({
     /** Called with the current search text when the shop cannot find their item. */
     onCantFind: (query: string) => void
 }) {
+    const units = useUnits()
     const [q, setQ] = useState("")
     const [items, setItems] = useState<CatalogResult[]>([])
     const [loading, setLoading] = useState(true)
@@ -102,7 +103,7 @@ export default function CatalogPicker({
                         <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
                             <p className="truncate text-xs text-zinc-400">
-                                {[item.brand, item.category.name, UNIT_LABELS[item.unit]]
+                                {[item.brand, item.category.name, unitLabel(units, item.unit)]
                                     .filter(Boolean)
                                     .join(" · ")}
                             </p>

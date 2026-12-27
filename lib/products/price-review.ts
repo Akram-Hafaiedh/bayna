@@ -3,17 +3,10 @@
 // When the catalogue unit of an item changes, every product linked to it keeps its old price but sells
 // a different thing (a price per piece is not a price per box), so it is flagged until the shop
 // confirms the price.
-import type { Unit } from "@/app/generated/prisma/enums"
-import { UNIT_NAMES } from "@/lib/catalogue/units"
 
-/** Short unit name for sentences: "Piece", "Bag", "Meter (m)". */
-export function unitName(unit: Unit): string {
-    return UNIT_NAMES[unit] ?? unit
-}
-
-/** Text stored on the product and shown to the shop. */
-export function unitChangeReason(from: Unit, to: Unit): string {
-    return `Unit changed from ${unitName(from)} to ${unitName(to)}`
+/** Text stored on the product and shown to the shop. Takes the units' names ("Bag", "Meter (m)"), not their codes. */
+export function unitChangeReason(from: string, to: string): string {
+    return `Unit changed from ${from} to ${to}`
 }
 
 export type FlagCounts = { products: number; shops: number }
