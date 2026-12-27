@@ -17,16 +17,13 @@ enum Role {
   ADMIN
 }
 
-enum Unit {
-  PIECE
-  BAG
-  METER
-  SQUARE_METER
-  CUBIC_METER
-  TON
-  ROLL
-  LITER
-  OTHER
+// What a unit measures. Two units of the same kind (except COUNT) convert into each other.
+enum UnitKind {
+  COUNT
+  WEIGHT
+  LENGTH
+  AREA
+  VOLUME
 }
 
 enum SuggestionStatus {
@@ -262,6 +259,41 @@ model Category {
   deletedById String?
 }
 
+// What a quantity counts: kg, m², bag... Managed by the platform team; shops choose from this list.
+// Rows point at `code`, which never changes. A unit in use is switched off (isActive), never deleted.
+model Unit {
+  id   String @id @default(cuid())
+  code String @unique
+
+  // Full name for the back office ("Square meter (m²)"), and the short label buyers see in each language
+  name    String
+  labelEn String
+  labelFr String
+  labelAr String
+
+  kind     UnitKind @default(COUNT)
+  // How many base units it is worth: 1 kg, 1 m, 1 m², 1 m³ (a ton is 1000). Always 1 for COUNT.
+  factor   Decimal  @default(1) @db.Decimal(14, 6)
+  // Decimals a quantity may have: 0 for a bag, 3 for a ton
+  decimals Int      @default(0)
+
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  catalogItems     CatalogItem[]       @relation("CatalogItemUnit")
+  catalogCompared  CatalogItem[]       @relation("CatalogItemCompareUnit")
+  suggestions      CatalogSuggestion[]
+  products         Product[]           @relation("ProductUnit")
+  productContents  Product[]           @relation("ProductContentUnit")
+  orderItems       OrderItem[]         @relation("OrderItemUnit")
+  orderItemContent OrderItem[]         @relation("OrderItemContentUnit")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+}
+
 model CatalogItem {
   id          String   @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
@@ -271,7 +303,11 @@ model CatalogItem {
   slug        String   @unique
   description String?
   brand       String?
-  unit        Unit     @default(PIECE)
+  unit        String   @default("PIECE")
+  unitRef     Unit     @relation("CatalogItemUnit", fields: [unit], references: [code])
+  // Compare shops in this unit (kg) instead of the unit sold (bag), using what each shop's package contains
+  compareUnit    String?
+  compareUnitRef Unit?   @relation("CatalogItemCompareUnit", fields: [compareUnit], references: [code], onDelete: Restrict)
   categoryId  String
   category    Category @relation(fields: [categoryId], references: [id])
   images      String[]
@@ -308,7 +344,8 @@ model CatalogSuggestion {
   name       String
   nameAr     String?
   brand      String?
-  unit       Unit     @default(PIECE)
+  unit       String   @default("PIECE")
+  unitRef    Unit     @relation(fields: [unit], references: [code])
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
   note       String?
@@ -371,9 +408,9 @@ model StockLevel {
   product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
   warehouseId  String
   warehouse    Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
-  quantity     Int       @default(0)
+  quantity     Decimal   @default(0) @db.Decimal(14, 3)
   // Below or at this the warehouse counts as low for this product; null = no alert level set
-  reorderPoint Int?
+  reorderPoint Decimal?  @db.Decimal(14, 3)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -406,8 +443,8 @@ model StockMovement {
   productId    String
   product      Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
   type         StockMovementType
-  quantity     Int
-  balanceAfter Int
+  quantity     Decimal           @db.Decimal(14, 3)
+  balanceAfter Decimal           @db.Decimal(14, 3)
   // Why, as a code (lib/inventory/stock-reasons.ts), and a free-text note; rows from before reasons existed have no code
   reasonCode   String?
   reason       String?
@@ -510,6 +547,33 @@ model ProductTax {
   @@index([taxRateId])
 }
 
+// A bigger lot of the same product at its own price: a pallet of 40 bags. It draws on the product's stock,
+// so it has none of its own. The price of a single unit stays on the product.
+model ProductPack {
+  id           String  @id @default(cuid())
+  publicPackId String  @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  name     String
+  // How many of the product's units it holds
+  size     Decimal @db.Decimal(14, 3)
+  // For the whole pack, before tax. `priceTtc` is kept in step by lib/pricing (never set it directly).
+  price    Decimal @db.Decimal(12, 3)
+  priceTtc Decimal @default(0) @db.Decimal(12, 3)
+
+  sortOrder Int @default(0)
+
+  estimateLines EstimateLine[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@unique([productId, size])
+}
+
 model Product {
   id              String @id @default(cuid())
   // What links and API calls show instead of `id` (16 random hex characters, made by the database)
@@ -527,7 +591,12 @@ model Product {
   description String?
   brand       String?
   sku         String?
-  unit        Unit    @default(PIECE)
+  unit        String  @default("PIECE")
+  unitRef     Unit    @relation("ProductUnit", fields: [unit], references: [code])
+  // What one unit holds, when it is a package: a bag of 50 KILOGRAM. Both set or both empty.
+  contentQty     Decimal? @db.Decimal(14, 3)
+  contentUnit    String?
+  contentUnitRef Unit?    @relation("ProductContentUnit", fields: [contentUnit], references: [code], onDelete: Restrict)
 
   // The price BEFORE tax (HT). What a buyer sees is `priceTtc`, kept in step by lib/pricing (never set it directly).
   price       Decimal       @db.Decimal(12, 3)
@@ -536,10 +605,10 @@ model Product {
   costPrice   Decimal?      @db.Decimal(12, 3)
   // The shop says this product carries no tax. A product with no taxes that is not marked exempt is "tax to set".
   taxExempt   Boolean       @default(false)
-  stock       Int           @default(0)
+  stock       Decimal       @default(0) @db.Decimal(14, 3)
   // DRAFT, ACTIVE, HIDDEN or BLOCKED (by the platform team); see lib/product-status.ts
   status      ProductStatus @default(ACTIVE)
-  minOrderQty Int?
+  minOrderQty Decimal?      @db.Decimal(14, 3)
 
   // When the price was last set or confirmed by the shop. Null for products from before this was
   // tracked, which reads as "unknown", not as "today".
@@ -564,6 +633,7 @@ model Product {
 
   taxes        ProductTax[]
   priceHistory PriceHistory[]
+  packs        ProductPack[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -575,9 +645,9 @@ model Product {
   estimateLines EstimateLine[]
   orderItems    OrderItem[]
 
-  // A shop lists a given catalogue item at most once (NULLs stay allowed
-  // for free-form products). Also serves lookups by shopId.
-  @@unique([shopId, catalogItemId])
+  // A shop lists a catalogue item once per package content (a 25 kg bag and a 50 kg bag are two products):
+  // unique index "Product_one_listing_per_content" in prisma/sql/units.sql, which Prisma cannot express.
+  @@index([shopId, catalogItemId])
   @@index([shopId])
   @@index([catalogItemId])
   @@index([categoryId])
@@ -1156,15 +1226,20 @@ model EstimateLine {
   estimate   Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
   productId  String
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  quantity   Int
+  // The pack chosen, and `quantity` counts packs; empty = single units
+  packId     String?
+  pack       ProductPack? @relation(fields: [packId], references: [id], onDelete: Cascade)
+  quantity   Decimal  @db.Decimal(14, 3)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String?
   updatedById String?
 
-  @@unique([estimateId, productId])
+  // One line per product and pack: unique index "EstimateLine_one_per_pack" in prisma/sql/units.sql
+  @@index([estimateId])
   @@index([productId])
+  @@index([packId])
 }
 
 // What the buyer placed. Orders are never deleted by their buyers or shops: they are cancelled.
@@ -1268,8 +1343,15 @@ model OrderItem {
 
   productName String
   sku         String?
-  unit        Unit
-  quantity    Int
+  unit        String
+  unitRef     Unit      @relation("OrderItemUnit", fields: [unit], references: [code])
+  // Packs when packName is set, else units. The stock taken is quantity × packSize.
+  quantity    Decimal   @db.Decimal(14, 3)
+  packName    String?
+  packSize    Decimal   @default(1) @db.Decimal(14, 3)
+  contentQty     Decimal? @db.Decimal(14, 3)
+  contentUnit    String?
+  contentUnitRef Unit?    @relation("OrderItemContentUnit", fields: [contentUnit], references: [code], onDelete: Restrict)
 
   unitPriceHt    Decimal @db.Decimal(12, 3)
   unitPriceTtc   Decimal @db.Decimal(12, 3)
