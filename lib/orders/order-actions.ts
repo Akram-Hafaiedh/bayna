@@ -5,6 +5,8 @@
 //
 //   await withAudit(guard.actor, (tx) => applyOrderMove(tx, { orderShopId, action: "accept", actor: "SHOP", warehouseId }))
 import type { Tx } from "@/lib/audit/run"
+import type { Prisma } from "@/app/generated/prisma/client"
+import { toQty } from "@/lib/shared/quantity"
 import { applyMovement, ensureDefaultWarehouse, StockError } from "@/lib/inventory/stock-actions"
 import { actionsFor, moveFor, shownStatus, type OrderAction, type OrderActorValue, type OrderShopStatusValue } from "./order-status"
 import { OrderError } from "./create-order"
@@ -14,6 +16,9 @@ import { loadShopMembersWith } from "@/lib/access/members"
 
 export { actionsFor }
 export type { OrderAction, OrderActorValue }
+
+/** Packs count for what they hold: 2 pallets of 40 bags are 80 bags */
+const stockOf = (item: { quantity: Prisma.Decimal; packSize: Prisma.Decimal }) => toQty(item.quantity.times(item.packSize))
 
 const STOCK_MOVEMENT = { take: "SOLD", restore: "RETURNED" } as const
 
@@ -41,7 +46,7 @@ export async function applyOrderMove(
             order: { select: { id: true, publicOrderId: true, orderNumber: true, buyerId: true } },
             shop: { select: { id: true, publicShopId: true, name: true } },
             // Always in the same order, so two orders with the same products cannot wait on each other
-            items: { orderBy: { productId: "asc" }, select: { id: true, productId: true, productName: true, quantity: true } },
+            items: { orderBy: { productId: "asc" }, select: { id: true, productId: true, productName: true, quantity: true, packSize: true } },
         },
     })
     if (!slice) throw new OrderError("Order not found", 404)
@@ -65,7 +70,7 @@ export async function applyOrderMove(
             try {
                 await applyMovement(tx, {
                     shopId: slice.shopId, productId: item.productId, warehouseId: wh.id,
-                    type: "SOLD", amount: item.quantity, orderId: slice.order.id,
+                    type: "SOLD", amount: stockOf(item), orderId: slice.order.id,
                 })
             } catch (e) {
                 if (e instanceof StockError) throw new OrderError(`${item.productName}: ${e.message}`, 409)
@@ -78,7 +83,7 @@ export async function applyOrderMove(
             if (!item.productId) continue
             await applyMovement(tx, {
                 shopId: slice.shopId, productId: item.productId, warehouseId: slice.warehouseId,
-                type: "RETURNED", amount: item.quantity, orderId: slice.order.id,
+                type: "RETURNED", amount: stockOf(item), orderId: slice.order.id,
             })
         }
     }

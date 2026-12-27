@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { requireShop } from "@/lib/access/guard";
 import { prisma } from "@/lib/prisma";
+import { toQty } from "@/lib/shared/quantity";
 import { withAudit } from "@/lib/audit/run";
 import { applyOrderMove, actionsFor, type OrderAction } from "@/lib/orders/order-actions";
 import { OrderError } from "@/lib/orders/create-order";
@@ -52,7 +53,8 @@ function present(s: NonNullable<Awaited<ReturnType<typeof loadSlice>>>, can: (k:
             name: i.productName,
             sku: i.sku,
             unit: i.unit,
-            quantity: i.quantity,
+            quantity: toQty(i.quantity),
+            pack: i.packName ? { name: i.packName, size: toQty(i.packSize) } : null,
             unitPriceTtc: Number(i.unitPriceTtc),
             lineTotalTtc: Number(i.lineTotalTtc),
         })),

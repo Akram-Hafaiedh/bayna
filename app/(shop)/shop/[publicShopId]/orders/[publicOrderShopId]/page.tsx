@@ -9,6 +9,9 @@ import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
 import { shopCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { packText, unitLabel } from "@/lib/catalogue/units"
+import { formatQty, roundQty, toQty } from "@/lib/shared/quantity"
 import { ORDER_SHOP_STATUS_LABEL, ORDER_SHOP_STATUS_TONE, actionsFor } from "@/lib/orders/order-status"
 import type { StatusTone } from "@/lib/shops/shop-status"
 import type { ShopPermission } from "@/lib/access/catalogue"
@@ -73,7 +76,9 @@ async function OrderContent({ params }: { params: Params }) {
               _sum: { quantity: true },
           })
         : []
-    const stockByProduct = new Map(stockRows.map((r) => [r.productId, r._sum.quantity ?? 0]))
+    const stockByProduct = new Map(stockRows.map((r) => [r.productId, toQty(r._sum.quantity)]))
+
+    const units = await getUnits()
 
     const allowed = actionsFor(slice.status, "SHOP")
         .filter((m) => {
@@ -107,11 +112,11 @@ async function OrderContent({ params }: { params: Params }) {
                             {slice.items.map((i) => (
                                 <li key={i.id} className="flex justify-between py-3 text-sm">
                                     <span className="text-zinc-700">
-                                        {i.productName} <span className="text-zinc-400">× {i.quantity}</span>
+                                        {i.productName} <span className="text-zinc-400">× {formatQty(toQty(i.quantity))} {i.packName ? packText(units, { name: i.packName, size: toQty(i.packSize) }, i.unit, "en") : unitLabel(units, i.unit)}</span>
                                         {i.sku && <span className="ml-2 text-xs text-zinc-400">{i.sku}</span>}
                                         {perms["product.stock.edit"] && i.productId && (
-                                            <span className={`ml-2 text-xs ${(stockByProduct.get(i.productId) ?? 0) < i.quantity ? "text-red-600" : "text-emerald-700"}`}>
-                                                · {stockByProduct.get(i.productId) ?? 0} in stock
+                                            <span className={`ml-2 text-xs ${(stockByProduct.get(i.productId) ?? 0) < roundQty(toQty(i.quantity) * toQty(i.packSize)) ? "text-red-600" : "text-emerald-700"}`}>
+                                                · {formatQty(stockByProduct.get(i.productId) ?? 0)} {unitLabel(units, i.unit)} in stock
                                             </span>
                                         )}
                                     </span>

@@ -8,12 +8,15 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { countedParts, ORDER_SHOP_STATUS_TONE, ORDER_STATUS_TONE, stepsAhead, type OrderShopStatusValue, type OrderStatusValue } from "@/lib/orders/order-status"
 import { storePath } from "@/lib/catalogue/store-query"
 import { formatAmount } from "@/lib/money"
+import { packText, unitLabel } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
+import { useUnits } from "@/components/units/UnitsProvider"
 import { useConfirm } from "@/components/ui/ConfirmDialog"
 import { useToast } from "@/components/ui/Toast"
 import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 import BuyerStatusPill from "./BuyerStatusPill"
 
-type Item = { name: string; quantity: number; unitPriceHt: number; lineSubtotalHt: number; taxes: { name: string; amount: number }[] }
+type Item = { name: string; unit: string; pack: { name: string; size: number } | null; quantity: number; unitPriceHt: number; lineSubtotalHt: number; taxes: { name: string; amount: number }[] }
 type HistoryRow = { from: string | null; to: OrderShopStatusValue; actor: string; note: string | null; at: string }
 type Slice = {
     id: string
@@ -131,7 +134,8 @@ export default function OrderDetailView({ publicOrderId }: { publicOrderId: stri
 function ShopPart({ slice: s, order, when, onChange }: { slice: Slice; order: Order; when: (d: string) => string; onChange: (o: Order) => void }) {
     const confirm = useConfirm()
     const toast = useToast()
-    const { t } = useAccountLocale()
+    const { lang, t } = useAccountLocale()
+    const units = useUnits()
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
     const [reporting, setReporting] = useState(false)
@@ -195,8 +199,11 @@ function ShopPart({ slice: s, order, when, onChange }: { slice: Slice; order: Or
                         <tbody>
                             {s.items.map((i, n) => (
                                 <tr key={n} className="border-t border-row-line">
-                                    <td className="py-3.5 font-semibold">{i.name}</td>
-                                    <td className={amount}>{i.quantity}</td>
+                                    <td className="py-3.5 font-semibold">
+                                        {i.name}
+                                        <span className="block text-[13px] font-normal text-muted">{i.pack ? packText(units, i.pack, i.unit, lang) : unitLabel(units, i.unit, lang)}</span>
+                                    </td>
+                                    <td className={amount}>{formatQty(i.quantity)}</td>
                                     <td className={`${amount} hidden sm:table-cell`}>{formatAmount(i.unitPriceHt)}</td>
                                     <td className={`${amount} font-semibold`}>{formatAmount(i.lineSubtotalHt)}</td>
                                 </tr>

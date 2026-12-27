@@ -3,6 +3,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { prisma } from "@/lib/prisma"
+import { formatQty, toQty } from "@/lib/shared/quantity"
 import { auth } from "@/auth"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
@@ -182,10 +183,11 @@ async function ShopToday({ params }: { params: Params }) {
               })
           )
               .map((p) => {
-                  const point = Math.max(0, ...p.stockLevels.map((l) => l.reorderPoint ?? 0)) || null
-                  const out = p.stock <= 0
-                  const low = !out && point !== null && p.stock <= point
-                  return { name: p.name, stock: p.stock, point, out, low, ratio: point ? p.stock / point : 0 }
+                  const point = Math.max(0, ...p.stockLevels.map((l) => toQty(l.reorderPoint))) || null
+                  const stock = toQty(p.stock)
+                  const out = stock <= 0
+                  const low = !out && point !== null && stock <= point
+                  return { name: p.name, stock, point, out, low, ratio: point ? stock / point : 0 }
               })
               .filter((i) => i.out || i.low)
               .sort((a, b) => Number(b.out) - Number(a.out) || a.ratio - b.ratio)
@@ -519,7 +521,7 @@ async function ShopToday({ params }: { params: Params }) {
                                                 <span
                                                     className={`font-mono font-semibold whitespace-nowrap ${i.out ? "text-[#A3231B]" : "text-[#7A4A00]"}`}
                                                 >
-                                                    {i.out ? `${Math.max(0, i.stock)} left` : `${i.stock} of ${i.point}`}
+                                                    {i.out ? `${Math.max(0, i.stock)} left` : `${formatQty(i.stock)} of ${formatQty(i.point ?? 0)}`}
                                                 </span>
                                             </div>
                                             <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F4F1EA]">

@@ -1,10 +1,17 @@
 // lib/orders/request.ts
 // Pure logic of the "send your request" page: the cart split by shop, what stops a line from being ordered, and the sums.
+import { timesQty } from "@/lib/pricing/price-rules"
+import type { Sold } from "@/lib/catalogue/units"
+
 export type RequestLine = {
     productId: string | null
+    /** The pack chosen, whose price and count this line is about; null = single units */
+    pack: { id: string; name: string; size: number } | null
     name: string
     nameAr: string | null
-    unit: string | null
+    sold: Sold | null
+    /** Decimals the quantity may have */
+    decimals: number
     image: string | null
     shopName: string | null
     shopPublicId: string | null
@@ -14,8 +21,9 @@ export type RequestLine = {
     deliveryFees: Record<string, number>
     priceHt: number | null
     priceTtc: number | null
+    /** How many of this line the shop could still serve, after the other lines of the same product */
     stock: number
-    minOrderQty: number
+    min: number
     quantity: number
     buyable: boolean
     unavailableReason: string | null
@@ -39,13 +47,19 @@ export function groupByShop(lines: readonly RequestLine[]): RequestShop[] {
 export function lineProblem(l: RequestLine): "gone" | "stock" | "min" | null {
     if (!l.buyable) return "gone"
     if (l.quantity > l.stock) return "stock"
-    if (l.quantity < l.minOrderQty) return "min"
+    if (l.quantity < l.min) return "min"
     return null
 }
 
 /** The fee to a governorate (0 = free), or null when the shop does not deliver there or none is chosen. */
 export const feeTo = (shop: RequestShop, governorate: string | null): number | null =>
     governorate !== null && Object.hasOwn(shop.deliveryFees, governorate) ? shop.deliveryFees[governorate] : null
+
+/** What a line costs, rounded the way the order will be */
+export const lineAmount = (price: number | null, quantity: number): number => Number(timesQty(price ?? 0, quantity))
+
+/** Tells the lines apart: a product can be there as single units and as packs */
+export const lineKey = (productId: string | null, packId: string | null | undefined) => `${productId}:${packId ?? ""}`
 
 const round = (n: number) => Math.round(n * 1000) / 1000
 
@@ -56,8 +70,8 @@ export function requestTotals(shops: readonly RequestShop[], choice: Record<stri
     for (const s of shops) {
         for (const l of s.lines) {
             if (!l.buyable) continue
-            ht += (l.priceHt ?? 0) * l.quantity
-            goods += (l.priceTtc ?? 0) * l.quantity
+            ht += lineAmount(l.priceHt, l.quantity)
+            goods += lineAmount(l.priceTtc, l.quantity)
         }
         if (choice[s.publicId] === "DELIVERY") delivery += feeTo(s, governorate) ?? 0
     }

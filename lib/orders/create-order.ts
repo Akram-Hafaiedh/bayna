@@ -6,7 +6,8 @@
 //
 //   const order = await withAudit(actor, (tx) => createOrder(tx, userId, input))
 import type { Tx } from "@/lib/audit/run"
-import { computePrice, toMillimes, fromMillimes } from "@/lib/pricing/price-rules"
+import { computePrice, priceOrderLine } from "@/lib/pricing/price-rules"
+import { fitsDecimals, formatQty, roundQty, toQty, toQtyOrNull } from "@/lib/shared/quantity"
 import { deliveryFeeTo } from "@/lib/shops/delivery"
 import { findGovernorate } from "@/lib/shared/governorates"
 import { loadShopMembersWith } from "@/lib/access/members"
@@ -38,6 +39,7 @@ export type CheckoutInput = {
 }
 
 const PRODUCT_INCLUDE = {
+    unitRef: { select: { decimals: true } },
     shop: {
         select: {
             id: true, publicShopId: true, name: true, phone: true, whatsapp: true,
@@ -53,20 +55,15 @@ const PRODUCT_INCLUDE = {
     },
 } as const
 
-function times(a: string, qty: number): string {
-    const m = toMillimes(a)
-    if (m === null) throw new OrderError("Bad amount in cart")
-    return fromMillimes(m * BigInt(qty))
-}
-
 export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput) {
     const estimate = await tx.estimate.findUnique({
         where: { buyerId },
-        include: { lines: { include: { product: { include: PRODUCT_INCLUDE } } } },
+        include: { lines: { include: { pack: true, product: { include: PRODUCT_INCLUDE } } } },
     })
     if (!estimate || estimate.lines.length === 0) throw new OrderError("Your cart is empty", 409)
 
     // Re-check every line: the cart is a wish list, the order is what the shops can really sell.
+    const asked = new Map<string, number>()
     for (const line of estimate.lines) {
         const p = line.product
         if (!p || p.deletedAt !== null || p.status !== "ACTIVE" || p.needsPriceReview) {
@@ -75,8 +72,14 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
         if (p.shop.status !== "ACTIVE" || p.shop.deletedAt !== null) {
             throw new OrderError(`"${p.name}" is sold by a shop that is not open`, 409)
         }
-        if (p.minOrderQty !== null && line.quantity < p.minOrderQty) throw new OrderError(`"${p.name}" is sold from ${p.minOrderQty}`, 409)
-        if (p.stock < line.quantity) throw new OrderError(`"${p.name}" has only ${p.stock} left`, 409)
+        const quantity = toQty(line.quantity)
+        if (!fitsDecimals(quantity, line.pack ? 0 : p.unitRef.decimals)) throw new OrderError(`Choose the quantity of "${p.name}" again`, 409)
+        const min = toQtyOrNull(p.minOrderQty)
+        if (!line.pack && min !== null && quantity < min) throw new OrderError(`"${p.name}" is sold from ${formatQty(min)}`, 409)
+        // Single units and packs of one product draw on the same stock
+        const wanted = roundQty((asked.get(p.id) ?? 0) + quantity * (line.pack ? toQty(line.pack.size) : 1))
+        if (toQty(p.stock) < wanted) throw new OrderError(`"${p.name}" has only ${formatQty(toQty(p.stock))} left`, 409)
+        asked.set(p.id, wanted)
     }
 
     // Group lines by shop
@@ -134,13 +137,14 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
                                 id: t.taxRate.id, name: t.taxRate.name, kind: t.taxRate.kind,
                                 value: t.taxRate.value.toString(), appliesOn: t.taxRate.appliesOn,
                             }))
-                        const priced = computePrice(p.price.toString(), taxes)
-                        const qty = line.quantity
+                        const pack = line.pack
+                        const priced = computePrice((pack ?? p).price.toString(), taxes, pack ? toQty(pack.size) : 1)
+                        const qty = toQty(line.quantity)
+                        const sums = priceOrderLine(priced, qty)
                         const taxRows = priced.lines.map((tl, i) => ({
                             name: tl.name, kind: tl.kind, value: tl.value, appliesOn: tl.appliesOn,
-                            sortOrder: i, amount: times(tl.amount, qty),
+                            sortOrder: i, amount: sums.taxAmounts[i],
                         }))
-                        const lineTax = times(priced.taxTotal, qty)
                         return {
                             data: {
                                 productId: p.id,
@@ -148,11 +152,15 @@ export async function createOrder(tx: Tx, buyerId: string, input: CheckoutInput)
                                 sku: p.sku,
                                 unit: p.unit,
                                 quantity: qty,
+                                packName: pack?.name ?? null,
+                                packSize: pack?.size ?? 1,
+                                contentQty: p.contentQty,
+                                contentUnit: p.contentUnit,
                                 unitPriceHt: priced.base,
                                 unitPriceTtc: priced.total,
-                                lineSubtotalHt: times(priced.base, qty),
-                                lineTaxTotal: lineTax,
-                                lineTotalTtc: times(priced.total, qty),
+                                lineSubtotalHt: sums.subtotalHt,
+                                lineTaxTotal: sums.taxTotal,
+                                lineTotalTtc: sums.totalTtc,
                                 taxes: { create: taxRows },
                             },
                         }

@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { toQty } from "@/lib/shared/quantity";
 import { withAudit } from "@/lib/audit/run";
 import { actorFromSession, requestMeta } from "@/lib/audit/actor";
 import { applyOrderMove, actionsFor } from "@/lib/orders/order-actions";
@@ -72,7 +73,8 @@ function present(order: NonNullable<Awaited<ReturnType<typeof ownOrder>>>) {
                 name: i.productName,
                 sku: i.sku,
                 unit: i.unit,
-                quantity: i.quantity,
+                quantity: toQty(i.quantity),
+                pack: i.packName ? { name: i.packName, size: toQty(i.packSize) } : null,
                 unitPriceHt: Number(i.unitPriceHt),
                 lineSubtotalHt: Number(i.lineSubtotalHt),
                 unitPriceTtc: Number(i.unitPriceTtc),

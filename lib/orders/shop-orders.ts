@@ -2,6 +2,7 @@
 // Reads for the shop's orders board: the list, the tab counts and the side panel. A shop only ever sees
 // its own slice (OrderShop) of an order. The pages check order.request.view_all before calling these.
 import { prisma } from "@/lib/prisma"
+import { roundQty, toQty } from "@/lib/shared/quantity"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { timeAgo } from "@/lib/shared/time-ago"
 import { orderNumberOf, periodStart, statusesOfTab, type OrderFilters } from "./order-filters"
@@ -116,7 +117,7 @@ export async function getOrderPanel(shopId: string, publicOrderShopId: string) {
             },
             items: {
                 orderBy: { createdAt: "asc" },
-                select: { id: true, productId: true, productName: true, quantity: true, lineTotalTtc: true },
+                select: { id: true, productId: true, productName: true, unit: true, quantity: true, packName: true, packSize: true, lineTotalTtc: true },
             },
             history: {
                 orderBy: { createdAt: "asc" },
@@ -134,7 +135,7 @@ export async function getOrderPanel(shopId: string, publicOrderShopId: string) {
               _sum: { quantity: true },
           })
         : []
-    const stock = new Map(levels.map((l) => [l.productId, l._sum.quantity ?? 0]))
+    const stock = new Map(levels.map((l) => [l.productId, toQty(l._sum.quantity)]))
     const now = new Date()
 
     return {
@@ -155,7 +156,11 @@ export async function getOrderPanel(shopId: string, publicOrderShopId: string) {
         items: s.items.map((i) => ({
             id: i.id,
             name: i.productName,
-            quantity: i.quantity,
+            quantity: toQty(i.quantity),
+            unit: i.unit,
+            pack: i.packName ? { name: i.packName, size: toQty(i.packSize) } : null,
+            /** In the product's own unit: what accepting takes out of stock */
+            stockNeeded: roundQty(toQty(i.quantity) * toQty(i.packSize)),
             totalTtc: Number(i.lineTotalTtc),
             /** null when the product no longer exists, so there is nothing to compare with */
             inStock: i.productId ? (stock.get(i.productId) ?? 0) : null,

@@ -5,6 +5,9 @@ import Link from "next/link"
 import type { OrderPanelData } from "@/lib/orders/shop-orders"
 import { expiryLabel } from "@/lib/orders/order-filters"
 import { formatAmount } from "@/lib/money"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { packText, unitLabel } from "@/lib/catalogue/units"
+import { formatQty } from "@/lib/shared/quantity"
 import ShopOrderActions from "./ShopOrderActions"
 import ShopOrderStatusPill, { SHOP_ORDER_LABEL } from "./ShopOrderStatusPill"
 
@@ -15,7 +18,7 @@ const when = new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis",
 })
 
-export default function ShopOrderPanel({
+export default async function ShopOrderPanel({
     order,
     publicShopId,
     orderHref,
@@ -31,12 +34,13 @@ export default function ShopOrderPanel({
     /** Stock on hand is only shown to people who may work with stock */
     showStock: boolean
 }) {
+    const units = await getUnits()
     const waiting = order.status === "REQUESTED"
-    const isShort = (i: OrderPanelData["items"][number]) => showStock && waiting && i.inStock !== null && i.inStock < i.quantity
+    const isShort = (i: OrderPanelData["items"][number]) => showStock && waiting && i.inStock !== null && i.inStock < i.stockNeeded
     const short = order.items.filter(isShort)
     const notices = [
         ...(waiting && order.expiresAt ? [order.lapsed ? "The time to answer has passed" : expiryLabel(order.expiresAt, new Date())] : []),
-        ...short.map((i) => `${i.name}: ${i.quantity} asked, ${i.inStock} in stock`),
+        ...short.map((i) => `${i.name}: ${formatQty(i.stockNeeded)} asked, ${formatQty(i.inStock ?? 0)} in stock`),
     ]
 
     return (
@@ -76,8 +80,11 @@ export default function ShopOrderPanel({
                 <tbody>
                     {order.items.map((i) => (
                         <tr key={i.id} className="border-b border-[#EFEADD] last:border-b-0">
-                            <td className="py-2 pr-3">{i.name}</td>
-                            <td className={`py-2 text-right font-mono ${isShort(i) ? "font-semibold text-[#A3231B]" : ""}`}>{i.quantity}</td>
+                            <td className="py-2 pr-3">
+                                {i.name}
+                                <span className="block text-[12.5px] text-[#5B6D6B]">{i.pack ? packText(units, i.pack, i.unit, "en") : unitLabel(units, i.unit)}</span>
+                            </td>
+                            <td className={`py-2 text-right font-mono ${isShort(i) ? "font-semibold text-[#A3231B]" : ""}`}>{formatQty(i.quantity)}</td>
                             <td className="whitespace-nowrap py-2 pl-3 text-right font-mono">{formatAmount(i.totalTtc)}</td>
                         </tr>
                     ))}
