@@ -14,8 +14,8 @@ const dt = (total: string | number) => `${String(total).replace(".", ",")} DT`
 const place = (v: string | number, team: string) => (v === "the Bayna team" ? team : String(v))
 
 const UNITS: Record<"fr" | "ar", Record<string, string>> = {
-    fr: { PIECE: "pièce", BAG: "sac", METER: "m", SQUARE_METER: "m²", CUBIC_METER: "m³", TON: "tonne", ROLL: "rouleau", LITER: "L", OTHER: "autre" },
-    ar: { PIECE: "قطعة", BAG: "كيس", METER: "م", SQUARE_METER: "م²", CUBIC_METER: "م³", TON: "طن", ROLL: "لفة", LITER: "ل", OTHER: "وحدة أخرى" },
+    fr: { PIECE: "pièce", BAG: "sac", BOX: "boîte", KILOGRAM: "kg", METER: "m", SQUARE_METER: "m²", CUBIC_METER: "m³", TON: "tonne", ROLL: "rouleau", LITER: "L", OTHER: "autre" },
+    ar: { PIECE: "قطعة", BAG: "كيس", BOX: "علبة", KILOGRAM: "كغ", METER: "م", SQUARE_METER: "م²", CUBIC_METER: "م³", TON: "طن", ROLL: "لفة", LITER: "ل", OTHER: "وحدة أخرى" },
 }
 
 const en: Record<string, Words> = {
