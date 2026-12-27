@@ -106,7 +106,7 @@ export default function SendRequest({ initial }: { initial: Initial }) {
                                     <Link href={storePath(s.publicId)} className="text-[14.5px] font-bold text-teal hover:underline">{t("send.addMore")}</Link>
                                 </div>
                                 <ul>
-                                    {s.lines.map((l) => <Item key={l.productId ? lineKey(l.productId, l.pack?.id) : l.name} line={l} />)}
+                                    {s.lines.map((l) => <Item key={l.listingId ? lineKey(l.listingId, l.pack?.id) : l.name} line={l} />)}
                                 </ul>
                             </section>
                         ))}
@@ -217,8 +217,8 @@ function Item({ line: l }: { line: RequestLine }) {
 
     async function change(quantity: number | null) {
         setTyped(null)
-        if (!l.productId || quantity === l.quantity) return
-        setError((await setQuantity(l.productId, quantity, l.pack?.id)) ?? "")
+        if (!l.listingId || quantity === l.quantity) return
+        setError((await setQuantity(l.listingId, quantity, l.pack?.id)) ?? "")
     }
     // Keeps what is typed between the shop's minimum and its stock
     const fit = (n: number) => Math.min(Math.max(roundUpTo(n, l.decimals), l.min), Math.max(l.stock, l.min))

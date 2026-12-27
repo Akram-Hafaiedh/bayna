@@ -25,7 +25,7 @@ type RequestState = {
     /** The line being changed (see lineKey); the others wait, so answers cannot overwrite each other */
     busy: string | null
     /** Sets the quantity (null removes the line). Resolves to an error message, or null when it worked */
-    setQuantity: (productId: string, quantity: number | null, packId?: string | null) => Promise<string | null>
+    setQuantity: (listingId: string, quantity: number | null, packId?: string | null) => Promise<string | null>
     /** Reads the request again, when stock or prices may have changed */
     reload: () => Promise<void>
 }
@@ -71,19 +71,19 @@ export function StoreRequestProvider({ lang, signedIn, children }: { lang: AuthL
     }, [signedIn, lang])
 
     const setQuantity = useCallback(
-        async (productId: string, quantity: number | null, packId: string | null = null) => {
+        async (listingId: string, quantity: number | null, packId: string | null = null) => {
             if (!signedIn) {
                 router.push(signInHref)
                 return null
             }
             if (busyRef.current) return null
             busyRef.current = true
-            setBusy(lineKey(productId, packId))
+            setBusy(lineKey(listingId, packId))
             try {
                 const res = await fetch("/api/cart", {
                     method: quantity === null ? "DELETE" : "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(quantity === null ? { productId, packId } : { productId, packId, quantity }),
+                    body: JSON.stringify(quantity === null ? { listingId, packId } : { listingId, packId, quantity }),
                 })
                 if (res.status === 401) {
                     router.push(signInHref)
@@ -155,7 +155,7 @@ export function RequestButton() {
 }
 
 /** Quantity and "Add" on a product card. Adding again raises the quantity already in the request. */
-export function AddToRequest({ productId, name, sold, stock }: { productId: string; name: string; sold: SoldFields; stock: number }) {
+export function AddToRequest({ listingId, name, sold, stock }: { listingId: string; name: string; sold: SoldFields; stock: number }) {
     const { lang, t, lines, busy, loading, setQuantity } = useRequest()
     const units = useUnits()
     const [packId, setPackId] = useState("")
@@ -167,14 +167,14 @@ export function AddToRequest({ productId, name, sold, stock }: { productId: stri
     const most = pack ? Math.floor(roundQty(stock / pack.size)) : stock
     const first = pack ? 1 : (sold.minOrderQty ?? Math.min(1, stock))
     const [value, setValue] = useState(formatQty(first))
-    const inRequest = lines.find((l) => l.productId === productId && (l.pack?.id ?? "") === packId)?.quantity ?? 0
+    const inRequest = lines.find((l) => l.listingId === listingId && (l.pack?.id ?? "") === packId)?.quantity ?? 0
     const parsed = readQty(value)
     const quantity = parsed === null ? first : Math.min(Math.max(roundUpTo(parsed, decimals), smallest), most)
     const choices = sold.packs.filter((p) => p.size <= stock)
 
     async function add() {
         setError("")
-        const problem = await setQuantity(productId, roundQty(inRequest + quantity), pack?.id)
+        const problem = await setQuantity(listingId, roundQty(inRequest + quantity), pack?.id)
         if (problem) setError(problem)
         else setValue("1") // the minimum is met now, so any amount can be added
     }
@@ -219,7 +219,7 @@ export function AddToRequest({ productId, name, sold, stock }: { productId: stri
                     aria-label={t("product.addLabel", { name })}
                     className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-full bg-ink px-3 text-[14.5px] font-bold text-white hover:bg-teal disabled:opacity-50"
                 >
-                    {busy === lineKey(productId, pack?.id) ? t("product.adding") : t("product.add")}
+                    {busy === lineKey(listingId, pack?.id) ? t("product.adding") : t("product.add")}
                 </button>
             </div>
             <p aria-live="polite" className={`mt-1.5 min-h-[18px] text-[12.5px] font-semibold ${error ? "text-danger" : "text-teal"}`}>
@@ -230,10 +230,10 @@ export function AddToRequest({ productId, name, sold, stock }: { productId: stri
 }
 
 /** Compare page: puts exactly this quantity from one shop in the request, then leads to the request. */
-export function OrderButton({ productId, quantity, label, main, className = "" }: { productId: string; quantity: number; label: string; main: boolean; className?: string }) {
+export function OrderButton({ listingId, quantity, label, main, className = "" }: { listingId: string; quantity: number; label: string; main: boolean; className?: string }) {
     const { t, lines, busy, loading, setQuantity } = useRequest()
     const [error, setError] = useState("")
-    const inRequest = lines.find((l) => l.productId === productId && l.pack === null)?.quantity ?? 0
+    const inRequest = lines.find((l) => l.listingId === listingId && l.pack === null)?.quantity ?? 0
     const shape = `inline-flex min-h-[50px] w-full items-center justify-center rounded-full border-[1.5px] px-6 py-2 text-center text-[15px] font-bold ${className}`
     return (
         <div className="min-w-0">
@@ -242,11 +242,11 @@ export function OrderButton({ productId, quantity, label, main, className = "" }
             ) : (
                 <button
                     type="button"
-                    onClick={async () => setError((await setQuantity(productId, quantity)) ?? "")}
+                    onClick={async () => setError((await setQuantity(listingId, quantity)) ?? "")}
                     disabled={busy !== null || loading}
                     className={`${shape} border-ink disabled:opacity-50 ${main ? "bg-ink text-white hover:bg-teal" : "hover:bg-white"}`}
                 >
-                    {busy === lineKey(productId, null) ? t("product.adding") : label}
+                    {busy === lineKey(listingId, null) ? t("product.adding") : label}
                 </button>
             )}
             {error && <p role="alert" className="mt-1.5 text-[13px] font-semibold text-danger">{error}</p>}
@@ -283,7 +283,7 @@ export function RequestPanel({ publicShopId, shopName }: { publicShopId: string;
                         {mine.map((l) => {
                             const name = lang === "ar" ? (l.nameAr ?? l.name) : l.name
                             return (
-                                <li key={lineKey(l.productId, l.pack?.id)} className="flex items-start gap-2.5 border-t border-line py-2.5 text-[14.5px]">
+                                <li key={lineKey(l.listingId, l.pack?.id)} className="flex items-start gap-2.5 border-t border-line py-2.5 text-[14.5px]">
                                     <span className="min-w-0 flex-1">
                                         {name}
                                         {l.pack && l.sold && <span className="block text-[12.5px] text-muted">{packText(units, l.pack, l.sold.unit, lang)}</span>}
@@ -295,7 +295,7 @@ export function RequestPanel({ publicShopId, shopName }: { publicShopId: string;
                                         type="button"
                                         disabled={busy !== null}
                                         aria-label={t("cart.remove", { name })}
-                                        onClick={async () => setProblem((await setQuantity(l.productId!, null, l.pack?.id)) ?? "")}
+                                        onClick={async () => setProblem((await setQuantity(l.listingId!, null, l.pack?.id)) ?? "")}
                                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-warm hover:text-danger disabled:opacity-40"
                                     >
                                         ×

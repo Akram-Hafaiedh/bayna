@@ -1,13 +1,13 @@
 // app/api/cart/route.ts
 // The buyer's cart (the Estimate model). GET lists it with live product data, POST adds or sets a
-// line, DELETE removes one. Prices are not stored on the cart: they are read from the product at
+// line, DELETE removes one. Prices are not stored on the cart: they are read from the shop's listing at
 // checkout, so the cart always shows what the shop charges today.
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { mainPhoto } from "@/lib/photos/photos"
 import { lineAmount, type RequestLine } from "@/lib/orders/request"
-import { SOLD_SELECT, soldFields } from "@/lib/catalogue/sold"
+import { SOLD_LISTING, SOLD_PRODUCT, soldFields } from "@/lib/catalogue/sold"
 import { formatQty, parseQty, roundQty, toQty, toQtyOrNull } from "@/lib/shared/quantity"
 import { deliveryFeesOf } from "@/lib/shops/delivery"
 import { withAudit } from "@/lib/audit/run"
@@ -16,14 +16,11 @@ import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 const unauthorized = () => NextResponse.json({ error: "Sign in to use your cart" }, { status: 401 })
 const failed = () => NextResponse.json({ error: "Something went wrong" }, { status: 500 })
 
-const PRODUCT_SELECT = {
+const LISTING_SELECT = {
     id: true,
-    publicProductId: true,
-    name: true,
-    nameAr: true,
-    ...SOLD_SELECT,
-    images: true,
-    catalogItem: { select: { images: true } },
+    publicListingId: true,
+    ...SOLD_LISTING,
+    product: { select: { name: true, nameAr: true, images: true, ...SOLD_PRODUCT, catalogItem: { select: { images: true } } } },
     price: true,
     priceTtc: true,
     stock: true,
@@ -40,11 +37,11 @@ const PRODUCT_SELECT = {
 
 type Num = { toString(): string }
 
-/** The pack a request names: null for single units, undefined when this product has no such pack. */
-async function packOf(productId: string, publicPackId: unknown) {
+/** The pack a request names: null for single units, undefined when the shop sells no such pack. */
+async function packOf(listingId: string, publicPackId: unknown) {
     if (publicPackId === undefined || publicPackId === null || publicPackId === "") return null
-    const pack = await prisma.productPack.findFirst({ where: { productId, publicPackId: String(publicPackId) }, select: { id: true, size: true } })
-    return pack ?? undefined
+    const row = await prisma.listingPack.findFirst({ where: { listingId, pack: { publicPackId: String(publicPackId) } }, select: { id: true, pack: { select: { size: true } } } })
+    return row ? { id: row.id, size: row.pack.size } : undefined
 }
 
 async function cartOf(userId: string) {
@@ -53,7 +50,7 @@ async function cartOf(userId: string) {
         include: {
             lines: {
                 orderBy: { createdAt: "asc" },
-                include: { product: { select: PRODUCT_SELECT }, pack: { select: { publicPackId: true, name: true, size: true, price: true, priceTtc: true } } },
+                include: { listing: { select: LISTING_SELECT }, pack: { select: { price: true, priceTtc: true, pack: { select: { publicPackId: true, name: true, size: true } } } } },
             },
         },
     })
@@ -61,13 +58,14 @@ async function cartOf(userId: string) {
 
 function present(cart: Awaited<ReturnType<typeof cartOf>>) {
     // Single units and packs of one product draw on the same stock
-    const inUnits = (l: { quantity: Num; pack: { size: Num } | null }) => roundQty(toQty(l.quantity) * (l.pack ? toQty(l.pack.size) : 1))
+    const inUnits = (l: { quantity: Num; pack: { pack: { size: Num } } | null }) => roundQty(toQty(l.quantity) * (l.pack ? toQty(l.pack.pack.size) : 1))
     const taken = new Map<string, number>()
-    for (const l of cart?.lines ?? []) taken.set(l.productId, (taken.get(l.productId) ?? 0) + inUnits(l))
+    for (const l of cart?.lines ?? []) taken.set(l.listingId, (taken.get(l.listingId) ?? 0) + inUnits(l))
     const lines = (cart?.lines ?? []).map((l): RequestLine => {
-        const p = l.product
+        const p = l.listing
+        const pack = l.pack?.pack
         const sold = p ? soldFields(p) : null
-        const left = p ? Math.max(0, roundQty(toQty(p.stock) - ((taken.get(l.productId) ?? 0) - inUnits(l)))) : 0
+        const left = p ? Math.max(0, roundQty(toQty(p.stock) - ((taken.get(l.listingId) ?? 0) - inUnits(l)))) : 0
         const buyable =
             p &&
             p.deletedAt === null &&
@@ -77,13 +75,13 @@ function present(cart: Awaited<ReturnType<typeof cartOf>>) {
             p.shop.deletedAt === null &&
             toQty(p.stock) > 0
         return {
-            productId: p?.publicProductId ?? null,
-            name: p?.name ?? "Removed product",
-            nameAr: p?.nameAr ?? null,
-            pack: l.pack ? { id: l.pack.publicPackId, name: l.pack.name, size: toQty(l.pack.size) } : null,
+            listingId: p?.publicListingId ?? null,
+            name: p?.product.name ?? "Removed product",
+            nameAr: p?.product.nameAr ?? null,
+            pack: pack ? { id: pack.publicPackId, name: pack.name, size: toQty(pack.size) } : null,
             sold: sold && { unit: sold.unit, contentQty: sold.contentQty, contentUnit: sold.contentUnit },
             decimals: l.pack ? 0 : (sold?.decimals ?? 0),
-            image: p ? mainPhoto(p.images, p.catalogItem?.images) : null,
+            image: p ? mainPhoto(p.product.images, p.product.catalogItem?.images) : null,
             shopName: p?.shop.name ?? null,
             shopPublicId: p?.shop.publicShopId ?? null,
             pickupAddress: p ? [p.shop.address, p.shop.city].filter(Boolean).join(", ") : null,
@@ -91,7 +89,7 @@ function present(cart: Awaited<ReturnType<typeof cartOf>>) {
             deliveryFees: p ? deliveryFeesOf(p.shop) : {},
             priceHt: p ? Number((l.pack ?? p).price) : null,
             priceTtc: p ? Number((l.pack ?? p).priceTtc) : null,
-            stock: l.pack ? Math.floor(roundQty(left / toQty(l.pack.size))) : left,
+            stock: pack ? Math.floor(roundQty(left / toQty(pack.size))) : left,
             min: l.pack ? 1 : (sold?.min ?? 1),
             quantity: toQty(l.quantity),
             buyable: buyable === true,
@@ -129,44 +127,44 @@ export async function POST(req: Request) {
         if (!session?.user?.id) return unauthorized()
         const userId = session.user.id
 
-        const body = (await req.json().catch(() => null)) as { productId?: unknown; packId?: unknown; quantity?: unknown } | null
-        const publicProductId = typeof body?.productId === "string" ? body.productId : null
-        if (!publicProductId) return NextResponse.json({ error: "productId is required" }, { status: 400 })
+        const body = (await req.json().catch(() => null)) as { listingId?: unknown; packId?: unknown; quantity?: unknown } | null
+        const publicListingId = typeof body?.listingId === "string" ? body.listingId : null
+        if (!publicListingId) return NextResponse.json({ error: "listingId is required" }, { status: 400 })
 
-        const product = await prisma.product.findFirst({
+        const listing = await prisma.shopListing.findFirst({
             where: {
-                publicProductId,
+                publicListingId,
                 status: "ACTIVE",
                 deletedAt: null,
                 needsPriceReview: false,
                 shop: { status: "ACTIVE", deletedAt: null },
             },
-            select: { id: true, stock: true, minOrderQty: true, unitRef: { select: { decimals: true } } },
+            select: { id: true, stock: true, minOrderQty: true, product: { select: { unitRef: { select: { decimals: true } } } } },
         })
-        if (!product) return NextResponse.json({ error: "This product cannot be ordered" }, { status: 404 })
-        const pack = await packOf(product.id, body?.packId)
+        if (!listing) return NextResponse.json({ error: "This product cannot be ordered" }, { status: 404 })
+        const pack = await packOf(listing.id, body?.packId)
         if (pack === undefined) return NextResponse.json({ error: "This pack is no longer sold" }, { status: 404 })
 
-        const parsed = parseQty(typeof body?.quantity === "number" ? body.quantity : undefined, { label: "Quantity", decimals: pack ? 0 : product.unitRef.decimals, sign: "positive" })
+        const parsed = parseQty(typeof body?.quantity === "number" ? body.quantity : undefined, { label: "Quantity", decimals: pack ? 0 : listing.product.unitRef.decimals, sign: "positive" })
         if (!parsed.ok || parsed.value > 1_000_000) return NextResponse.json({ error: parsed.ok ? "That quantity is too large" : parsed.error }, { status: 400 })
         const quantity = parsed.value
-        const min = toQtyOrNull(product.minOrderQty)
+        const min = toQtyOrNull(listing.minOrderQty)
         if (!pack && min !== null && quantity < min) {
             return NextResponse.json({ error: `Minimum order is ${formatQty(min)}` }, { status: 400 })
         }
         // What the other lines of the same product already take
         const others = await prisma.estimateLine.findMany({
-            where: { productId: product.id, estimate: { buyerId: userId }, NOT: { packId: pack?.id ?? null } },
-            select: { quantity: true, pack: { select: { size: true } } },
+            where: { listingId: listing.id, estimate: { buyerId: userId }, NOT: { packId: pack?.id ?? null } },
+            select: { quantity: true, pack: { select: { pack: { select: { size: true } } } } },
         })
-        const left = roundQty(toQty(product.stock) - others.reduce((sum, l) => sum + toQty(l.quantity) * (l.pack ? toQty(l.pack.size) : 1), 0))
+        const left = roundQty(toQty(listing.stock) - others.reduce((sum, l) => sum + toQty(l.quantity) * (l.pack ? toQty(l.pack.pack.size) : 1), 0))
         if (left < roundQty(quantity * (pack ? toQty(pack.size) : 1))) {
             return NextResponse.json({ error: `Only ${formatQty(Math.max(0, pack ? Math.floor(roundQty(left / toQty(pack.size))) : left))} in stock` }, { status: 409 })
         }
 
         await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
             const estimate = await tx.estimate.upsert({ where: { buyerId: userId }, create: { buyerId: userId }, update: {} })
-            const line = { estimateId: estimate.id, productId: product.id, packId: pack?.id ?? null }
+            const line = { estimateId: estimate.id, listingId: listing.id, packId: pack?.id ?? null }
             const { count } = await tx.estimateLine.updateMany({ where: line, data: { quantity } })
             if (count === 0) await tx.estimateLine.create({ data: { ...line, quantity } })
         })
@@ -184,20 +182,20 @@ export async function DELETE(req: Request) {
         if (!session?.user?.id) return unauthorized()
         const userId = session.user.id
 
-        const body = (await req.json().catch(() => null)) as { productId?: unknown; packId?: unknown } | null
-        const publicProductId = typeof body?.productId === "string" ? body.productId : null
-        if (!publicProductId) return NextResponse.json({ error: "productId is required" }, { status: 400 })
+        const body = (await req.json().catch(() => null)) as { listingId?: unknown; packId?: unknown } | null
+        const publicListingId = typeof body?.listingId === "string" ? body.listingId : null
+        if (!publicListingId) return NextResponse.json({ error: "listingId is required" }, { status: 400 })
 
-        const product = await prisma.product.findUnique({ where: { publicProductId }, select: { id: true } })
-        if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 })
+        const listing = await prisma.shopListing.findUnique({ where: { publicListingId }, select: { id: true } })
+        if (!listing) return NextResponse.json({ error: "Product not found" }, { status: 404 })
 
-        const pack = await packOf(product.id, body?.packId)
+        const pack = await packOf(listing.id, body?.packId)
         if (pack === undefined) return NextResponse.json(present(await cartOf(userId))) // it went with its pack
 
         await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
             const estimate = await tx.estimate.findUnique({ where: { buyerId: userId }, select: { id: true } })
             if (!estimate) return
-            await tx.estimateLine.deleteMany({ where: { estimateId: estimate.id, productId: product.id, packId: pack?.id ?? null } })
+            await tx.estimateLine.deleteMany({ where: { estimateId: estimate.id, listingId: listing.id, packId: pack?.id ?? null } })
         })
 
         return NextResponse.json(present(await cartOf(userId)))

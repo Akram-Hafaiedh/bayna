@@ -160,7 +160,7 @@ async function CompareContent({ params, searchParams }: Props) {
                                 {best && (
                                     <div className="flex flex-wrap gap-3">
                                         <div className="min-w-0 flex-[1_1_240px]">
-                                            <OrderButton productId={best.offer.id} quantity={best.units} label={t("compare.orderFrom", { shop: best.offer.shop.name })} main />
+                                            <OrderButton listingId={best.offer.id} quantity={best.units} label={t("compare.orderFrom", { shop: best.offer.shop.name })} main />
                                         </div>
                                         {rows.length > 1 && <a href="#shops" className={`${pill} flex-[1_1_190px]`}>{t("compare.seeAll", { n: rows.length })}</a>}
                                     </div>

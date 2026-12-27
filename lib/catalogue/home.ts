@@ -19,9 +19,11 @@ export async function homeCategories(): Promise<HomeCategory[]> {
             orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
             select: { id: true, parentId: true, slug: true, name: true, nameAr: true },
         }),
-        prisma.product.groupBy({ by: ["categoryId"], where: buyableWhere(), _count: { _all: true } }),
+        // Each shop's offer counts, like the results the category opens
+        prisma.product.findMany({ where: { categoryId: { not: null }, listings: { some: buyableWhere() } }, select: { categoryId: true, _count: { select: { listings: { where: buyableWhere() } } } } }),
     ])
-    const own = new Map(counts.map((c) => [c.categoryId, c._count._all]))
+    const own = new Map<string | null, number>()
+    for (const p of counts) own.set(p.categoryId, (own.get(p.categoryId) ?? 0) + p._count.listings)
     return rows
         .filter((r) => r.parentId === null)
         .map((root) => {
@@ -42,7 +44,7 @@ export async function homeShops() {
             where: { status: "ACTIVE", deletedAt: null },
             select: { id: true, publicShopId: true, name: true, city: true, offersDelivery: true },
         }),
-        prisma.product.groupBy({ by: ["shopId"], where: buyableWhere(), _count: { _all: true } }),
+        prisma.shopListing.groupBy({ by: ["shopId"], where: buyableWhere(), _count: { _all: true } }),
     ])
     const own = new Map(counts.map((c) => [c.shopId, c._count._all]))
     const stocked = shops.map((s) => ({ ...s, products: own.get(s.id) ?? 0 })).filter((s) => s.products > 0)
@@ -69,14 +71,15 @@ export type HomeExample = {
  * total is preferred, because that is the point of the comparison. Null when no two shops can be compared.
  */
 export async function homeExample(): Promise<HomeExample | null> {
-    const widest = await prisma.product.groupBy({
-        by: ["catalogItemId"],
-        where: { ...buyableWhere(), catalogItemId: { not: null }, needsPriceReview: false, stock: { gte: EXAMPLE_QUANTITY } },
-        _count: { _all: true },
-        orderBy: [{ _count: { catalogItemId: "desc" } }, { catalogItemId: "asc" }],
-        take: 24,
+    const enough = { ...buyableWhere(), needsPriceReview: false, stock: { gte: EXAMPLE_QUANTITY } }
+    const products = await prisma.product.findMany({
+        where: { catalogItemId: { not: null }, listings: { some: enough } },
+        select: { catalogItemId: true, _count: { select: { listings: { where: enough } } } },
     })
-    const ids = widest.filter((w) => w._count._all > 1).flatMap((w) => (w.catalogItemId ? [w.catalogItemId] : []))
+    const offered = new Map<string, number>()
+    for (const p of products) offered.set(p.catalogItemId!, (offered.get(p.catalogItemId!) ?? 0) + p._count.listings)
+    // The items most shops sell
+    const ids = [...offered].filter(([, n]) => n > 1).sort(([a, n], [b, m]) => m - n || a.localeCompare(b)).slice(0, 24).map(([id]) => id)
     if (ids.length === 0) return null
 
     const [units, items, offers] = await Promise.all([

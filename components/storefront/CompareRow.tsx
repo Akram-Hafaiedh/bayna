@@ -119,7 +119,7 @@ export default async function CompareRow({ row, rank, basis, located, winner, sc
                 </dl>}
                 <div className="sm:w-[190px] sm:shrink-0">
                     {status === "ok" ? (
-                        <OrderButton productId={offer.id} quantity={row.units} label={t("compare.order")} main={winner} />
+                        <OrderButton listingId={offer.id} quantity={row.units} label={t("compare.order")} main={winner} />
                     ) : (
                         <p className="rounded-full bg-[#EEE9DC] px-4 py-3 text-center text-[14px] font-bold text-muted">{problem}</p>
                     )}

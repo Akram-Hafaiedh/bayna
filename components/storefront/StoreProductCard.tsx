@@ -72,7 +72,7 @@ export default async function StoreProductCard({ product: p, lang, children }: {
                     </span>
                     {p.sold.minOrderQty !== null && p.sold.minOrderQty !== 1 && <span className="text-muted">{t("product.min", { n: qtyText(units, p.sold.minOrderQty, p.sold.unit, lang) })}</span>}
                 </p>
-                {canAdd && <AddToRequest productId={p.id} name={name} sold={p.sold} stock={p.stock} />}
+                {canAdd && <AddToRequest listingId={p.id} name={name} sold={p.sold} stock={p.stock} />}
             </div>
         </article>
     )

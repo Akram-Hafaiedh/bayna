@@ -6,7 +6,7 @@ import { cache } from "react"
 import { prisma } from "@/lib/prisma"
 import { deliveryFeesOf } from "@/lib/shops/delivery"
 import { toQty } from "@/lib/shared/quantity"
-import { SOLD_SELECT, soldFields } from "./sold"
+import { SOLD_LISTING, SOLD_PRODUCT, soldFields } from "./sold"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { filterCategories, pathOfEach, STORE_PAGE_SIZE, type StoreQuery } from "./store-query"
 
@@ -27,8 +27,8 @@ export const getStore = cache(async (publicShopId: string) => {
 
 export type Store = NonNullable<Awaited<ReturnType<typeof getStore>>>
 
-const ORDER: Record<StoreQuery["sort"], Prisma.ProductOrderByWithRelationInput[]> = {
-    name: [{ name: "asc" }, { id: "asc" }],
+const ORDER: Record<StoreQuery["sort"], Prisma.ShopListingOrderByWithRelationInput[]> = {
+    name: [{ product: { name: "asc" } }, { id: "asc" }],
     price_asc: [{ priceTtc: "asc" }, { id: "asc" }],
     price_desc: [{ priceTtc: "desc" }, { id: "asc" }],
     newest: [{ createdAt: "desc" }, { id: "asc" }],
@@ -42,7 +42,7 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
             orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
             select: { id: true, parentId: true, slug: true, name: true, nameAr: true },
         }),
-        prisma.product.groupBy({ by: ["categoryId"], where: listed, _count: { _all: true } }),
+        prisma.product.groupBy({ by: ["categoryId"], where: { listings: { some: listed } }, _count: { _all: true } }),
     ])
 
     const all = perCategory.reduce((sum, row) => sum + row._count._all, 0)
@@ -54,42 +54,49 @@ export async function listStoreProducts(shopId: string, query: StoreQuery) {
     const chosen = query.category ? tree.find((c) => c.slug === query.category) : null
     const inCategory = chosen ? tree.filter((c) => paths.get(c.id)?.includes(chosen.id)).map((c) => c.id) : []
     const contains = { contains: query.q, mode: "insensitive" } as const
-    const where: Prisma.ProductWhereInput = {
+    const where: Prisma.ShopListingWhereInput = {
         ...listed,
-        ...(query.category ? { categoryId: { in: inCategory } } : {}),
-        ...(query.q ? { OR: [{ name: contains }, { nameAr: contains }, { brand: contains }, { sku: contains }] } : {}),
+        product: {
+            ...(query.category ? { categoryId: { in: inCategory } } : {}),
+            ...(query.q ? { OR: [{ name: contains }, { nameAr: contains }, { brand: contains }, { sku: contains }] } : {}),
+        },
     }
 
-    const total = await prisma.product.count({ where })
+    const total = await prisma.shopListing.count({ where })
     const pageCount = Math.max(1, Math.ceil(total / STORE_PAGE_SIZE))
     const page = Math.min(query.page, pageCount)
-    const rows = await prisma.product.findMany({
+    const rows = await prisma.shopListing.findMany({
         where,
         orderBy: ORDER[query.sort],
         skip: (page - 1) * STORE_PAGE_SIZE,
         take: STORE_PAGE_SIZE,
         select: {
-            publicProductId: true, name: true, nameAr: true, brand: true, price: true, priceTtc: true, ...SOLD_SELECT,
-            stock: true, needsPriceReview: true, images: true,
-            catalogItem: { select: { slug: true, isActive: true, deletedAt: true, images: true } },
+            publicListingId: true, price: true, priceTtc: true, stock: true, needsPriceReview: true, ...SOLD_LISTING,
+            product: {
+                select: {
+                    name: true, nameAr: true, brand: true, images: true, ...SOLD_PRODUCT,
+                    catalogItem: { select: { slug: true, isActive: true, deletedAt: true, images: true } },
+                },
+            },
         },
     })
 
     return {
         categories, all, total, page, pageCount,
         items: rows.map((p) => ({
-            id: p.publicProductId,
-            name: p.name,
-            nameAr: p.nameAr,
-            brand: p.brand,
+            /** The product in this shop: what the cart is told */
+            id: p.publicListingId,
+            name: p.product.name,
+            nameAr: p.product.nameAr,
+            brand: p.product.brand,
             sold: soldFields(p),
             priceHt: Number(p.price),
             priceTtc: Number(p.priceTtc),
             stock: toQty(p.stock),
             needsPriceReview: p.needsPriceReview,
-            photos: photosOf(p.images, p.catalogItem?.images),
+            photos: photosOf(p.product.images, p.product.catalogItem?.images),
             /** The "same product in every shop" page, when the product is linked to a live catalogue item */
-            compareSlug: p.catalogItem?.isActive && !p.catalogItem.deletedAt ? p.catalogItem.slug : null,
+            compareSlug: p.product.catalogItem?.isActive && !p.product.catalogItem.deletedAt ? p.product.catalogItem.slug : null,
         })),
     }
 }

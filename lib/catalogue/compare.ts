@@ -67,7 +67,7 @@ export function compareBasis(compareUnit: string | null, offers: readonly Public
 /** A shop's offer as the comparison needs it */
 export function compareOffer(o: PublicOffer, basis: string | null, units: readonly UnitInfo[]) {
     return {
-        id: o.publicProductId,
+        id: o.listingId,
         shop: o.shop,
         photos: o.photos,
         ownPhotos: o.ownPhotos,

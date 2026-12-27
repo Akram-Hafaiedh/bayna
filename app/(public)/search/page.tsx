@@ -112,10 +112,10 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
                     <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-5">
                         {offers.map((o) => (
                             <StoreProductCard
-                                key={o.publicProductId}
+                                key={o.listingId}
                                 lang={lang}
                                 product={{
-                                    id: o.publicProductId,
+                                    id: o.listingId,
                                     name: o.name,
                                     nameAr: o.nameAr,
                                     brand: o.brand,

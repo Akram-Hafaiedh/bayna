@@ -16,28 +16,29 @@ export type SoldFields = Sold & {
     packs: PackOffer[]
 }
 
-/** What to read from Product (with `unit`, `minOrderQty` and the content, which are its own columns) */
-export const SOLD_SELECT = {
+/** What to read from Product: how the company sells it */
+export const SOLD_PRODUCT = {
     unit: true,
     contentQty: true,
     contentUnit: true,
-    minOrderQty: true,
     unitRef: { select: { decimals: true } },
-    packs: { orderBy: { sortOrder: "asc" }, select: { publicPackId: true, name: true, size: true, priceTtc: true } },
+} as const
+
+/** What to read from ShopListing: the shop's own minimum and pack prices */
+export const SOLD_LISTING = {
+    minOrderQty: true,
+    packs: { orderBy: { pack: { sortOrder: "asc" } }, select: { priceTtc: true, pack: { select: { publicPackId: true, name: true, size: true } } } },
 } as const
 
 type Num = { toString(): string }
 type Row = {
-    unit: string
-    contentQty: Num | null
-    contentUnit: string | null
     minOrderQty: Num | null
-    unitRef: { decimals: number }
-    packs: { publicPackId: string; name: string; size: Num; priceTtc: Num }[]
+    packs: { priceTtc: Num; pack: { publicPackId: string; name: string; size: Num } }[]
+    product: { unit: string; contentQty: Num | null; contentUnit: string | null; unitRef: { decimals: number } }
 }
 
-export function soldFields(p: Row): SoldFields {
-    const minOrderQty = toQtyOrNull(p.minOrderQty)
+export function soldFields({ product: p, ...listing }: Row): SoldFields {
+    const minOrderQty = toQtyOrNull(listing.minOrderQty)
     return {
         unit: p.unit,
         contentQty: toQtyOrNull(p.contentQty),
@@ -45,6 +46,6 @@ export function soldFields(p: Row): SoldFields {
         decimals: p.unitRef.decimals,
         minOrderQty,
         min: minQty(minOrderQty, p.unitRef.decimals),
-        packs: p.packs.map((k) => ({ id: k.publicPackId, name: k.name, size: toQty(k.size), priceTtc: Number(k.priceTtc) })),
+        packs: listing.packs.map((k) => ({ id: k.pack.publicPackId, name: k.pack.name, size: toQty(k.pack.size), priceTtc: Number(k.priceTtc) })),
     }
 }
