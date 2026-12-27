@@ -33,7 +33,7 @@ FOR EACH ROW EXECUTE FUNCTION price_history_guard();
 
 -- Every product that exists starts with a history: its current price, dated by when the price was last set.
 -- Idempotent: a product that already has a row is skipped.
-INSERT INTO "PriceHistory" ("shopId", "productId", "price", "priceTtc", "reason", "createdAt")
+INSERT INTO "PriceHistory" ("shopId", "listingId", "price", "priceTtc", "reason", "createdAt")
 SELECT p."shopId", p."id", p."price", p."priceTtc", 'INITIAL', coalesce(p."priceUpdatedAt", p."createdAt")
-FROM "Product" p
-WHERE NOT EXISTS (SELECT 1 FROM "PriceHistory" h WHERE h."productId" = p."id");
+FROM "ShopListing" p
+WHERE NOT EXISTS (SELECT 1 FROM "PriceHistory" h WHERE h."listingId" = p."id");

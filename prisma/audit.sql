@@ -199,7 +199,8 @@ SELECT audit_attach('Category');
 SELECT audit_attach('CatalogItem');
 SELECT audit_attach('CatalogSuggestion');
 -- priceTtc is worked out from the price and the taxes: changing it alone (a tax rate changed) writes no log row
-SELECT audit_attach('Product', 'priceTtc');
+SELECT audit_attach('Product');
+SELECT audit_attach('ShopListing', 'priceTtc');
 SELECT audit_attach('PasswordResetToken', '', 'token');
 SELECT audit_attach('LoginSession', 'lastActiveAt');
 SELECT audit_attach('AccessRole');

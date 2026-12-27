@@ -2,13 +2,14 @@
 -- Prisma generates the tables; this adds what it cannot express. The baseline script (npm run db:baseline)
 -- appends every file in prisma/sql/ after prisma/audit.sql, in name order.
 SELECT audit_attach('Unit');
-SELECT audit_attach('ProductPack', 'priceTtc');
+SELECT audit_attach('ProductPack');
+SELECT audit_attach('ListingPack', 'priceTtc');
 
 ALTER TABLE "Unit" ADD CONSTRAINT "Unit_factor_positive" CHECK ("factor" > 0 AND ("kind" <> 'COUNT' OR "factor" = 1));
 ALTER TABLE "Unit" ADD CONSTRAINT "Unit_decimals_range" CHECK ("decimals" BETWEEN 0 AND 3);
 
 ALTER TABLE "ProductPack" ADD CONSTRAINT "ProductPack_size_positive" CHECK ("size" > 0);
-ALTER TABLE "ProductPack" ADD CONSTRAINT "ProductPack_price_positive" CHECK ("price" > 0 AND "priceTtc" >= 0);
+ALTER TABLE "ListingPack" ADD CONSTRAINT "ListingPack_price_positive" CHECK ("price" > 0 AND "priceTtc" >= 0);
 
 -- What a package holds: an amount and its unit, or neither.
 ALTER TABLE "Product" ADD CONSTRAINT "Product_content_complete"
@@ -17,12 +18,8 @@ ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_content_complete"
   CHECK (("contentQty" IS NULL) = ("contentUnit" IS NULL));
 ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_packSize_positive" CHECK ("packSize" > 0);
 
--- A shop lists a catalogue item once per content; two rows with no content count as the same.
-CREATE UNIQUE INDEX "Product_one_listing_per_content" ON "Product" ("shopId", "catalogItemId", "contentQty", "contentUnit")
-  NULLS NOT DISTINCT WHERE "catalogItemId" IS NOT NULL;
-
 -- The cart holds a product once as single units (no pack), and once per pack.
-CREATE UNIQUE INDEX "EstimateLine_one_per_pack" ON "EstimateLine" ("estimateId", "productId", "packId") NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX "EstimateLine_one_per_pack" ON "EstimateLine" ("estimateId", "listingId", "packId") NULLS NOT DISTINCT;
 
 -- The units every database starts with. A platform team member can add more from the admin area.
 INSERT INTO "Unit" ("id", "code", "name", "labelEn", "labelFr", "labelAr", "kind", "factor", "decimals", "sortOrder", "updatedAt") VALUES

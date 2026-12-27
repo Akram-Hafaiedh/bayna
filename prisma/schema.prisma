@@ -151,38 +151,38 @@ model Shop {
   locationSource LocationSource?
 
   // Where the shop is in its life; only ACTIVE shops can be opened and sell (see lib/shop-status.ts).
-  status      ShopStatus @default(PENDING)
+  status               ShopStatus @default(PENDING)
   // Delivery the shop offers buyers (see FulfilmentMethod.DELIVERY on OrderShop). When offersDelivery
   // is false the others are ignored. deliveryGovernorates holds governorate names (lib/shared/
   // governorates.ts); empty means the shop delivers nowhere until it picks some.
-  offersDelivery       Boolean  @default(false)
+  offersDelivery       Boolean    @default(false)
   // Fee in TND for each governorate, {"Tunis": 0, "Sfax": 90}; 0 = free. Read it with lib/shops/delivery.ts
-  deliveryFees         Json     @default("{}")
+  deliveryFees         Json       @default("{}")
   // One fee for everywhere, for governorates deliveryFees does not mention (shops saved before it existed); null = free
-  deliveryFee          Decimal? @db.Decimal(12, 3)
+  deliveryFee          Decimal?   @db.Decimal(12, 3)
   deliveryGovernorates String[]
   // Set when an active shop changes its name, address, city, governorate or location, so an admin
   // sees it in the shops list. The shop stays live. Cleared by "Mark reviewed".
-  needsReview Boolean    @default(false)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  createdById String?
-  updatedById String?
-  deletedAt   DateTime?
-  deletedById String?
+  needsReview          Boolean    @default(false)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  createdById          String?
+  updatedById          String?
+  deletedAt            DateTime?
+  deletedById          String?
 
   // The company this shop belongs to. Every shop has one.
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
-  products          Product[]
+  listings          ShopListing[]
   suggestions       CatalogSuggestion[]
   accessAssignments AccessAssignment[]
   accessRoles       AccessRole[]
   invites           AccessInvite[]
-  warehouses        Warehouse[]
+  // The warehouses it sells from; one can serve several shops of the company
+  warehouses        ShopWarehouse[]
   stockMovements    StockMovement[]
-  taxRates          TaxRate[]
   priceHistory      PriceHistory[]
 
   orderShops OrderShop[]
@@ -204,16 +204,16 @@ enum ShopStatus {
 // assignments, which apply to every shop) and, later, its plan. Address, map pin, hours, stock and
 // orders belong to the shop.
 model Company {
-  id               String  @id @default(cuid())
+  id              String  @id @default(cuid())
   // Opaque id for URLs, like Shop.publicShopId
   publicCompanyId String  @unique @default(cuid())
-  name             String // trade name, shown to staff
-  legalName        String? // official company name
-  taxId            String? // matricule fiscal
-  registryNumber   String? // trade registry number (RNE)
-  billingEmail     String?
-  billingPhone     String?
-  billingAddress   String?
+  name            String // trade name, shown to staff
+  legalName       String? // official company name
+  taxId           String? // matricule fiscal
+  registryNumber  String? // trade registry number (RNE)
+  billingEmail    String?
+  billingPhone    String?
+  billingAddress  String?
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -222,30 +222,34 @@ model Company {
   deletedAt   DateTime?
   deletedById String?
 
-  shops             Shop[]
-  accessAssignments AccessAssignment[]
-  accessRoles       AccessRole[]
-  invites           AccessInvite[]
+  shops              Shop[]
+  // What the company sells, stores and charges, shared by its shops
+  products           Product[]
+  warehouses         Warehouse[]
+  taxRates           TaxRate[]
+  accessAssignments  AccessAssignment[]
+  accessRoles        AccessRole[]
+  invites            AccessInvite[]
   // The plan this company pays for; none = the free plan (see lib/plans.ts)
-  subscription      Subscription?
-  billingInvoices   BillingInvoice[]
+  subscription       Subscription?
+  billingInvoices    BillingInvoice[]
   subscriptionAddOns SubscriptionAddOn[]
 
   purchases Order[]
 }
 
 model Category {
-  id          String     @id @default(cuid())
+  id               String     @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
-  publicCategoryId String  @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  name        String     @unique
-  nameAr      String?
-  slug        String     @unique
-  description String?
-  parentId    String?
-  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
-  children    Category[] @relation("CategoryTree")
-  sortOrder   Int        @default(0)
+  publicCategoryId String     @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  name             String     @unique
+  nameAr           String?
+  slug             String     @unique
+  description      String?
+  parentId         String?
+  parent           Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children         Category[] @relation("CategoryTree")
+  sortOrder        Int        @default(0)
 
   catalogItems CatalogItem[]
   products     Product[]
@@ -295,23 +299,23 @@ model Unit {
 }
 
 model CatalogItem {
-  id          String   @id @default(cuid())
+  id                  String   @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
-  publicCatalogItemId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  name        String
-  nameAr      String?
-  slug        String   @unique
-  description String?
-  brand       String?
-  unit        String   @default("PIECE")
-  unitRef     Unit     @relation("CatalogItemUnit", fields: [unit], references: [code])
+  publicCatalogItemId String   @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  name                String
+  nameAr              String?
+  slug                String   @unique
+  description         String?
+  brand               String?
+  unit                String   @default("PIECE")
+  unitRef             Unit     @relation("CatalogItemUnit", fields: [unit], references: [code])
   // Compare shops in this unit (kg) instead of the unit sold (bag), using what each shop's package contains
-  compareUnit    String?
-  compareUnitRef Unit?   @relation("CatalogItemCompareUnit", fields: [compareUnit], references: [code], onDelete: Restrict)
-  categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id])
-  images      String[]
-  isActive    Boolean  @default(true)
+  compareUnit         String?
+  compareUnitRef      Unit?    @relation("CatalogItemCompareUnit", fields: [compareUnit], references: [code], onDelete: Restrict)
+  categoryId          String
+  category            Category @relation(fields: [categoryId], references: [id])
+  images              String[]
+  isActive            Boolean  @default(true)
 
   products    Product[]
   suggestions CatalogSuggestion[]
@@ -331,11 +335,11 @@ model CatalogItem {
 // Created alongside a custom product; on approval the product is linked to the
 // resulting CatalogItem so it joins price comparisons.
 model CatalogSuggestion {
-  id     String @id @default(cuid())
+  id                 String @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
   publicSuggestionId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  shopId String
-  shop   Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId             String
+  shop               Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
   // The shop's custom product that triggered the suggestion (relinked on approval)
   productId String?  @unique
@@ -375,8 +379,8 @@ model Warehouse {
   id                String          @id @default(cuid())
   // What links and API calls show instead of `id` (16 random hex characters, made by the database)
   publicWarehouseId String          @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  shopId            String
-  shop              Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  companyId         String
+  company           Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   name              String
   address           String?
   city              String
@@ -384,7 +388,6 @@ model Warehouse {
   latitude          Float?
   longitude         Float?
   locationSource    LocationSource?
-  isDefault         Boolean         @default(false)
   // Set when archived: keeps its history, takes no new stock, does not count toward the plan limit
   archivedAt        DateTime?
 
@@ -393,12 +396,13 @@ model Warehouse {
   createdById String?
   updatedById String?
 
+  shops       ShopWarehouse[]
   stockLevels StockLevel[]
   movements   StockMovement[]
 
   orderShops OrderShop[]
 
-  @@index([shopId])
+  @@index([companyId])
 }
 
 // How many of one product one warehouse holds. Never negative (a CHECK in prisma/sql/inventory.sql).
@@ -436,6 +440,7 @@ enum StockMovementType {
 // Who and when come from the audit columns (createdById, createdAt). A transfer is two rows sharing transferId.
 model StockMovement {
   id           String            @id @default(cuid())
+  // The shop it was done from; the warehouse may serve others too
   shopId       String
   shop         Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
   warehouseId  String
@@ -485,8 +490,8 @@ model TaxRate {
   id          String       @id @default(cuid())
   // What links and API calls show instead of `id` (16 random hex characters, made by the database)
   publicTaxId String       @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  shopId      String
-  shop        Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  companyId   String
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
   name        String
   kind        TaxKind
   // A percentage (0 to 100) or an amount in TND; at most 4 decimals
@@ -502,22 +507,22 @@ model TaxRate {
   createdById String?
   updatedById String?
 
-  @@unique([shopId, name])
-  @@index([shopId, sortOrder])
+  @@unique([companyId, name])
+  @@index([companyId, sortOrder])
 }
 
 // The price of a product over time: a row each time its price before tax or its price with tax changes
 // (lib/pricing/price-history.ts writes them, in the same transaction as the change). Append-only
 // (prisma/sql/price-history.sql); read it, never edit it.
 model PriceHistory {
-  id        String  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id        String      @id @default(dbgenerated("(gen_random_uuid())::text"))
   shopId    String
-  shop      Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  shop      Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  listingId String
+  listing   ShopListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
   // Price before tax (HT) and price with tax (TTC) after the change
-  price     Decimal @db.Decimal(12, 3)
-  priceTtc  Decimal @db.Decimal(12, 3)
+  price     Decimal     @db.Decimal(12, 3)
+  priceTtc  Decimal     @db.Decimal(12, 3)
   // INITIAL (the first price), PRICE (the price changed) or TAX (only the price with tax changed)
   reason    String
 
@@ -526,7 +531,7 @@ model PriceHistory {
   createdById String?
   updatedById String?
 
-  @@index([productId, createdAt])
+  @@index([listingId, createdAt])
   @@index([shopId, createdAt])
 }
 
@@ -555,16 +560,12 @@ model ProductPack {
   productId    String
   product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  name     String
+  name      String
   // How many of the product's units it holds
-  size     Decimal @db.Decimal(14, 3)
-  // For the whole pack, before tax. `priceTtc` is kept in step by lib/pricing (never set it directly).
-  price    Decimal @db.Decimal(12, 3)
-  priceTtc Decimal @default(0) @db.Decimal(12, 3)
+  size      Decimal @db.Decimal(14, 3)
+  sortOrder Int     @default(0)
 
-  sortOrder Int @default(0)
-
-  estimateLines EstimateLine[]
+  prices ListingPack[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -574,37 +575,102 @@ model ProductPack {
   @@unique([productId, size])
 }
 
+// A pack one shop sells, at that shop's price. A shop without a row for a pack does not sell it.
+model ListingPack {
+  id        String      @id @default(cuid())
+  listingId String
+  listing   ShopListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  packId    String
+  pack      ProductPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  // For the whole pack, before tax. `priceTtc` is kept in step by lib/pricing (never set it directly).
+  price    Decimal @db.Decimal(12, 3)
+  priceTtc Decimal @default(0) @db.Decimal(12, 3)
+
+  estimateLines EstimateLine[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@unique([listingId, packId])
+  @@index([packId])
+}
+
 model Product {
-  id              String @id @default(cuid())
-  // What links and API calls show instead of `id` (16 random hex characters, made by the database)
-  publicProductId String @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  shopId          String
-  shop            Shop   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  id              String  @id @default(cuid())
+  // What the shop's links and API calls show instead of `id` (16 random hex characters, made by the database)
+  publicProductId String  @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  companyId       String
+  company         Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
   // Optional link to the shared catalogue — enables price comparison
   catalogItemId String?
   catalogItem   CatalogItem? @relation(fields: [catalogItemId], references: [id])
 
-  // Shop's own data (can differ from catalogue)
-  name        String
-  nameAr      String?
-  description String?
-  brand       String?
-  sku         String?
-  unit        String  @default("PIECE")
-  unitRef     Unit    @relation("ProductUnit", fields: [unit], references: [code])
+  // The company's own data (can differ from catalogue)
+  name           String
+  nameAr         String?
+  description    String?
+  brand          String?
+  sku            String?
+  unit           String   @default("PIECE")
+  unitRef        Unit     @relation("ProductUnit", fields: [unit], references: [code])
   // What one unit holds, when it is a package: a bag of 50 KILOGRAM. Both set or both empty.
   contentQty     Decimal? @db.Decimal(14, 3)
   contentUnit    String?
   contentUnitRef Unit?    @relation("ProductContentUnit", fields: [contentUnit], references: [code], onDelete: Restrict)
 
+  // What the company pays for one unit, before tax. Never shown to buyers; feeds margin in the back office.
+  costPrice Decimal? @db.Decimal(12, 3)
+  // The company says this product carries no tax. A product with no taxes that is not marked exempt is "tax to set".
+  taxExempt Boolean  @default(false)
+
+  // Useful for free-form products that have no catalogItem
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id])
+
+  images String[]
+
+  suggestion CatalogSuggestion?
+
+  // The shops that sell it, each at its own price
+  listings    ShopListing[]
+  // Stock per warehouse. ShopListing.stock is the total of the warehouses that shop sells from.
+  stockLevels StockLevel[]
+  movements   StockMovement[]
+  taxes       ProductTax[]
+  packs       ProductPack[]
+  orderItems  OrderItem[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  // A company has a catalogue item once per package content (a 25 kg bag and a 50 kg bag are two products).
+  // Checked in lib/products/listings.ts, not by an index.
+  @@index([companyId, catalogItemId])
+  @@index([catalogItemId])
+  @@index([categoryId])
+  @@index([name])
+}
+
+// A product as one shop sells it: its price, whether it is visible, and what the shop can sell now.
+model ShopListing {
+  id              String  @id @default(cuid())
+  // What buyers' carts and the platform team's links use (a product alone does not say which shop)
+  publicListingId String  @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  shopId          String
+  shop            Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
   // The price BEFORE tax (HT). What a buyer sees is `priceTtc`, kept in step by lib/pricing (never set it directly).
   price       Decimal       @db.Decimal(12, 3)
   priceTtc    Decimal       @default(0) @db.Decimal(12, 3)
-  // What the shop pays for one unit, before tax. Never shown to buyers; feeds margin in the back office.
-  costPrice   Decimal?      @db.Decimal(12, 3)
-  // The shop says this product carries no tax. A product with no taxes that is not marked exempt is "tax to set".
-  taxExempt   Boolean       @default(false)
+  // Stock in the warehouses this shop sells from, kept in step by lib/inventory (never set it directly)
   stock       Decimal       @default(0) @db.Decimal(14, 3)
   // DRAFT, ACTIVE, HIDDEN or BLOCKED (by the platform team); see lib/product-status.ts
   status      ProductStatus @default(ACTIVE)
@@ -619,39 +685,39 @@ model Product {
   needsPriceReview  Boolean   @default(false)
   priceReviewReason String?
 
-  // Useful for free-form products that have no catalogItem
-  categoryId String?
-  category   Category? @relation(fields: [categoryId], references: [id])
-
-  images String[]
-
-  suggestion CatalogSuggestion?
-
-  // Stock per warehouse. `stock` above is the total of these, kept in step by lib/inventory (never set it directly).
-  stockLevels StockLevel[]
-  movements   StockMovement[]
-
-  taxes        ProductTax[]
-  priceHistory PriceHistory[]
-  packs        ProductPack[]
+  packs         ListingPack[]
+  priceHistory  PriceHistory[]
+  estimateLines EstimateLine[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   createdById String?
   updatedById String?
+  // In the shop's Trash; the product itself stays with the company
   deletedAt   DateTime?
   deletedById String?
 
-  estimateLines EstimateLine[]
-  orderItems    OrderItem[]
+  @@unique([shopId, productId])
+  @@index([productId])
+}
 
-  // A shop lists a catalogue item once per package content (a 25 kg bag and a 50 kg bag are two products):
-  // unique index "Product_one_listing_per_content" in prisma/sql/units.sql, which Prisma cannot express.
-  @@index([shopId, catalogItemId])
-  @@index([shopId])
-  @@index([catalogItemId])
-  @@index([categoryId])
-  @@index([name])
+// A warehouse a shop sells from. Its stock is shared by every shop linked to it.
+model ShopWarehouse {
+  id          String    @id @default(cuid())
+  shopId      String
+  shop        Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  // One per shop: unique index "ShopWarehouse_one_default_per_shop" in prisma/sql/inventory.sql
+  isDefault   Boolean   @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@unique([shopId, warehouseId])
+  @@index([warehouseId])
 }
 
 model PasswordResetToken {
@@ -768,8 +834,8 @@ model AccessRole {
   name         String
   description  String?
   scope        AccessScope // follows the owner, kept for easy queries
-  companyId   String?
-  company     Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId    String?
+  company      Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   shopId       String?
   shop         Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
   permissions  String[]
@@ -802,8 +868,8 @@ model AccessAssignment {
   scope              AccessScope
   shopId             String? // the shop, for SHOP scope; null otherwise
   shop               Shop?            @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  companyId         String? // the company, for COMPANY scope; null otherwise
-  company           Company?        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId          String? // the company, for COMPANY scope; null otherwise
+  company            Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   status             AssignmentStatus @default(ACTIVE)
 
   expiresAt DateTime? // time-boxed access
@@ -832,8 +898,8 @@ model AccessInvite {
   scope          AccessScope // SHOP or COMPANY (never PLATFORM)
   shopId         String? // the shop, for SHOP scope
   shop           Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  companyId     String? // the company, for COMPANY scope
-  company       Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId      String? // the company, for COMPANY scope
+  company        Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   roleId         String
   role           AccessRole  @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
@@ -935,19 +1001,19 @@ model Plan {
   createdById String?
   updatedById String?
 
-  subscriptions Subscription[]
+  subscriptions   Subscription[]
   billingInvoices BillingInvoice[]
 }
 
 model Subscription {
   id                 String             @id @default(cuid())
-  companyId         String             @unique
-  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId          String             @unique
+  company            Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
   planId             String
   plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
   status             SubscriptionStatus @default(ACTIVE)
   // "monthly" | "yearly" — which price column the subscription was confirmed at
-  billingPeriod      String              @default("monthly")
+  billingPeriod      String             @default("monthly")
   trialEndsAt        DateTime?
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
@@ -979,51 +1045,51 @@ enum BillingInvoiceStatus {
 // platform team confirms the payment arrived (bank transfer for now; a payment webhook later);
 // confirming a PLAN_CHANGE puts the company on the new plan, confirming a CANCELLATION ends it.
 model BillingInvoice {
-  id         String   @id @default(cuid())
+  id            String               @id @default(cuid())
   // Opaque id for admin URLs, like Shop.publicShopId
-  publicId   String   @unique @default(cuid())
+  publicId      String               @unique @default(cuid())
   // Human number shown to the company, e.g. BY-2026-0007 (generated on create)
-  number     String   @unique
-  companyId String
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  kind       BillingInvoiceKind
+  number        String               @unique
+  companyId     String
+  company       Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind          BillingInvoiceKind
   // The plan a PLAN_CHANGE moves to; null for a CANCELLATION request
-  planId     String?
-  plan       Plan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planId        String?
+  plan          Plan?                @relation(fields: [planId], references: [id], onDelete: Restrict)
   // The plan whose prices an ADD_ON invoice was quoted at; null otherwise
-  planKey    String?
+  planKey       String?
   // "monthly" | "yearly" — which price the amount was taken from
-  period     String   @default("monthly")
+  period        String               @default("monthly")
   // TND, tax included
-  amount     Decimal  @db.Decimal(12, 3)
-  currency   String   @default("TND")
-  status     BillingInvoiceStatus @default(PENDING)
-  dueAt      DateTime?
+  amount        Decimal              @db.Decimal(12, 3)
+  currency      String               @default("TND")
+  status        BillingInvoiceStatus @default(PENDING)
+  dueAt         DateTime?
   confirmedAt   DateTime?
   confirmedById String?
-  note       String?
+  note          String?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String?
   updatedById String?
 
+  lines BillingInvoiceLine[]
+
   @@index([companyId, status])
   @@index([status])
-
-  lines BillingInvoiceLine[]
 }
 
 // One purchased add-on inside an ADD_ON invoice (seats, shops, products…).
 model BillingInvoiceLine {
-  id        String         @id @default(cuid())
-  invoiceId String
-  invoice   BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  addOnId   String
-  addOn     AddOn          @relation(fields: [addOnId], references: [id], onDelete: Restrict)
-  quantity  Int
-  unitAmount Decimal       @db.Decimal(12, 3)
-  amount    Decimal       @db.Decimal(12, 3)
+  id         String         @id @default(cuid())
+  invoiceId  String
+  invoice    BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  addOnId    String
+  addOn      AddOn          @relation(fields: [addOnId], references: [id], onDelete: Restrict)
+  quantity   Int
+  unitAmount Decimal        @db.Decimal(12, 3)
+  amount     Decimal        @db.Decimal(12, 3)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1039,17 +1105,17 @@ model BillingInvoiceLine {
 //   prices = { "monthly": { "PRO": 10, "BUSINESS": 8 }, "yearly": { "PRO": 100, "BUSINESS": 80 } }
 // A missing plan/period price means "not sold self-serve" (contact support).
 model AddOn {
-  id          String   @id @default(cuid())
-  key         String   @unique // EXTRA_SEAT, EXTRA_SHOP, EXTRA_PRODUCTS_500…
+  id          String  @id @default(cuid())
+  key         String  @unique // EXTRA_SEAT, EXTRA_SHOP, EXTRA_PRODUCTS_500…
   name        String
   description String?
   // The plan limit this extends: teamSeats | shops | products (see lib/plans/plans.ts)
   limitKey    String
   // How much of that limit ONE unit adds: 1 seat, 1 shop, 500 products…
-  unitQty     Int      @default(1)
-  prices      Json     @default("{}")
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
+  unitQty     Int     @default(1)
+  prices      Json    @default("{}")
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1064,12 +1130,12 @@ model AddOn {
 // Rows are only created when the invoice is confirmed — a pending purchase lives on the
 // invoice lines, so voiding needs no cleanup.
 model SubscriptionAddOn {
-  id         String   @id @default(cuid())
+  id        String  @id @default(cuid())
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  addOnId    String
-  addOn      AddOn    @relation(fields: [addOnId], references: [id], onDelete: Restrict)
-  quantity   Int
+  addOnId   String
+  addOn     AddOn   @relation(fields: [addOnId], references: [id], onDelete: Restrict)
+  quantity  Int
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1100,22 +1166,22 @@ enum ContactStatus {
 }
 
 model ContactMessage {
-  id          String        @id @default(cuid())
+  id              String        @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
-  publicMessageId String     @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  name        String
-  email       String
-  topic       ContactTopic
-  message     String
-  status      ContactStatus @default(NEW)
+  publicMessageId String        @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  name            String
+  email           String
+  topic           ContactTopic
+  message         String
+  status          ContactStatus @default(NEW)
   // Set when the sender was signed in
-  userId      String?
-  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId          String?
+  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   // Kept to limit abuse (a few messages per hour); not shown outside the admin area
-  ip          String?
-  userAgent   String?
-  handledAt   DateTime?
-  handledById String?
+  ip              String?
+  userAgent       String?
+  handledAt       DateTime?
+  handledById     String?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1136,22 +1202,22 @@ enum ImpersonationMode {
 }
 
 model ImpersonationSession {
-  id           String            @id @default(cuid())
+  id                    String            @id @default(cuid())
   // Opaque id for links and API calls, like Shop.publicShopId
-  publicImpersonationId String    @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  adminId      String // the real person (platform staff)
-  targetUserId String // the account being viewed
-  mode         ImpersonationMode @default(READ_ONLY)
-  reason       String
+  publicImpersonationId String            @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  adminId               String // the real person (platform staff)
+  targetUserId          String // the account being viewed
+  mode                  ImpersonationMode @default(READ_ONLY)
+  reason                String
   // Set when the session was started from a support ticket (Support module)
-  ticketId     String?
-  startedAt    DateTime          @default(now())
-  expiresAt    DateTime
-  endedAt      DateTime?
+  ticketId              String?
+  startedAt             DateTime          @default(now())
+  expiresAt             DateTime
+  endedAt               DateTime?
   // ADMIN (clicked Exit), EXPIRED (found past its time), SIGNED_OUT (the staff member signed out), STAFF (ended by another staff member)
-  endedBy      String?
-  ip           String?
-  userAgent    String?
+  endedBy               String?
+  ip                    String?
+  userAgent             String?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1221,37 +1287,37 @@ model Estimate {
 }
 
 model EstimateLine {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   estimateId String
-  estimate   Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
-  productId  String
-  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  estimate   Estimate     @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  listingId  String
+  listing    ShopListing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
   // The pack chosen, and `quantity` counts packs; empty = single units
   packId     String?
-  pack       ProductPack? @relation(fields: [packId], references: [id], onDelete: Cascade)
-  quantity   Decimal  @db.Decimal(14, 3)
+  pack       ListingPack? @relation(fields: [packId], references: [id], onDelete: Cascade)
+  quantity   Decimal      @db.Decimal(14, 3)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String?
   updatedById String?
 
-  // One line per product and pack: unique index "EstimateLine_one_per_pack" in prisma/sql/units.sql
+  // One line per listing and pack: unique index "EstimateLine_one_per_pack" in prisma/sql/units.sql
   @@index([estimateId])
-  @@index([productId])
+  @@index([listingId])
   @@index([packId])
 }
 
 // What the buyer placed. Orders are never deleted by their buyers or shops: they are cancelled.
 model Order {
-  id              String      @id @default(cuid())
-  publicOrderId   String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  orderNumber     Int         @unique @default(autoincrement()) // the number people read out: "order 1042"
-  buyerId         String // the person who placed it
-  buyer           User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  id             String      @id @default(cuid())
+  publicOrderId  String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
+  orderNumber    Int         @unique @default(autoincrement()) // the number people read out: "order 1042"
+  buyerId        String // the person who placed it
+  buyer          User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
   buyerCompanyId String? // set when the person bought for a company
-  buyerCompany   Company?   @relation(fields: [buyerCompanyId], references: [id], onDelete: Restrict)
-  status          OrderStatus @default(OPEN)
+  buyerCompany   Company?    @relation(fields: [buyerCompanyId], references: [id], onDelete: Restrict)
+  status         OrderStatus @default(OPEN)
 
   // The buyer as they were at checkout
   buyerName        String
@@ -1269,12 +1335,12 @@ model Order {
   deliveryLongitude   Float?
   buyerNote           String?
 
-  currency   String  @default("TND")
-  subtotalHt Decimal @db.Decimal(12, 3) // sum of the slices
-  taxTotal   Decimal @db.Decimal(12, 3)
+  currency    String  @default("TND")
+  subtotalHt  Decimal @db.Decimal(12, 3) // sum of the slices
+  taxTotal    Decimal @db.Decimal(12, 3)
   // Sum of the slices' delivery fees (untaxed)
   deliveryFee Decimal @default(0) @db.Decimal(12, 3)
-  totalTtc   Decimal @db.Decimal(12, 3)
+  totalTtc    Decimal @db.Decimal(12, 3)
 
   shops OrderShop[]
 
@@ -1313,11 +1379,11 @@ model OrderShop {
   respondedAt  DateTime? // when the shop accepted or declined
   completedAt  DateTime?
 
-  subtotalHt Decimal @db.Decimal(12, 3)
-  taxTotal   Decimal @db.Decimal(12, 3)
+  subtotalHt  Decimal @db.Decimal(12, 3)
+  taxTotal    Decimal @db.Decimal(12, 3)
   // The shop's flat delivery fee, copied at checkout when fulfilment is DELIVERY (untaxed).
   deliveryFee Decimal @default(0) @db.Decimal(12, 3)
-  totalTtc   Decimal @db.Decimal(12, 3)
+  totalTtc    Decimal @db.Decimal(12, 3)
 
   items   OrderItem[]
   history OrderStatusHistory[]
@@ -1341,14 +1407,14 @@ model OrderItem {
   productId   String? // kept for links; empty if the product row is ever removed
   product     Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
 
-  productName String
-  sku         String?
-  unit        String
-  unitRef     Unit      @relation("OrderItemUnit", fields: [unit], references: [code])
+  productName    String
+  sku            String?
+  unit           String
+  unitRef        Unit     @relation("OrderItemUnit", fields: [unit], references: [code])
   // Packs when packName is set, else units. The stock taken is quantity × packSize.
-  quantity    Decimal   @db.Decimal(14, 3)
-  packName    String?
-  packSize    Decimal   @default(1) @db.Decimal(14, 3)
+  quantity       Decimal  @db.Decimal(14, 3)
+  packName       String?
+  packSize       Decimal  @default(1) @db.Decimal(14, 3)
   contentQty     Decimal? @db.Decimal(14, 3)
   contentUnit    String?
   contentUnitRef Unit?    @relation("OrderItemContentUnit", fields: [contentUnit], references: [code], onDelete: Restrict)

@@ -36,22 +36,25 @@ INSERT INTO "Company" (id, "publicCompanyId", name, "updatedAt")
 VALUES ('audit_test_biz', 'audit_test_biz_pub', 'Audit Company', now());
 INSERT INTO "Shop" (id, "publicShopId", "applicantId", "companyId", name, city, "updatedAt")
 VALUES ('audit_test_prov', 'audit_test_prov_pub', 'audit_test_owner', 'audit_test_biz', 'Audit Shop', 'Tunis', now());
-INSERT INTO "Product" (id, "shopId", name, price, images, "updatedAt")
-VALUES ('audit_test_p1', 'audit_test_prov', 'P1', 12.500, '{}', now()),
-       ('audit_test_p2', 'audit_test_prov', 'P2', 5.000, '{}', now());
+INSERT INTO "Product" (id, "companyId", name, images, "updatedAt")
+VALUES ('audit_test_pr1', 'audit_test_biz', 'P1', '{}', now()),
+       ('audit_test_pr2', 'audit_test_biz', 'P2', '{}', now());
+INSERT INTO "ShopListing" (id, "shopId", "productId", price, "updatedAt")
+VALUES ('audit_test_p1', 'audit_test_prov', 'audit_test_pr1', 12.500, now()),
+       ('audit_test_p2', 'audit_test_prov', 'audit_test_pr2', 5.000, now());
 
 DO $$
 DECLARE r record;
 BEGIN
-  SELECT * INTO r FROM "Product" WHERE id = 'audit_test_p1';
+  SELECT * INTO r FROM "ShopListing" WHERE id = 'audit_test_p1';
   PERFORM pg_temp.expect(r."createdById" = 'audit_test_admin' AND r."updatedById" = 'audit_test_admin',
     'insert stamps createdById and updatedById');
 
-  SELECT * INTO r FROM "ActivityLog" WHERE "entityType" = 'Product' AND "entityId" = 'audit_test_p1' AND action = 'CREATE';
+  SELECT * INTO r FROM "ActivityLog" WHERE "entityType" = 'ShopListing' AND "entityId" = 'audit_test_p1' AND action = 'CREATE';
   PERFORM pg_temp.expect(r."actorId" = 'audit_test_admin' AND r."actorName" = 'Test Admin' AND r."actorRole" = 'ADMIN'
     AND r.source = 'WEB' AND r."requestId" = 'req-1' AND r.ip = '203.0.113.9' AND r."userAgent" = 'UA',
     'create log row carries actor, snapshot, source and request metadata');
-  PERFORM pg_temp.expect(r."shopId" = 'audit_test_prov', 'product log row carries shopId');
+  PERFORM pg_temp.expect(r."shopId" = 'audit_test_prov', 'listing log row carries shopId');
 
   SELECT * INTO r FROM "ActivityLog" WHERE "entityType" = 'Shop' AND "entityId" = 'audit_test_prov';
   PERFORM pg_temp.expect(r."shopId" = 'audit_test_prov', 'shop log row uses its own id as shopId');
@@ -62,17 +65,17 @@ END $$;
 -- ---------------------------------------------------------------------------
 SELECT set_config('app.audit', '{"actorId":"audit_test_staff","actorName":"Staff","actorRole":"shop:MANAGER","source":"WEB"}', true);
 
-UPDATE "Product" SET price = 15.000, "createdAt" = '2000-01-01', "createdById" = 'forged' WHERE id = 'audit_test_p1';
+UPDATE "ShopListing" SET price = 15.000, "createdAt" = '2000-01-01', "createdById" = 'forged' WHERE id = 'audit_test_p1';
 
 DO $$
 DECLARE r record; l record;
 BEGIN
-  SELECT * INTO r FROM "Product" WHERE id = 'audit_test_p1';
+  SELECT * INTO r FROM "ShopListing" WHERE id = 'audit_test_p1';
   PERFORM pg_temp.expect(r."updatedById" = 'audit_test_staff', 'update stamps updatedById with the new actor');
   PERFORM pg_temp.expect(r."createdById" = 'audit_test_admin', 'createdById cannot be changed');
   PERFORM pg_temp.expect(r."createdAt" > '2020-01-01', 'createdAt cannot be changed');
 
-  SELECT * INTO l FROM "ActivityLog" WHERE "entityType" = 'Product' AND "entityId" = 'audit_test_p1' AND action = 'UPDATE';
+  SELECT * INTO l FROM "ActivityLog" WHERE "entityType" = 'ShopListing' AND "entityId" = 'audit_test_p1' AND action = 'UPDATE';
   PERFORM pg_temp.expect(jsonb_array_length(l.changes) = 1 AND l.changes -> 0 ->> 'field' = 'price'
     AND (l.changes -> 0 ->> 'from')::numeric = 12.5 AND (l.changes -> 0 ->> 'to')::numeric = 15,
     'update log holds exactly the changed field with before and after values');
@@ -83,19 +86,19 @@ END $$;
 -- 3. No-op update writes no log row; update without an actor is still recorded
 -- ---------------------------------------------------------------------------
 DO $$
-DECLARE n0 int := pg_temp.logs('Product', 'audit_test_p1', 'UPDATE');
+DECLARE n0 int := pg_temp.logs('ShopListing', 'audit_test_p1', 'UPDATE');
 BEGIN
-  UPDATE "Product" SET price = price WHERE id = 'audit_test_p1';
-  PERFORM pg_temp.expect(pg_temp.logs('Product', 'audit_test_p1', 'UPDATE') = n0, 'no-op update writes no log row');
+  UPDATE "ShopListing" SET price = price WHERE id = 'audit_test_p1';
+  PERFORM pg_temp.expect(pg_temp.logs('ShopListing', 'audit_test_p1', 'UPDATE') = n0, 'no-op update writes no log row');
 END $$;
 
 SELECT set_config('app.audit', '', true);
-UPDATE "Product" SET stock = 7 WHERE id = 'audit_test_p1';
+UPDATE "ShopListing" SET stock = 7 WHERE id = 'audit_test_p1';
 
 DO $$
 DECLARE r record;
 BEGIN
-  SELECT "updatedById" INTO r FROM "Product" WHERE id = 'audit_test_p1';
+  SELECT "updatedById" INTO r FROM "ShopListing" WHERE id = 'audit_test_p1';
   PERFORM pg_temp.expect(r."updatedById" IS NULL, 'update without an actor clears updatedById (never keeps a stale person)');
   SELECT * INTO r FROM "ActivityLog"
    WHERE "entityId" = 'audit_test_p1' AND action = 'UPDATE' AND changes @> '[{"field":"stock"}]'::jsonb;
@@ -109,9 +112,9 @@ SELECT set_config('app.audit', '{"actorId":"audit_test_admin","actorName":"Test 
 
 DO $$
 BEGIN
-  UPDATE "Product" SET "status" = 'HIDDEN' WHERE "shopId" = 'audit_test_prov';
+  UPDATE "ShopListing" SET "status" = 'HIDDEN' WHERE "shopId" = 'audit_test_prov';
   PERFORM pg_temp.expect(
-    (SELECT count(*) FROM "ActivityLog" WHERE "entityType" = 'Product' AND "entityId" IN ('audit_test_p1', 'audit_test_p2')
+    (SELECT count(*) FROM "ActivityLog" WHERE "entityType" = 'ShopListing' AND "entityId" IN ('audit_test_p1', 'audit_test_p2')
         AND action = 'UPDATE' AND changes @> '[{"field":"status"}]'::jsonb) = 2,
     'bulk update logs one row per product');
 END $$;
@@ -161,10 +164,10 @@ END $$;
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN
-  UPDATE "Product" SET "deletedAt" = now(), "deletedById" = 'audit_test_admin' WHERE id = 'audit_test_p2';
-  PERFORM pg_temp.expect(pg_temp.logs('Product', 'audit_test_p2', 'SOFT_DELETE') = 1, 'setting deletedAt logs SOFT_DELETE');
-  UPDATE "Product" SET "deletedAt" = NULL, "deletedById" = NULL WHERE id = 'audit_test_p2';
-  PERFORM pg_temp.expect(pg_temp.logs('Product', 'audit_test_p2', 'RESTORE') = 1, 'clearing deletedAt logs RESTORE');
+  UPDATE "ShopListing" SET "deletedAt" = now(), "deletedById" = 'audit_test_admin' WHERE id = 'audit_test_p2';
+  PERFORM pg_temp.expect(pg_temp.logs('ShopListing', 'audit_test_p2', 'SOFT_DELETE') = 1, 'setting deletedAt logs SOFT_DELETE');
+  UPDATE "ShopListing" SET "deletedAt" = NULL, "deletedById" = NULL WHERE id = 'audit_test_p2';
+  PERFORM pg_temp.expect(pg_temp.logs('ShopListing', 'audit_test_p2', 'RESTORE') = 1, 'clearing deletedAt logs RESTORE');
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -197,7 +200,7 @@ DO $$
 DECLARE r record;
 BEGIN
   PERFORM pg_temp.expect(pg_temp.logs('Shop', 'audit_test_prov', 'DELETE') = 1, 'deleting a shop is logged');
-  SELECT * INTO r FROM "ActivityLog" WHERE "entityType" = 'Product' AND "entityId" = 'audit_test_p1' AND action = 'DELETE';
+  SELECT * INTO r FROM "ActivityLog" WHERE "entityType" = 'ShopListing' AND "entityId" = 'audit_test_p1' AND action = 'DELETE';
   PERFORM pg_temp.expect(r.id IS NOT NULL AND r."shopId" = 'audit_test_prov' AND r."actorId" = 'audit_test_admin',
     'cascaded product deletions are logged with the shop id and the actor');
 END $$;
@@ -228,7 +231,7 @@ BEGIN
   END;
 
   PERFORM set_config('app.audit_maintenance', 'on', true);
-  UPDATE "ActivityLog" SET "actorName" = 'anonymised' WHERE "entityType" = 'Product' AND "entityId" = 'audit_test_p1' AND action = 'DELETE';
+  UPDATE "ActivityLog" SET "actorName" = 'anonymised' WHERE "entityType" = 'ShopListing' AND "entityId" = 'audit_test_p1' AND action = 'DELETE';
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM pg_temp.expect(n = 1, 'the maintenance flag allows an anonymisation update');
   PERFORM set_config('app.audit_maintenance', '', true);

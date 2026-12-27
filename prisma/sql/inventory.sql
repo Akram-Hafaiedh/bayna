@@ -7,11 +7,12 @@
 -- Audit columns on every row. Warehouse changes are logged; stock levels and movements are only stamped,
 -- because the ledger (StockMovement) already is the history of stock.
 SELECT audit_attach('Warehouse');
+SELECT audit_attach('ShopWarehouse');
 SELECT audit_attach('StockLevel', '', '', false);
 SELECT audit_attach('StockMovement', '', '', false);
 
--- One live default warehouse per shop.
-CREATE UNIQUE INDEX "Warehouse_one_default_per_shop" ON "Warehouse" ("shopId") WHERE "isDefault" AND "archivedAt" IS NULL;
+-- One default warehouse per shop.
+CREATE UNIQUE INDEX "ShopWarehouse_one_default_per_shop" ON "ShopWarehouse" ("shopId") WHERE "isDefault";
 
 -- Stock can never go below zero, whatever the application does.
 ALTER TABLE "StockLevel" ADD CONSTRAINT "StockLevel_quantity_not_negative" CHECK ("quantity" >= 0);
