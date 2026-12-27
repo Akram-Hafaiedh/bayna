@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma"
 import { actionsFor, type OrderShopStatusValue } from "@/lib/orders/order-status"
 import { buildOrdersHref, ORDER_PAGE_SIZES, parseOrderFilters, statusesOfTab, type OrderTab } from "@/lib/orders/order-filters"
 import { SHOP_ACTION_PERMISSION } from "@/lib/orders/order-permissions"
+import { expireLateRequests } from "@/lib/orders/expire-orders"
 import { getOrderPanel, listShopOrders, shopOrderCounts } from "@/lib/orders/shop-orders"
 import { NavIcon } from "@/components/shell/NavIcon"
 import Pager from "@/components/ui/Pager"
@@ -44,6 +45,9 @@ async function OrdersContent({ params, searchParams }: { params: Params; searchP
     if (!perms["order.request.view_all"]) {
         return <p className="text-sm text-[#5B6D6B]">You do not have access to orders.</p>
     }
+
+    // So the tabs, their counts and the table agree about late requests
+    await expireLateRequests({ shopId: shop.id })
 
     const filters = parseOrderFilters(sp)
     const selectedId = typeof sp.order === "string" ? sp.order : null

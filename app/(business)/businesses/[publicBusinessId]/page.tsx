@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import StatusPill from "@/components/business/StatusPill"
 import { shopPath } from "@/lib/shops/shop-paths"
 import type { ShopStatusValue } from "@/lib/shops/shop-status"
+import { stillWaiting } from "@/lib/orders/order-status"
 
 export const metadata = { title: "Business" }
 
@@ -60,7 +61,7 @@ async function Overview({ params }: { params: Params }) {
         canSeeOrders && shops.length > 0
             ? prisma.orderShop.groupBy({
                   by: ["shopId"],
-                  where: { shopId: { in: shops.map((s) => s.id) }, status: "REQUESTED" },
+                  where: { shopId: { in: shops.map((s) => s.id) }, ...stillWaiting() },
                   _count: { _all: true },
               })
             : Promise.resolve([]),

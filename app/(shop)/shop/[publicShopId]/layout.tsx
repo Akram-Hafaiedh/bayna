@@ -13,6 +13,7 @@ import { can, effective, has } from "@/lib/access/evaluate"
 import { prisma } from "@/lib/prisma"
 import { manrope, plexMono } from "@/lib/account-fonts"
 import type { ShopPermission } from "@/lib/access/catalogue"
+import { stillWaiting } from "@/lib/orders/order-status"
 
 type Params = Promise<{ publicShopId: string }>
 
@@ -70,7 +71,7 @@ async function ShopShell({ params, children }: { params: Params; children: React
     // The orders badge counts only when the person can see orders at all
     const canSeeOrders = sections.some((s) => s.key === "orders")
     const pendingOrders = canSeeOrders
-        ? await prisma.orderShop.count({ where: { shopId: shop.id, status: "REQUESTED" } })
+        ? await prisma.orderShop.count({ where: { shopId: shop.id, ...stillWaiting() } })
         : 0
 
     // The business the sidebar's Business group links into, and what this person may do there.

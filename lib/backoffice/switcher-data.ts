@@ -11,6 +11,7 @@ import { pickActiveShop } from "@/lib/access/active-shop"
 import { readActiveShopHint } from "@/lib/access/active-cookie"
 import { limitOf } from "@/lib/plans/plans"
 import { planForBusiness, usageFor } from "@/lib/plans/plan-limits"
+import { stillWaiting } from "@/lib/orders/order-status"
 
 export type SwitcherShop = {
     id: string
@@ -77,7 +78,7 @@ export async function loadWorkspaceSwitcher(userId: string): Promise<WorkspaceSw
     const waitingRows = shopIds.length
         ? await prisma.orderShop.groupBy({
               by: ["shopId"],
-              where: { shopId: { in: shopIds }, status: "REQUESTED" },
+              where: { shopId: { in: shopIds }, ...stillWaiting() },
               _count: { _all: true },
           })
         : []

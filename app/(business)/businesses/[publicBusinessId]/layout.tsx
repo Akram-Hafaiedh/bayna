@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 import { manrope, plexMono } from "@/lib/account-fonts"
 import type { ShopPermission } from "@/lib/access/catalogue"
+import { stillWaiting } from "@/lib/orders/order-status"
 
 type Params = Promise<{ publicBusinessId: string }>
 
@@ -99,7 +100,7 @@ async function BusinessShell({ params, children }: { params: Params; children: R
             const allowed = (k: ShopPermission) => access.status === "ACTIVE" && has(eff, k)
             shopSections = visibleSections(allowed)
             if (shopSections.some((x) => x.key === "orders")) {
-                pendingOrders = await prisma.orderShop.count({ where: { shopId: activeShopRowId, status: "REQUESTED" } })
+                pendingOrders = await prisma.orderShop.count({ where: { shopId: activeShopRowId, ...stillWaiting() } })
             }
         }
     }

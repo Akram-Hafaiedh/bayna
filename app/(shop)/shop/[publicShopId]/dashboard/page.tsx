@@ -16,6 +16,8 @@ import { planForBusiness } from "@/lib/plans/plan-limits"
 import { limitOf } from "@/lib/plans/plans"
 import { effectiveLimit } from "@/lib/billing/addons"
 import type { Prisma } from "@/app/generated/prisma/client"
+import { stillWaiting } from "@/lib/orders/order-status"
+import { expireLateRequests } from "@/lib/orders/expire-orders"
 
 type Params = Promise<{ publicShopId: string }>
 
@@ -86,6 +88,9 @@ async function ShopToday({ params }: { params: Params }) {
     const canAddProduct = perms["product.listing.create"]
     const canAddStock = perms["inventory.adjustment.create"] || perms["product.stock.edit"]
 
+    // So the recent orders and the week's numbers do not show a late request as waiting
+    if (canSeeOrders) await expireLateRequests({ shopId: shop.id })
+
     // Monday-start weeks, for the "This week" card and its comparison.
     const now = new Date()
     const sinceMonday = (now.getDay() + 6) % 7
@@ -104,12 +109,12 @@ async function ShopToday({ params }: { params: Params }) {
     ] = await Promise.all([
         canSeeOrders
             ? prisma.orderShop.findFirst({
-                  where: { shopId: shop.id, status: "REQUESTED" },
+                  where: { shopId: shop.id, ...stillWaiting() },
                   orderBy: { expiresAt: "asc" },
                   select: { expiresAt: true },
               })
             : Promise.resolve(null),
-        canSeeOrders ? prisma.orderShop.count({ where: { shopId: shop.id, status: "REQUESTED" } }) : Promise.resolve(0),
+        canSeeOrders ? prisma.orderShop.count({ where: { shopId: shop.id, ...stillWaiting() } }) : Promise.resolve(0),
         canSeeOrders ? prisma.orderShop.count({ where: { shopId: shop.id, status: "READY" } }) : Promise.resolve(0),
         canSeeProducts ? prisma.product.count({ where: { shopId: shop.id, deletedAt: null } }) : Promise.resolve(0),
         canSeeProducts
