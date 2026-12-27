@@ -59,6 +59,8 @@ async function lockLevel(tx: Tx, productId: string, warehouseId: string): Promis
 }
 
 async function syncProductTotal(tx: Tx, productId: string): Promise<number> {
+    // Wait for a change in another warehouse to finish, or its quantity would be missing from the sum
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR NO KEY UPDATE`
     const sum = await tx.stockLevel.aggregate({ where: { productId }, _sum: { quantity: true } })
     const total = sum._sum.quantity ?? 0
     await tx.product.update({ where: { id: productId }, data: { stock: total } })
