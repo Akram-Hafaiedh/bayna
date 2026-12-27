@@ -12,7 +12,7 @@ export async function GET(req: Request) {
         if (!guard.ok) {
             return NextResponse.json({ error: guard.error }, { status: guard.status })
         }
-        const shopId = guard.shop.id
+        const { id: shopId, companyId } = guard.shop
 
         const params = new URL(req.url).searchParams
         const q = (params.get("q") ?? "").trim().slice(0, 100)
@@ -49,17 +49,19 @@ export async function GET(req: Request) {
                 brand: true,
                 unit: true,
                 category: { select: { id: true, name: true } },
-                // Lets the UI say "already in your products" or "in your trash" instead of failing on save
-                // (unique per shop and item, so at most one row)
-                products: { where: { shopId }, select: { publicProductId: true, deletedAt: true }, take: 1 },
+                // Lets the UI say "already in your products", "in your trash" or "your company has it" instead of
+                // failing on save. A company can have an item more than once, with another content each time.
+                products: { where: { companyId }, orderBy: { createdAt: "asc" }, select: { publicProductId: true, listings: { where: { shopId }, select: { deletedAt: true } } } },
             },
         })
 
         return NextResponse.json({
             items: items.map(({ products, ...item }) => ({
                 ...item,
-                listedProductId: products[0] && !products[0].deletedAt ? products[0].publicProductId : null,
-                trashedProductId: products[0]?.deletedAt ? products[0].publicProductId : null,
+                listedProductId: products.find((p) => p.listings[0]?.deletedAt === null)?.publicProductId ?? null,
+                trashedProductId: products.find((p) => p.listings[0]?.deletedAt)?.publicProductId ?? null,
+                /** The company has it and this shop does not sell it: add it with the shop's own price */
+                companyProductId: products.find((p) => p.listings.length === 0)?.publicProductId ?? null,
             })),
         })
     } catch (error) {

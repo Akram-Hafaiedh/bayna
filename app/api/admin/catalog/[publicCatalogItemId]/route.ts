@@ -63,8 +63,8 @@ export async function PATCH(
         // A different unit needs a confirmation that says who is affected
         const unitChanged = fields.value.unit !== current.unit
         const linked = unitChanged
-            ? await prisma.product.findMany({
-                where: { catalogItemId: id },
+            ? await prisma.shopListing.findMany({
+                where: { product: { catalogItemId: id } },
                 select: { id: true, shopId: true, deletedAt: true },
             })
             : []
@@ -103,9 +103,10 @@ export async function PATCH(
                 data: {
                     unit: fields.value.unit,
                     categoryId: fields.value.categoryId,
-                    ...(unitChanged ? { needsPriceReview: true, priceReviewReason: reason } : {}),
                 },
             })
+            // Every shop's price was set for the old unit
+            if (unitChanged) await tx.shopListing.updateMany({ where: { product: { catalogItemId: id } }, data: { needsPriceReview: true, priceReviewReason: reason } })
 
             // One notification per shop, to the people who may edit prices
             if (unitChanged && live.length > 0) {

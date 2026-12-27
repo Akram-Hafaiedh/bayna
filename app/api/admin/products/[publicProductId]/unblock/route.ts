@@ -1,5 +1,6 @@
 // app/api/admin/products/[publicProductId]/unblock/route.ts
-// The platform team unblocks a product listing (see lib/products/product-status.ts). Needs product.listing.hide.
+// The platform team unblocks a product in one shop (see lib/products/product-status.ts). Needs product.listing.hide.
+// The id is the listing's (one shop selling the product), so the company's other shops are not touched.
 // A blocked product is out of sale and the shop cannot list it again; unblocking returns it as a draft.
 import { NextResponse } from "next/server"
 import { requirePlatform } from "@/lib/access/guard"
@@ -13,16 +14,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicP
         const guard = await requirePlatform("product.listing.hide", req)
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
-        const { publicProductId } = await params
-        if (!isPublicId(publicProductId)) return NextResponse.json({ error: "Product not found" }, { status: 404 })
-        const product = await prisma.product.findFirst({ where: { publicProductId: publicProductId, deletedAt: null }, select: { id: true, status: true } })
+        const { publicProductId: publicListingId } = await params
+        if (!isPublicId(publicListingId)) return NextResponse.json({ error: "Product not found" }, { status: 404 })
+        const product = await prisma.shopListing.findFirst({ where: { publicListingId, deletedAt: null }, select: { id: true, status: true } })
         if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 })
 
         const next = platformMove("unblock", product.status)
         if (!next) return NextResponse.json({ error: "This product is not blocked" }, { status: 400 })
 
         const changed = await withAudit(guard.actor, (tx) =>
-            tx.product.updateMany({ where: { id: product.id, status: product.status }, data: { status: next } })
+            tx.shopListing.updateMany({ where: { id: product.id, status: product.status }, data: { status: next } })
         )
         if (changed.count === 0) return NextResponse.json({ error: "The product was just changed by someone else. Refresh and try again." }, { status: 409 })
 

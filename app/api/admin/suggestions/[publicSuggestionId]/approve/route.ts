@@ -3,7 +3,7 @@
 //   without catalogItemId: creates a new catalogue item. Fields default to the request's
 //   values; the admin can send corrected ones.
 //   with catalogItemId:    merges the request into that existing item
-// Either way the shop's product is linked to the item, so it joins price comparisons.
+// Either way the company's product is linked to the item, so it joins price comparisons.
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requirePlatform } from "@/lib/access/guard"
@@ -13,6 +13,8 @@ import { parseCatalogFields, uniqueCatalogSlug } from "@/lib/catalogue/catalog-i
 import { unitChangeReason } from "@/lib/products/price-review"
 import { getUnits } from "@/lib/catalogue/unit-store"
 import { unitName } from "@/lib/catalogue/units"
+import { companyProductFor } from "@/lib/products/listings"
+import { toQtyOrNull } from "@/lib/shared/quantity"
 import { loadShopMembersWith } from "@/lib/access/members"
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
 
@@ -44,22 +46,12 @@ export async function POST(
             if (!existing) return bad("Catalogue item not found", 404)
             item = existing
 
-            // The shop may already list the target item
-            const clash = await prisma.product.findFirst({
-                where: {
-                    shopId: suggestion.shopId,
-                    catalogItemId: existing.id,
-                    NOT: { id: suggestion.productId ?? undefined },
-                },
-                select: { id: true, deletedAt: true },
-            })
-            if (clash) {
-                return bad(
-                    clash.deletedAt
-                        ? "This shop removed that catalogue item earlier. Ask them to list it again instead of merging."
-                        : "This shop already lists that catalogue item",
-                    409
-                )
+            // The company may already have the target item, sold with the same content
+            const own = suggestion.productId
+                ? await prisma.product.findUnique({ where: { id: suggestion.productId }, select: { id: true, companyId: true, contentQty: true, contentUnit: true } })
+                : null
+            if (own && (await companyProductFor(prisma, own.companyId, existing.id, { contentQty: toQtyOrNull(own.contentQty), contentUnit: own.contentUnit }, own.id))) {
+                return bad("This company already has that catalogue item. Ask them to sell that product instead of merging.", 409)
             }
         } else {
             // Corrected fields from the admin win over what the shop typed
@@ -92,7 +84,7 @@ export async function POST(
         const product = suggestion.productId
             ? await prisma.product.findUnique({
                 where: { id: suggestion.productId },
-                select: { unit: true, shopId: true, deletedAt: true },
+                select: { unit: true, listings: { where: { deletedAt: null }, select: { shopId: true } } },
             })
             : null
         const units = await getUnits()
@@ -111,19 +103,19 @@ export async function POST(
                         catalogItemId: approved.id,
                         unit: approved.unit,
                         categoryId: approved.categoryId,
-                        ...(unitDiffers && product
-                            ? { needsPriceReview: true, priceReviewReason: unitReason(product.unit) }
-                            : {}),
                     },
                 })
-                if (unitDiffers && product && !product.deletedAt) {
-                    const members = await loadShopMembersWith(tx, [product.shopId], "product.price.edit")
-                    const publicIds = await shopPublicIds(tx, [product.shopId])
-                    await notify(
+                if (unitDiffers && product) {
+                    // Every shop that sells it priced the old unit
+                    await tx.shopListing.updateMany({ where: { productId: suggestion.productId }, data: { needsPriceReview: true, priceReviewReason: unitReason(product.unit) } })
+                    const shopIds = product.listings.map((l) => l.shopId)
+                    const members = await loadShopMembersWith(tx, shopIds, "product.price.edit")
+                    const publicIds = await shopPublicIds(tx, shopIds)
+                    for (const shopId of shopIds) await notify(
                         tx,
-                        members.get(product.shopId) ?? [],
+                        members.get(shopId) ?? [],
                         notifications.priceReviewNeeded({
-                            shop: publicIds.get(product.shopId)!,
+                            shop: publicIds.get(shopId)!,
                             itemName: approved.name,
                             reason: unitReason(product.unit),
                             count: 1,
