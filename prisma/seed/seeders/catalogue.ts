@@ -2,12 +2,11 @@
 // The shared catalogue items (what shops pick from when they add a product): the data (two verticals,
 // their sub-categories and the items in each; to add a product to the catalogue add a line below) and the
 // seeder that upserts the items by slug. The `categories` seeder reads the same tree (ROOTS).
-import { Unit } from "../../../app/generated/prisma/enums"
-import { SeedError, slugify, type Seeder } from "../core"
+import { SeedError, slugify, Unit, type Seeder } from "../core"
 
 export type CatalogEntry = {
     name: string
-    unit?: Unit
+    unit?: string
 }
 
 export type CategorySeed = {

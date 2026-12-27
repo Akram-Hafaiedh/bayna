@@ -33,6 +33,12 @@ export type Seeder = {
 /** A problem the person running the seed can fix (a missing earlier step). Printed without a stack. */
 export class SeedError extends Error { }
 
+/** Codes of the units the migration creates (table Unit) */
+export const Unit = {
+    PIECE: "PIECE", BAG: "BAG", METER: "METER", SQUARE_METER: "SQUARE_METER", CUBIC_METER: "CUBIC_METER",
+    TON: "TON", ROLL: "ROLL", LITER: "LITER", OTHER: "OTHER",
+} as const
+
 export function slugify(text: string): string {
     return text
         .toLowerCase()

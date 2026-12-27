@@ -2,9 +2,9 @@
 // The demo offers: each shop lists a share of the catalogue at its own price level, plus one product that is
 // not in the catalogue. Prices are INVENTED (the price model below), never market data. Offers are matched by
 // (shop, catalogue item), so running twice updates in place and the ids stay stable.
-import { ProductStatus, Unit } from "../../../app/generated/prisma/enums"
+import { ProductStatus } from "../../../app/generated/prisma/enums"
 import { recomputeProducts } from "../../../lib/pricing/price-actions"
-import { SeedError, type Seeder } from "../core"
+import { SeedError, Unit, type Seeder } from "../core"
 import { SHOPS } from "./shops"
 
 // ---------------------------------------------------------------------------
@@ -13,7 +13,7 @@ import { SHOPS } from "./shops"
 // comparable; each shop then applies its own priceFactor. Deterministic: same inputs, same prices.
 // ---------------------------------------------------------------------------
 
-const UNIT_RANGE: Record<Unit, [number, number]> = {
+const UNIT_RANGE: Record<string, [number, number]> = {
     PIECE: [2, 60],
     BAG: [8, 35],
     METER: [1.5, 25],
@@ -61,8 +61,8 @@ function hash(text: string): number {
 }
 const unit01 = (text: string) => hash(text) / 4294967295
 
-function basePrice(item: { slug: string; name: string; unit: Unit }, categorySlug: string): number {
-    let [min, max] = UNIT_RANGE[item.unit]
+function basePrice(item: { slug: string; name: string; unit: string }, categorySlug: string): number {
+    let [min, max] = UNIT_RANGE[item.unit] ?? UNIT_RANGE.OTHER
     if (item.name.startsWith("Rebar")) [min, max] = [2000, 2600] // per ton
     else if (item.unit !== Unit.TON) {
         const mult = CATEGORY_MULT[categorySlug] ?? 1
@@ -87,7 +87,7 @@ function offerCost(shop: { key: string; priceFactor: number }, base: number, ite
     return Math.max(0.05, Math.round(raw * 20) / 20).toFixed(3)
 }
 
-function minOrderFor(unit: Unit): number | null {
+function minOrderFor(unit: string): number | null {
     if (unit === Unit.BAG) return 10
     if (unit === Unit.TON) return 1
     return null

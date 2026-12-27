@@ -72,7 +72,7 @@ export const inventory: Seeder = {
                 })
                 await prisma.stockMovement.createMany({
                     data: products
-                        .filter((p) => p.stock > 0)
+                        .filter((p) => Number(p.stock) > 0)
                         .map((p) => ({
                             shopId: shop.id, warehouseId: main!.id, productId: p.id, type: "RECEIVED" as const,
                             quantity: p.stock, balanceAfter: p.stock, reasonCode: "OPENING_STOCK",
@@ -102,16 +102,17 @@ export const inventory: Seeder = {
                 select: { productId: true, quantity: true },
             })
             for (const m of movable) {
-                const moved = Math.max(1, Math.floor(m.quantity * TRANSFER_SHARE))
+                const held = Number(m.quantity)
+                const moved = Math.max(1, Math.floor(held * TRANSFER_SHARE))
                 const transferId = `seed-transfer-${m.productId}`
                 await prisma.stockLevel.update({
                     where: { productId_warehouseId: { productId: m.productId, warehouseId: main.id } },
-                    data: { quantity: m.quantity - moved },
+                    data: { quantity: held - moved },
                 })
                 await prisma.stockLevel.create({ data: { productId: m.productId, warehouseId: second.id, quantity: moved } })
                 await prisma.stockMovement.createMany({
                     data: [
-                        { shopId: shop.id, warehouseId: main.id, productId: m.productId, type: "TRANSFER_OUT" as const, quantity: -moved, balanceAfter: m.quantity - moved, reason: "Demo transfer", transferId },
+                        { shopId: shop.id, warehouseId: main.id, productId: m.productId, type: "TRANSFER_OUT" as const, quantity: -moved, balanceAfter: held - moved, reason: "Demo transfer", transferId },
                         { shopId: shop.id, warehouseId: second.id, productId: m.productId, type: "TRANSFER_IN" as const, quantity: moved, balanceAfter: moved, reason: "Demo transfer", transferId },
                     ],
                 })
@@ -129,11 +130,12 @@ export const inventory: Seeder = {
         const picked = open.filter((l) => hash(`rp:${l.productId}`) % 5 === 0)
         for (const l of picked) {
             const r = unit01(`rp:${l.productId}`)
+            const held = Number(l.quantity)
             // About 1 in 6 of them sits at or under its point (the "Low" state); the rest keep margin
             const reorderPoint =
                 r < 0.16
-                    ? l.quantity + 1 + Math.floor(unit01(`rpb:${l.productId}`) * 10)
-                    : Math.max(1, Math.round(Math.max(l.quantity, 20) * (0.15 + r * 0.3)))
+                    ? held + 1 + Math.floor(unit01(`rpb:${l.productId}`) * 10)
+                    : Math.max(1, Math.round(Math.max(held, 20) * (0.15 + r * 0.3)))
             await prisma.stockLevel.update({ where: { id: l.id }, data: { reorderPoint } })
         }
         return `${warehouses} warehouses created, ${levels} stock levels, ${transfers} transfers, ${picked.length} reorder points`
