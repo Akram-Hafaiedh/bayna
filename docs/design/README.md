@@ -69,11 +69,11 @@ All other mockups are the original export: a plan for pages that may differ or n
 | Accounting | `Shop-Accounting` (default accounts), `Shop-ChartOfAccounts`, `Shop-Journals` |
 | Document settings | `Shop-DocDesign`, `Shop-Numbering` |
 
-### Company (`/businesses/[publicBusinessId]/...`)
+### Company (`/companies/[publicCompanyId]/...`)
 
 | Mockup | Route |
 |---|---|
-| `Company-Overview` | the business root page |
+| `Company-Overview` | the company root page |
 | `Company-Shops` | `shops` |
 | `Company-Team` | `team` |
 | `Company-Roles` | `roles` |
@@ -87,7 +87,7 @@ All other mockups are the original export: a plan for pages that may differ or n
 | `Account-Profile` | `/profile` |
 | `Account-Security` | `/profile/security` |
 | `Account-Notifications` | `/profile/notifications` |
-| `Account-Businesses` | `/profile/businesses` |
+| `Account-Companies` | `/profile/companies` |
 | `Account-Subscription` | `/profile/subscription` |
 | `Account-Orders` | `/orders` |
 | `Account-Order` | `/orders/[publicOrderId]` |
@@ -104,7 +104,7 @@ All other mockups are the original export: a plan for pages that may differ or n
 | `Auth-Signin` | `/login` |
 | `Auth-Signup` | `/register` |
 | `Auth-Forgot` | `/forgot-password` |
-| `Auth-Onboarding-Business` | `/onboarding/business` |
+| `Auth-Onboarding-Company` | `/onboarding/company` |
 | `Auth-Onboarding-Type` | `/onboarding` |
 | `Auth-Invite` | `/invite/[token]` |
 | `Auth-Verify` | `/login`, second step (code from the authenticator app) |

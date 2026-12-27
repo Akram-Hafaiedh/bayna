@@ -497,12 +497,12 @@
       "is_interactive": true
     },
     {
-      "file": "Auth-Onboarding-Business.dc.html",
+      "file": "Auth-Onboarding-Company.dc.html",
       "x": 3040,
       "y": 29560,
       "w": 1440,
       "h": 1000,
-      "title": "Onboarding · set up the business",
+      "title": "Onboarding · set up the company",
       "expand": "fill",
       "is_interactive": true
     },
@@ -547,12 +547,12 @@
       "is_interactive": true
     },
     {
-      "file": "Account-Businesses.dc.html",
+      "file": "Account-Companies.dc.html",
       "x": 0,
       "y": 33500,
       "w": 1440,
       "h": 800,
-      "title": "Account · My businesses",
+      "title": "Account · My companies",
       "expand": "fill",
       "is_interactive": true
     },
@@ -1142,7 +1142,7 @@
       "y": 31740,
       "w": 240,
       "maxW": 4480,
-      "text": "Your account: profile, security, notifications, businesses",
+      "text": "Your account: profile, security, notifications, companies",
       "kind": "title1"
     },
     {
@@ -1223,7 +1223,7 @@
       "y": 60240,
       "w": 240,
       "maxW": 4480,
-      "text": "Business: document design (PDF layout, header, signature)",
+      "text": "Company: document design (PDF layout, header, signature)",
       "kind": "title1"
     },
     {

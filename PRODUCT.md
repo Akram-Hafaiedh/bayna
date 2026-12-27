@@ -55,7 +55,7 @@ Everything feeds Reports: revenue, margin, receivables, payables, profit.
 - Document types: **devis** (quote), **facture** (invoice), **bon de livraison**,
   **reçu** (receipt), credit notes/avoirs.
 - Issued from orders or standalone; convertible (devis → facture).
-- **Customizable**: per-business templates, logo, legal footer, numbering
+- **Customizable**: per-company templates, logo, legal footer, numbering
   sequences (sequential per document type — legally required for factures).
 - B2B vs B2C: document type is chosen per transaction; customer legal details
   (matricule fiscal etc.) captured only when a formal facture is needed.
@@ -76,20 +76,20 @@ Everything feeds Reports: revenue, margin, receivables, payables, profit.
 
 ### 6. Expenses
 - Simple categorized ledger: rent, wages, fuel, utilities, taxes, misc.
-- Shop-level or business-level; receipt/reference per entry.
+- Shop-level or company-level; receipt/reference per entry.
 - Deliberately *not* double-entry — a clean log the accountant can consume.
 
 ### 7. Money movement
-- **Payment types** — customizable per business: cash, bank transfer, cheque,
+- **Payment types** — customizable per company: cash, bank transfer, cheque,
   Flouci/Konnect/PayMee mobile payment, credit (pay later), custom. Applied to
   both sales collections and purchases/payments.
-- **Banks & accounts** — business bank accounts, cash registers (caisses);
+- **Banks & accounts** — company bank accounts, cash registers (caisses);
   balances tracked per account.
 - **Bank reconciliation** — match statements/transactions to recorded payments.
   *(Heavy module — phase it; start with account balances + manual matching.)*
 
 ### 8. Taxes
-- **Multiple tax types** per business (TVA rates, timbre fiscal, etc.).
+- **Multiple tax types** per company (TVA rates, timbre fiscal, etc.).
 - Applied **per product** (default rate) or **overridden per document/line**.
 - Tax totals shown on documents and reports.
 
@@ -127,7 +127,7 @@ Everything feeds Reports: revenue, margin, receivables, payables, profit.
 The back-office is becoming a **document- and data-dense ERP**, not a card
 wall. The redesign must anticipate:
 
-- **~10+ nav sections** per business (Today, Orders, Documents, Clients,
+- **~10+ nav sections** per company (Today, Orders, Documents, Clients,
   Providers, Purchases, Stock, Expenses, Money, Reports, Team, Settings).
   The sidebar shell needs to scale — grouping/collapsing will matter.
 - **Document-centric patterns**: lists of devis/factures with status
@@ -161,7 +161,7 @@ wall. The redesign must anticipate:
 ## Open questions
 
 - One "parties" model vs separate Clients/Providers lists.
-- Document numbering scope: per shop vs per business.
-- Which document types are per-shop vs business-level.
+- Document numbering scope: per shop vs per company.
+- Which document types are per-shop vs company-level.
 - Journal depth: how close to the accountant's expectations before export
   is "good enough" — needs validation with a real Tunisian accountant.

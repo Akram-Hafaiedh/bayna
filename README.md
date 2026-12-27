@@ -90,13 +90,13 @@ app/
 components/
 lib/                     # grouped by domain; the folder says where a rule lives
   ├── prisma.ts          # the database client
-  ├── access/            # permissions, roles, teams, guards (requirePlatform / requireShop / requireBusiness)
+  ├── access/            # permissions, roles, teams, guards (requirePlatform / requireShop / requireCompany)
   ├── audit/             # who did what: actor, withAudit, activity log formatting
   ├── auth/              # sign-in rules, session (getCurrentUser, requireRole), route access, reset tokens
   ├── admin/             # staff, user detail, view-as (impersonation)
   ├── users/             # account status, deletion and erasure, user list and detail
   ├── shops/             # shop input, status, list, paths, products
-  ├── businesses/        # business (company) input and choice
+  ├── companies/         # company input and choice
   ├── inventory/         # warehouses, stock levels, the movement ledger (only this folder writes Product.stock); the screens are in components/inventory/
   ├── pricing/           # taxes and the price with tax (computePrice is the only place that does the arithmetic; only this folder writes Product.priceTtc) ; the screens are in components/pricing/
   ├── products/          # product input, status, filters, restore, price review
@@ -227,7 +227,7 @@ decided).
 **Roadmap** (releases end with a test and click-through gate; details in `TODO.md`, "Next up"):
 the buyer loop (search, compare, cart, checkout, order tracking) and the shop order inbox are
 built; the shop dashboard is a permission-filtered "Today" screen; the back-office uses a shared
-sidebar shell across shop, business and admin areas, and every address uses public ids. Next:
+sidebar shell across shop, company and admin areas, and every address uses public ids. Next:
 the public storefront and the buyer dashboard, then the **business suite** — documents
 (devis/facture/bon de livraison/reçu), client and provider lists with balances, purchases that
 post stock, expenses, and margin/profit reports — which is what makes the paid plans worth
