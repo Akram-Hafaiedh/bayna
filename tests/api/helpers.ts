@@ -93,6 +93,23 @@ export async function platformRoleId(name: string) {
     return (await prisma.accessRole.findFirstOrThrow({ where: { scope: "PLATFORM", name }, select: { publicRoleId: true } })).publicRoleId
 }
 
+/** A product as one shop sells it: the company's product with that shop's offer over it. The only shop, when none is named. */
+export async function sold(where: { id: string } | { publicProductId: string }, shopId?: string) {
+    const row = await prisma.shopListing.findFirstOrThrow({ where: { product: where, ...(shopId ? { shopId } : {}) }, include: { product: { include: { taxes: true } }, packs: { include: { pack: true } } } })
+    const { product, ...offer } = row
+    return { ...product, ...offer, id: product.id, listingId: row.id }
+}
+
+/** A product made straight in the database, sold by one shop. */
+export async function sellIn(shopId: string, shared: Record<string, unknown> = {}, offer: Record<string, unknown> = {}) {
+    const { companyId } = await prisma.shop.findUniqueOrThrow({ where: { id: shopId }, select: { companyId: true } })
+    const p = await prisma.product.create({
+        data: { companyId, name: `api-test-${randomUUID().slice(0, 8)}`, unit: "PIECE", images: [], ...shared, listings: { create: { shopId, price: "10.000", priceTtc: "10.000", stock: 5, status: "ACTIVE", ...offer } } } as never,
+        select: { id: true, publicProductId: true, name: true, companyId: true, listings: { select: { id: true, publicListingId: true } } },
+    })
+    return { ...p, listingId: p.listings[0].id, publicListingId: p.listings[0].publicListingId }
+}
+
 /**
  * Delete test products for good. Their stock history is append-only (a database trigger refuses to delete
  * it), so the guard is lifted for this one transaction, the way the account-erasure job does.

@@ -13,7 +13,7 @@ import { GET as listUnits, POST as addUnit } from "@/app/api/admin/units/route"
 import { PATCH as editUnit } from "@/app/api/admin/units/[code]/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, createStaff, demo, prisma, purgeTestProducts, signInAs, signOut } from "./helpers"
+import { call, cleanUp, createStaff, demo, prisma, purgeTestProducts, sold, signInAs, signOut } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let shop: { id: string; publicShopId: string }
@@ -45,13 +45,10 @@ async function make(body: Record<string, unknown>) {
 async function product(body: Record<string, unknown>) {
     const made = await make(body)
     expect(made.status).toBe(201)
-    return prisma.product.findUniqueOrThrow({
-        where: { publicProductId: (made.json!.product as { id: string }).id },
-        select: { id: true, publicProductId: true, packs: { select: { publicPackId: true, price: true, priceTtc: true, size: true } } },
-    })
+    return sold({ publicProductId: (made.json!.product as { id: string }).id })
 }
-const add = (productId: string, quantity: number, packId?: string) => call(addToCart, { body: { productId, quantity, packId } })
-const stockOf = async (id: string) => Number((await prisma.product.findUniqueOrThrow({ where: { id }, select: { stock: true } })).stock)
+const add = (listingId: string, quantity: number, packId?: string) => call(addToCart, { body: { listingId, quantity, packId } })
+const stockOf = async (id: string) => Number((await sold({ id })).stock)
 async function send() {
     const placed = await call(checkout, { body: { buyerName: "Test Buyer", buyerPhone: "22123456" } })
     expect(placed.status).toBeLessThan(300)
@@ -70,7 +67,7 @@ describe("decimal quantities", () => {
     test("2.5 tons are ordered, priced and taken from stock exactly", async () => {
         const p = await product({ unit: "TON", price: 48.5, stock: 10.25 })
         await signInAs(demo("client"))
-        expect((await add(p.publicProductId, 2.5)).status).toBe(200)
+        expect((await add(p.publicListingId, 2.5)).status).toBe(200)
         const o = await send()
         expect(Number(o.shops[0].items[0].quantity)).toBe(2.5)
         expect(Number(o.subtotalHt)).toBe(121.25)
@@ -82,8 +79,8 @@ describe("decimal quantities", () => {
         const bag = await product({})
         const ton = await product({ unit: "TON" })
         await signInAs(demo("client"))
-        expect((await add(bag.publicProductId, 1.5)).status).toBe(400)
-        expect((await add(ton.publicProductId, 1.0005)).status).toBe(400)
+        expect((await add(bag.publicListingId, 1.5)).status).toBe(400)
+        expect((await add(ton.publicListingId, 1.0005)).status).toBe(400)
         expect((await make({ stock: 2.5 })).status).toBe(400)
     })
 })
@@ -94,7 +91,7 @@ describe("packs", () => {
     test("a pack has its own price and takes its size from the stock, and cancelling gives it back", async () => {
         const p = await product({ packs: [pallet] })
         await signInAs(demo("client"))
-        expect((await add(p.publicProductId, 2, p.packs[0].publicPackId)).status).toBe(200)
+        expect((await add(p.publicListingId, 2, p.packs[0].pack.publicPackId)).status).toBe(200)
         const o = await send()
         const [item] = o.shops[0].items
         expect([item.packName, Number(item.packSize), Number(item.quantity), Number(item.lineSubtotalHt)]).toEqual(["Pallet", 40, 2, 760])
@@ -108,14 +105,14 @@ describe("packs", () => {
     test("single units and packs of one product share the stock", async () => {
         const p = await product({ packs: [pallet] })
         await signInAs(demo("client"))
-        expect((await add(p.publicProductId, 2, p.packs[0].publicPackId)).status).toBe(200)
-        expect((await add(p.publicProductId, 21)).status).toBe(409)
-        const cart = await add(p.publicProductId, 20)
+        expect((await add(p.publicListingId, 2, p.packs[0].pack.publicPackId)).status).toBe(200)
+        expect((await add(p.publicListingId, 21)).status).toBe(409)
+        const cart = await add(p.publicListingId, 20)
         expect(cart.status).toBe(200)
         const lines = cart.json!.lines as { pack: unknown; stock: number }[]
         expect(lines.map((l) => [l.pack !== null, l.stock]).sort()).toEqual([[false, 20], [true, 2]])
         // Removing one line leaves the other
-        await call(removeFromCart, { method: "DELETE", body: { productId: p.publicProductId, packId: p.packs[0].publicPackId } })
+        await call(removeFromCart, { method: "DELETE", body: { listingId: p.publicListingId, packId: p.packs[0].pack.publicPackId } })
         expect(((await call(readCart, {})).json!.lines as { pack: unknown }[]).map((l) => l.pack)).toEqual([null])
     })
 
@@ -123,15 +120,15 @@ describe("packs", () => {
         const p = await product({ packs: [pallet] })
         const other = await product({})
         await signInAs(demo("client"))
-        expect((await add(p.publicProductId, 0.5, p.packs[0].publicPackId)).status).toBe(400)
-        expect((await add(other.publicProductId, 1, p.packs[0].publicPackId)).status).toBe(404)
+        expect((await add(p.publicListingId, 0.5, p.packs[0].pack.publicPackId)).status).toBe(400)
+        expect((await add(other.publicListingId, 1, p.packs[0].pack.publicPackId)).status).toBe(404)
         expect((await make({ packs: [pallet, { ...pallet, name: "Big" }] })).status).toBe(400)
     })
 
     test("an order keeps the pack it was made with", async () => {
         const p = await product({ packs: [pallet] })
         await signInAs(demo("client"))
-        await add(p.publicProductId, 1, p.packs[0].publicPackId)
+        await add(p.publicListingId, 1, p.packs[0].pack.publicPackId)
         const o = await send()
         await signInAs(OWNER)
         const edited = await call(editProduct, { method: "PATCH", headers: headers(), params: { publicProductId: p.publicProductId }, body: { packs: [] } })
@@ -144,7 +141,7 @@ describe("packs", () => {
 describe("what a package holds", () => {
     test("one catalogue item can be listed once per content", async () => {
         const item = await prisma.catalogItem.findFirstOrThrow({
-            where: { unit: "BAG", isActive: true, products: { none: { shopId: shop.id } } },
+            where: { unit: "BAG", isActive: true, products: { none: { company: { shops: { some: { id: shop.id } } } } } },
             select: { id: true },
         }).catch(async () => {
             const category = await prisma.category.findFirstOrThrow({ select: { id: true } }).catch(() => prisma.category.create({ data: { name: "api-test", slug: "api-test" }, select: { id: true } }))

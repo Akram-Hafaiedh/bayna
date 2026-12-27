@@ -98,10 +98,10 @@ test("planMovement: refuses a quantity that is too large", () => {
 })
 
 test("checkTransfer", () => {
-    const base = { fromId: "a", toId: "b", fromShopId: "s", toShopId: "s", fromArchived: false, toArchived: false }
+    const base = { fromId: "a", toId: "b", fromCompanyId: "s", toCompanyId: "s", fromArchived: false, toArchived: false }
     assert.equal(checkTransfer(base).ok, true)
     assert.match(error(checkTransfer({ ...base, toId: "a" })), /two different/)
-    assert.match(error(checkTransfer({ ...base, toShopId: "other" })), /not found/)
+    assert.match(error(checkTransfer({ ...base, toCompanyId: "other" })), /not found/)
     assert.match(error(checkTransfer({ ...base, toArchived: true })), /no new stock/)
     assert.match(error(checkTransfer({ ...base, fromArchived: true })), /no stock to move/)
 })

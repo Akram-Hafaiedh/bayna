@@ -6,7 +6,7 @@ import { ACTIVITY_KINDS, describeActivity, kindFilter, parseKind } from "@/lib/a
 
 const BASE = "/shop/abc"
 const row = (over: Partial<Parameters<typeof describeActivity>[0]>) => ({
-    entityType: "Product", entityId: "p1", action: "UPDATE", changes: [], note: null, ...over,
+    entityType: "ShopListing", entityId: "p1", action: "UPDATE", changes: [], note: null, ...over,
 })
 
 test("a trigger row reads as a verb and a thing, with the changed fields", () => {
@@ -14,6 +14,10 @@ test("a trigger row reads as a verb and a thing, with the changed fields", () =>
     assert.equal(line.title, "Changed a product")
     assert.equal(line.detail, "price: 12 → 14")
     assert.equal(line.href, "/shop/abc/products/p1/edit")
+})
+
+test("a change of what the company shares says so", () => {
+    assert.equal(describeActivity(row({ entityType: "Product" }), BASE).title, "Changed a product's shared details")
 })
 
 test("a note wins over the generated title (team actions)", () => {
@@ -47,7 +51,7 @@ test("odd data does not break it", () => {
 })
 
 test("filters", () => {
-    assert.deepEqual(kindFilter("products"), { entityType: "Product" })
+    assert.deepEqual(kindFilter("products"), { entityType: { in: ["Product", "ShopListing"] } })
     assert.deepEqual(kindFilter("shop"), { entityType: "Shop" })
     assert.deepEqual(kindFilter("team"), { action: { startsWith: "TEAM_" } })
     assert.ok("NOT" in kindFilter("all"))

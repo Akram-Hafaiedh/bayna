@@ -3,13 +3,13 @@ import { feeTo, groupByShop, lineAmount, lineKey, lineProblem, requestTotals, ty
 import { shownStatus, stepsAhead } from "@/lib/orders/order-status"
 
 const line = (o: Partial<RequestLine> = {}): RequestLine => ({
-    productId: "p1", name: "Cement", nameAr: null, pack: null, sold: { unit: "BAG", contentQty: 50, contentUnit: "KILOGRAM" }, decimals: 0, image: null, shopName: "A", shopPublicId: "a", pickupAddress: "Tunis",
+    listingId: "p1", name: "Cement", nameAr: null, pack: null, sold: { unit: "BAG", contentQty: 50, contentUnit: "KILOGRAM" }, decimals: 0, image: null, shopName: "A", shopPublicId: "a", pickupAddress: "Tunis",
     deliveryFees: { Tunis: 0, Sfax: 90 }, priceHt: 10, priceTtc: 12.519, stock: 100, min: 10, quantity: 20, buyable: true, unavailableReason: null, ...o,
 })
 
 describe("send request", () => {
     it("groups the lines by shop, in the order they were added", () => {
-        const shops = groupByShop([line(), line({ productId: "p2", shopPublicId: "b", shopName: "B" }), line({ productId: "p3" })])
+        const shops = groupByShop([line(), line({ listingId: "p2", shopPublicId: "b", shopName: "B" }), line({ listingId: "p3" })])
         expect(shops.map((s) => [s.name, s.lines.length])).toEqual([["A", 2], ["B", 1]])
     })
 
@@ -28,7 +28,7 @@ describe("send request", () => {
     })
 
     it("adds the fee only where delivery is chosen, and leaves out what cannot be bought", () => {
-        const shops = groupByShop([line(), line({ productId: "p2", buyable: false })])
+        const shops = groupByShop([line(), line({ listingId: "p2", buyable: false })])
         expect(requestTotals(shops, {}, "Sfax")).toEqual({ ht: 200, tax: 50.38, delivery: 0, total: 250.38 })
         expect(requestTotals(shops, { a: "DELIVERY" }, "Sfax")).toEqual({ ht: 200, tax: 50.38, delivery: 90, total: 340.38 })
     })

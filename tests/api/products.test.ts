@@ -9,7 +9,7 @@ import { GET as getProduct, PATCH as updateProduct, DELETE as deleteProduct } fr
 import { POST as restoreProduct } from "@/app/api/shop/products/[publicProductId]/restore/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut, plainQty } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, sellIn, sold, signInAs, signOut, plainQty } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let tunis = { id: "", publicShopId: "" }
@@ -30,13 +30,8 @@ const asTunis = () => ({ [SHOP_HEADER]: tunis.publicShopId })
 const name = () => `api-test-${randomUUID().slice(0, 8)}`
 const fields = (over: Record<string, unknown> = {}) => ({ name: name(), price: 12.5, stock: 3, ...over })
 
-/** A product made straight in the database. */
-async function aProduct(shopId = tunis.id, data: Record<string, unknown> = {}) {
-    return prisma.product.create({
-        data: { shopId: shopId, name: name(), price: "10.000", stock: 5, unit: "PIECE", status: "ACTIVE", images: [], ...data } as never,
-        select: { id: true, publicProductId: true, name: true },
-    })
-}
+/** A product made straight in the database; `data` is this shop's offer. */
+const aProduct = (shopId = tunis.id, data: Record<string, unknown> = {}) => sellIn(shopId, {}, data)
 
 describe("listing", () => {
     test("needs a signed-in person who works in that shop", async () => {
@@ -74,7 +69,7 @@ describe("creating", () => {
         const res = await call(createProduct, { headers: asTunis(), body })
         expect(res.status).toBe(201)
         const id = (res.json?.product as { id: string }).id
-        const row = await prisma.product.findUniqueOrThrow({ where: { publicProductId: id } })
+        const row = await sold({ publicProductId: id })
         expect(plainQty(row)).toMatchObject({ shopId: tunis.id, name: body.name, status: "ACTIVE", stock: 3 })
         expect(Number(row.price)).toBe(12.5)
         // the audit trigger logged the creation
@@ -107,7 +102,7 @@ describe("editing", () => {
         await signInAs(OWNER)
         const res = await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: p.publicProductId }, body: { price: 99.5 } })
         expect(res.status).toBe(200)
-        const row = await prisma.product.findUniqueOrThrow({ where: { id: p.id } })
+        const row = await sold({ id: p.id })
         expect(Number(row.price)).toBe(99.5)
         expect(row.priceUpdatedAt).not.toBeNull()
     })
@@ -119,7 +114,7 @@ describe("editing", () => {
         expect(price.status).toBe(403)
         const stock = await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: p.publicProductId }, body: { stock: 42 } })
         expect(stock.status).toBe(200)
-        const row = await prisma.product.findUniqueOrThrow({ where: { id: p.id } })
+        const row = await sold({ id: p.id })
         expect(Number(row.stock)).toBe(42)
         expect(Number(row.price)).toBe(10)
     })
@@ -136,7 +131,7 @@ describe("editing", () => {
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: other.publicProductId }, body: { stock: 1 } })).status).toBe(404)
         expect((await call(getProduct, { method: "GET", headers: asTunis(), params: { publicProductId: other.publicProductId } })).status).toBe(404)
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: "nope" }, body: { stock: 1 } })).status).toBe(404)
-        expect(Number((await prisma.product.findUniqueOrThrow({ where: { id: other.id } })).stock)).toBe(5)
+        expect(Number((await sold({ id: other.id })).stock)).toBe(5)
     })
 
     test("a shop cannot block, or unblock, its own product", async () => {
@@ -145,7 +140,7 @@ describe("editing", () => {
         await signInAs(OWNER)
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: mine.publicProductId }, body: { status: "BLOCKED" } })).status).toBe(403)
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: blocked.publicProductId }, body: { status: "ACTIVE" } })).status).toBe(403)
-        expect((await prisma.product.findUniqueOrThrow({ where: { id: blocked.id } })).status).toBe("BLOCKED")
+        expect((await sold({ id: blocked.id })).status).toBe("BLOCKED")
         // hiding it is the shop's own choice
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: mine.publicProductId }, body: { status: "HIDDEN" } })).status).toBe(200)
     })
@@ -165,7 +160,7 @@ describe("the trash", () => {
         await signInAs(OWNER)
         const del = await call(deleteProduct, { method: "DELETE", headers: asTunis(), params: { publicProductId: p.publicProductId } })
         expect(del.status).toBe(200)
-        const gone = await prisma.product.findUniqueOrThrow({ where: { id: p.id } })
+        const gone = await sold({ id: p.id })
         expect(gone.deletedAt).not.toBeNull()
         expect(gone.deletedById).not.toBeNull()
         // out of the list and out of reach
@@ -174,18 +169,18 @@ describe("the trash", () => {
 
         const back = await call(restoreProduct, { headers: asTunis(), params: { publicProductId: p.publicProductId } })
         expect(back.status).toBe(200)
-        expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).deletedAt).toBeNull()
+        expect((await sold({ id: p.id })).deletedAt).toBeNull()
     })
 
     test("people without the permission cannot delete or restore", async () => {
         const p = await aProduct()
         await signInAs(demo("viewer"))
         expect((await call(deleteProduct, { method: "DELETE", headers: asTunis(), params: { publicProductId: p.publicProductId } })).status).toBe(403)
-        expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).deletedAt).toBeNull()
+        expect((await sold({ id: p.id })).deletedAt).toBeNull()
 
         const trashed = await aProduct(tunis.id, { deletedAt: new Date() })
         expect((await call(restoreProduct, { headers: asTunis(), params: { publicProductId: trashed.publicProductId } })).status).toBe(403)
-        expect((await prisma.product.findUniqueOrThrow({ where: { id: trashed.id } })).deletedAt).not.toBeNull()
+        expect((await sold({ id: trashed.id })).deletedAt).not.toBeNull()
     })
 
     test("restoring something that is not in the trash is a 404", async () => {

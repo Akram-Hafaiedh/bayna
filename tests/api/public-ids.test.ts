@@ -31,8 +31,8 @@ beforeAll(async () => {
 })
 afterEach(async () => {
     signOut()
-    await prisma.taxRate.deleteMany({ where: { shopId: marsa.id, name: { startsWith: "api-test-" } } })
-    await purgeTestWarehouses({ shopId: marsa.id, name: { startsWith: "api-test-" } })
+    await prisma.taxRate.deleteMany({ where: { company: { shops: { some: { id: marsa.id } } }, name: { startsWith: "api-test-" } } })
+    await purgeTestWarehouses({ shops: { some: { shopId: marsa.id } }, name: { startsWith: "api-test-" } })
 })
 afterAll(async () => {
     await prisma.accessInvite.deleteMany({ where: { email: { startsWith: "api-test-" } } })
@@ -43,7 +43,7 @@ afterAll(async () => {
 
 const asMarsa = () => ({ [SHOP_HEADER]: marsa.publicShopId })
 const uniq = () => `api-test-${randomUUID().slice(0, 8)}`
-const INTERNAL_KEYS = ["shopId", "createdById", "updatedById", "deletedById", "publicProductId", "publicWarehouseId", "publicTaxId"]
+const INTERNAL_KEYS = ["shopId", "createdById", "updatedById", "deletedById", "companyId", "publicProductId", "publicListingId", "publicWarehouseId", "publicTaxId"]
 
 describe("products", () => {
     test("a new product comes back with a public id and no database fields", async () => {
@@ -110,7 +110,7 @@ describe("warehouses", () => {
         await signInAs(OWNER)
         const p = await call(createProduct, { headers: asMarsa(), body: { name: uniq(), price: 5, stock: 3 } })
         const productId = String((p.json?.product as { id: string }).id)
-        const wh = await prisma.warehouse.findFirstOrThrow({ where: { shopId: marsa.id, isDefault: true }, select: { id: true, publicWarehouseId: true } })
+        const wh = await prisma.warehouse.findFirstOrThrow({ where: { shops: { some: { shopId: marsa.id, isDefault: true } } }, select: { id: true, publicWarehouseId: true } })
         const product = await prisma.product.findUniqueOrThrow({ where: { publicProductId: productId }, select: { id: true } })
         const body = (a: string, b: string) => ({ productId: a, warehouseId: b, type: "RECEIVED", quantity: 1, reasonCode: "SUPPLIER_DELIVERY" })
         expect((await call(moveStock, { headers: asMarsa(), body: body(product.id, wh.publicWarehouseId) })).status).toBe(404)

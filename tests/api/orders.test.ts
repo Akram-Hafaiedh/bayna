@@ -14,7 +14,7 @@ import { expireLateRequests } from "@/lib/orders/expire-orders"
 import { stillWaiting } from "@/lib/orders/order-status"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, purgeTestWarehouses, signInAs, signOut } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, sold, purgeTestWarehouses, signInAs, signOut } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test" // owns both shops
 type TestShop = { id: string; publicShopId: string }
@@ -43,13 +43,13 @@ async function product(shop: TestShop, stock = 100) {
     await signInAs(OWNER)
     const made = await call(createProduct, { headers: at(shop), body: { name: `api-test-${randomUUID().slice(0, 8)}`, price: 5, stock } })
     expect(made.status).toBe(201)
-    return prisma.product.findUniqueOrThrow({ where: { publicProductId: (made.json!.product as { id: string }).id }, select: { id: true, publicProductId: true } })
+    return sold({ publicProductId: (made.json!.product as { id: string }).id })
 }
 
 /** The demo buyer orders `quantity` of each product; returns the parts in the order of the products' shops. */
-async function order(products: { publicProductId: string }[], quantity = 10) {
+async function order(products: { publicListingId: string }[], quantity = 10) {
     await signInAs(demo("client"))
-    for (const p of products) expect((await call(addToCart, { body: { productId: p.publicProductId, quantity } })).status).toBe(200)
+    for (const p of products) expect((await call(addToCart, { body: { listingId: p.publicListingId, quantity } })).status).toBe(200)
     const placed = await call(checkout, { body: { buyerName: "Test Buyer", buyerPhone: "22123456" } })
     expect(placed.status).toBeLessThan(300)
     return prisma.order.findFirstOrThrow({
@@ -61,7 +61,7 @@ async function order(products: { publicProductId: string }[], quantity = 10) {
 
 const act = (shop: TestShop, slice: string, action: string) => call(shopMove, { method: "PATCH", headers: at(shop), params: { publicOrderShopId: slice }, body: { action } })
 const cancel = (id: string, slice?: string) => call(buyerMove, { method: "PATCH", params: { publicOrderId: id }, body: { action: "cancel", slice } })
-const stockOf = async (id: string) => Number((await prisma.product.findUniqueOrThrow({ where: { id }, select: { stock: true } })).stock)
+const stockOf = async (id: string) => Number((await sold({ id })).stock)
 const sliceOf = (id: string) => prisma.orderShop.findUniqueOrThrow({ where: { id }, select: { status: true, history: { orderBy: { createdAt: "asc" }, select: { toStatus: true, actor: true } } } })
 const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id }, select: { status: true } })).status
 const makeLate = (id: string) => prisma.orderShop.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 60_000) } })
@@ -178,9 +178,10 @@ describe("two people at once", () => {
     })
 
     test("deliveries into two warehouses both count in the product's total", async () => {
+        const { companyId } = await prisma.shop.findUniqueOrThrow({ where: { id: tunis.id }, select: { companyId: true } })
         for (let round = 0; round < 3; round++) {
             const p = await product(tunis, 0)
-            const places = await Promise.all([1, 2].map(() => prisma.warehouse.create({ data: { shopId: tunis.id, name: `api-test-${randomUUID().slice(0, 8)}`, city: "Tunis" }, select: { id: true } })))
+            const places = await Promise.all([1, 2].map(() => prisma.warehouse.create({ data: { company: { connect: { id: companyId } }, name: `api-test-${randomUUID().slice(0, 8)}`, city: "Tunis", shops: { create: { shopId: tunis.id } } }, select: { id: true } })))
             await Promise.all(places.map((w) => prisma.$transaction((tx) => receiveStock(tx, { shopId: tunis.id, productId: p.id, warehouseId: w.id, quantity: 5 }))))
             expect(await stockOf(p.id)).toBe(10)
         }

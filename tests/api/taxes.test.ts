@@ -13,7 +13,7 @@ import { getProductStats, listProducts } from "@/lib/shops/shop-products"
 import { parseProductFilters } from "@/lib/products/product-filters"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, sold, signInAs, signOut } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let marsa = { id: "", publicShopId: "" }
@@ -23,7 +23,7 @@ beforeAll(async () => {
 })
 afterEach(async () => {
     signOut()
-    await prisma.taxRate.deleteMany({ where: { shopId: marsa.id, name: { startsWith: "api-test-" } } })
+    await prisma.taxRate.deleteMany({ where: { company: { shops: { some: { id: marsa.id } } }, name: { startsWith: "api-test-" } } })
 })
 afterAll(async () => {
     await purgeTestProducts()
@@ -47,7 +47,7 @@ async function aProduct(price: number, extra: Record<string, unknown> = {}) {
     return (res.json?.product as { id: string }).id
 }
 
-const ttc = async (id: string) => (await prisma.product.findUniqueOrThrow({ where: { publicProductId: id }, select: { priceTtc: true } })).priceTtc.toFixed(3)
+const ttc = async (id: string) => (await sold({ publicProductId: id })).priceTtc.toFixed(3)
 
 describe("the taxes routes", () => {
     test("a viewer can read the taxes but not change them", async () => {
@@ -88,9 +88,9 @@ describe("the taxes routes", () => {
         expect(row?.productCount).toBe(1)
     })
 
-    test("another shop's tax is a 404", async () => {
-        const other = await prisma.shop.findFirstOrThrow({ where: { id: { not: marsa.id } }, select: { id: true } })
-        const foreign = await prisma.taxRate.create({ data: { shopId: other.id, name: uniq(), kind: "PERCENTAGE", value: 5 } })
+    test("another company's tax is a 404", async () => {
+        const other = await prisma.shop.findFirstOrThrow({ where: { company: { shops: { none: { id: marsa.id } } } }, select: { companyId: true } })
+        const foreign = await prisma.taxRate.create({ data: { companyId: other.companyId, name: uniq(), kind: "PERCENTAGE", value: 5 } })
         try {
             await signInAs(OWNER)
             expect((await call(updateTax, { method: "PATCH", headers: asMarsa(), params: { publicTaxId: foreign.publicTaxId }, body: { name: uniq() } })).status).toBe(404)
@@ -101,7 +101,7 @@ describe("the taxes routes", () => {
     })
 
     test("reordering needs every tax once", async () => {
-        const all = await prisma.taxRate.findMany({ where: { shopId: marsa.id }, select: { publicTaxId: true } })
+        const all = await prisma.taxRate.findMany({ where: { company: { shops: { some: { id: marsa.id } } } }, select: { publicTaxId: true } })
         const a = await aTax()
         const b = await aTax()
         const ids = [...all.map((t) => t.publicTaxId), a, b]
@@ -131,7 +131,7 @@ describe("the price with tax follows the taxes", () => {
         const p = await aProduct(100, { taxIds: [base, running] })
         // the order is the shop's: base first (sortOrder), then running
         expect(await ttc(p)).toBe("121.000")
-        const all = (await prisma.taxRate.findMany({ where: { shopId: marsa.id, isActive: true }, orderBy: { sortOrder: "asc" }, select: { publicTaxId: true } })).map((t) => t.publicTaxId)
+        const all = (await prisma.taxRate.findMany({ where: { company: { shops: { some: { id: marsa.id } } }, isActive: true }, orderBy: { sortOrder: "asc" }, select: { publicTaxId: true } })).map((t) => t.publicTaxId)
         const rest = all.filter((i) => i !== base && i !== running)
         await call(reorderTaxes, { method: "PATCH", headers: asMarsa(), body: { ids: [...rest, running, base] } })
         expect(await ttc(p)).toBe("120.000")
@@ -181,9 +181,9 @@ describe("the price with tax follows the taxes", () => {
         expect(await ttc(p)).toBe("110.000")
     })
 
-    test("a tax from another shop cannot be chosen", async () => {
-        const other = await prisma.shop.findFirstOrThrow({ where: { id: { not: marsa.id } }, select: { id: true } })
-        const foreign = await prisma.taxRate.create({ data: { shopId: other.id, name: uniq(), kind: "PERCENTAGE", value: 5 } })
+    test("a tax from another company cannot be chosen", async () => {
+        const other = await prisma.shop.findFirstOrThrow({ where: { company: { shops: { none: { id: marsa.id } } } }, select: { companyId: true } })
+        const foreign = await prisma.taxRate.create({ data: { companyId: other.companyId, name: uniq(), kind: "PERCENTAGE", value: 5 } })
         try {
             const p = await aProduct(10)
             const res = await call(updateProduct, { method: "PATCH", headers: asMarsa(), params: { publicProductId: p }, body: { taxIds: [foreign.publicTaxId] } })

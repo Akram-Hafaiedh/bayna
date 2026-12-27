@@ -114,9 +114,9 @@ test("the catalogue's photo stands in until a shop adds its own", async () => {
     const product = await prisma.product.update({
         where: { publicProductId: (made.json!.product as { id: string }).id },
         data: { catalogItemId: item.id, categoryId: category.id },
-        select: { publicProductId: true, catalogItemId: true, catalogItem: { select: { publicCatalogItemId: true } } },
+        select: { publicProductId: true, listings: { select: { publicListingId: true } }, catalogItemId: true, catalogItem: { select: { publicCatalogItemId: true } } },
     })
-    const offer = async () => (await listOffersOf([product.catalogItemId!], null)).find((o) => o.publicProductId === product.publicProductId)!
+    const offer = async () => (await listOffersOf([product.catalogItemId!], null)).find((o) => o.listingId === product.listings[0].publicListingId)!
     expect((await offer()).photos).toEqual([])
     const setItem = (images: string[]) => call(updateItem, { method: "PATCH", params: { publicCatalogItemId: product.catalogItem!.publicCatalogItemId }, body: { images } })
     const setOwn = (images: string[]) => call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: product.publicProductId }, body: { images } })

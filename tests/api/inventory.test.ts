@@ -20,7 +20,7 @@ import { getProductStats, listProducts } from "@/lib/shops/shop-products"
 import { parseProductFilters } from "@/lib/products/product-filters"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, purgeTestWarehouses, signInAs, signOut, plainQty } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, sellIn, sold, purgeTestWarehouses, signInAs, signOut, plainQty } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let marsa = { id: "", publicShopId: "" }
@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
     signOut()
-    await purgeTestWarehouses({ shopId: marsa.id, name: { startsWith: "api-test-" } })
+    await purgeTestWarehouses({ shops: { some: { shopId: marsa.id } }, name: { startsWith: "api-test-" } })
 })
 afterAll(async () => {
     await purgeTestProducts()
@@ -64,7 +64,7 @@ async function aProduct(stock = 10) {
 // Ids in these tests are public ids, as the routes give and take them; the database ids stay in here
 const level = async (productId: string, warehouseId: string) =>
     Number((await prisma.stockLevel.findFirst({ where: { product: { publicProductId: productId }, warehouse: { publicWarehouseId: warehouseId } } }))?.quantity ?? 0)
-const total = async (productId: string) => Number((await prisma.product.findUniqueOrThrow({ where: { publicProductId: productId } })).stock)
+const total = async (productId: string) => Number((await sold({ publicProductId: productId })).stock)
 
 describe("warehouses", () => {
     test("the list needs someone who works in the shop; a viewer may read it", async () => {
@@ -84,7 +84,8 @@ describe("warehouses", () => {
         expect((await call(createWarehouse, { headers: asMarsa(), body: place() })).status).toBe(403)
         const id = await aWarehouse()
         const row = await prisma.warehouse.findUniqueOrThrow({ where: { publicWarehouseId: id } })
-        expect(plainQty(row)).toMatchObject({ shopId: marsa.id, isDefault: false, archivedAt: null })
+        expect(plainQty(row)).toMatchObject({ archivedAt: null })
+        expect(await prisma.shopWarehouse.findMany({ where: { warehouseId: row.id }, select: { shopId: true, isDefault: true } })).toEqual([{ shopId: marsa.id, isDefault: false }])
         expect(row.latitude).not.toBeNull() // the governorate centre
         expect(await prisma.activityLog.count({ where: { entityType: "Warehouse", entityId: row.id, action: "CREATE" } })).toBe(1)
     })
@@ -100,16 +101,16 @@ describe("warehouses", () => {
         const id = await aWarehouse()
         const res = await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), params: { publicWarehouseId: id }, body: { makeDefault: true } })
         expect(res.status).toBe(200)
-        const rows = await prisma.warehouse.findMany({ where: { shopId: marsa.id, isDefault: true, archivedAt: null } })
+        const rows = await prisma.warehouse.findMany({ where: { archivedAt: null, shops: { some: { shopId: marsa.id, isDefault: true } } } })
         expect(rows.map((w) => w.publicWarehouseId)).toEqual([id])
         // give it back, so the other tests find the default where they expect it
         await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), params: { publicWarehouseId: main.publicWarehouseId }, body: { makeDefault: true } })
-        expect((await prisma.warehouse.findUniqueOrThrow({ where: { publicWarehouseId: main.publicWarehouseId } })).isDefault).toBe(true)
+        expect((await prisma.shopWarehouse.findFirstOrThrow({ where: { shopId: marsa.id, warehouseId: main.id } })).isDefault).toBe(true)
     })
 
     test("the database itself refuses a second default", async () => {
         const id = await aWarehouse()
-        await expect(prisma.warehouse.update({ where: { publicWarehouseId: id }, data: { isDefault: true } })).rejects.toThrow()
+        await expect(prisma.shopWarehouse.updateMany({ where: { shopId: marsa.id, warehouse: { publicWarehouseId: id } }, data: { isDefault: true } })).rejects.toThrow()
     })
 
     test("a warehouse with no history can be deleted; the default cannot", async () => {
@@ -145,8 +146,8 @@ describe("warehouses", () => {
     })
 
     test("a warehouse of another shop is a 404", async () => {
-        const other = await prisma.shop.findFirstOrThrow({ where: { name: SHOP_NAMES.tunis }, select: { id: true } })
-        const w = await prisma.warehouse.create({ data: { shopId: other.id, name: uniq(), city: "Tunis", isDefault: false } })
+        const other = await prisma.shop.findFirstOrThrow({ where: { name: SHOP_NAMES.tunis }, select: { id: true, companyId: true } })
+        const w = await prisma.warehouse.create({ data: { companyId: other.companyId, name: uniq(), city: "Tunis", shops: { create: { shopId: other.id } } } })
         await signInAs(OWNER)
         expect((await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), params: { publicWarehouseId: w.publicWarehouseId }, body: { name: "Mine now" } })).status).toBe(404)
         expect((await call(deleteWarehouse, { method: "DELETE", headers: asMarsa(), params: { publicWarehouseId: w.publicWarehouseId } })).status).toBe(404)
@@ -254,7 +255,7 @@ describe("manual movements", () => {
         const tunis = await prisma.shop.findFirstOrThrow({ where: { name: SHOP_NAMES.tunis }, select: { id: true, publicShopId: true } })
         const madeWh = await prisma.$transaction((tx) => ensureDefaultWarehouse(tx, tunis.id))
         const wh = await prisma.warehouse.findUniqueOrThrow({ where: { id: madeWh.id }, select: { id: true, publicWarehouseId: true } })
-        const product = await prisma.product.create({ data: { shopId: tunis.id, name: uniq(), price: "5.000", stock: 0, unit: "PIECE", status: "ACTIVE", images: [] } as never })
+        const product = await sellIn(tunis.id, {}, { stock: 0 })
         await signInAs(demo("inventory"))
         const res = await call(moveStock, { headers: { [SHOP_HEADER]: tunis.publicShopId }, body: { productId: product.publicProductId, warehouseId: wh.publicWarehouseId, type: "RECEIVED", quantity: 2, reasonCode: "SUPPLIER_DELIVERY" } })
         expect(res.status).toBe(201)
@@ -542,7 +543,7 @@ describe("alerts, the products list and the Trash", () => {
         const to = await aWarehouse()
         const p = await aProduct(10)
         await call(transfer, { headers: asMarsa(), body: { productId: p, fromId: main.publicWarehouseId, toId: to, quantity: 3 } })
-        await prisma.product.update({ where: { publicProductId: p }, data: { deletedAt: new Date() } })
+        await prisma.shopListing.updateMany({ where: { product: { publicProductId: p } }, data: { deletedAt: new Date() } })
         const res = await call(updateWarehouse, { method: "PATCH", headers: asMarsa(), params: { publicWarehouseId: to }, body: { archived: true } })
         expect(res.status).toBe(409)
         expect(String(res.json?.error)).toMatch(/3 of them belong to products in the Trash/)
