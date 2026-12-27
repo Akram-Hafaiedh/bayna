@@ -1,5 +1,5 @@
 // components/access/RoleNewContent.tsx
-// Server part of the "New role" page, shared by the shop and the Business area. Works out where this
+// Server part of the "New role" page, shared by the shop and the Company area. Works out where this
 // person may create a role, fills the form in when cloning, and draws the editor.
 import type { Access } from "@/lib/access/load"
 import { loadEditorRole, type OwnerOption, type ViaShop } from "@/lib/access/role-pages"

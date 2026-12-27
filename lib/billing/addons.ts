@@ -1,5 +1,5 @@
 // lib/billing/addons.ts
-// Add-ons: things a business buys on top of its plan (extra seats, shops, products).
+// Add-ons: things a company buys on top of its plan (extra seats, shops, products).
 // A confirmed BillingInvoice of kind ADD_ON creates SubscriptionAddOn rows; the allowance
 // they give is added to the plan's limit everywhere limits are checked (plan-limits.ts).
 // Prices are per plan and per billing period, kept in AddOn.prices (Json):
@@ -26,7 +26,7 @@ export const DEFAULT_ADDONS: readonly AddOnDefinition[] = [
     {
         key: "EXTRA_SEAT",
         name: "Extra team seat",
-        description: "One more person who can work in the business or its shops.",
+        description: "One more person who can work in the company or its shops.",
         limitKey: "teamSeats",
         unitQty: 1,
         sortOrder: 0,
@@ -34,7 +34,7 @@ export const DEFAULT_ADDONS: readonly AddOnDefinition[] = [
     {
         key: "EXTRA_SHOP",
         name: "Extra shop",
-        description: "One more shop under the business.",
+        description: "One more shop under the company.",
         limitKey: "shops",
         unitQty: 1,
         sortOrder: 1,
@@ -42,7 +42,7 @@ export const DEFAULT_ADDONS: readonly AddOnDefinition[] = [
     {
         key: "EXTRA_PRODUCTS_500",
         name: "Extra 500 products",
-        description: "Room for 500 more products across the business's shops.",
+        description: "Room for 500 more products across the company's shops.",
         limitKey: "products",
         unitQty: 500,
         sortOrder: 2,
@@ -72,10 +72,10 @@ export function addonPrice(addon: { prices: unknown }, planKey: string, period: 
     return typeof v === "number" ? v : null
 }
 
-/** How much extra of each limit the business's confirmed add-ons give, per limit key. */
-export async function addonAllowanceFor(businessId: string): Promise<Record<LimitKey, number>> {
+/** How much extra of each limit the company's confirmed add-ons give, per limit key. */
+export async function addonAllowanceFor(companyId: string): Promise<Record<LimitKey, number>> {
     const rows = await prisma.subscriptionAddOn.findMany({
-        where: { businessId },
+        where: { companyId },
         select: { quantity: true, addOn: { select: { limitKey: true, unitQty: true } } },
     })
     const out = Object.fromEntries(LIMIT_KEYS.map((k) => [k, 0])) as Record<LimitKey, number>
@@ -87,14 +87,14 @@ export async function addonAllowanceFor(businessId: string): Promise<Record<Limi
 }
 
 /** The limit that actually applies: the plan's, plus confirmed add-ons — but only on a paid
- *  plan (add-ons are sold to paid plans only; they lapse if the business falls back to FREE). */
+ *  plan (add-ons are sold to paid plans only; they lapse if the company falls back to FREE). */
 export async function effectiveLimit(
-    businessId: string,
+    companyId: string,
     planKey: string,
     planLimit: number | null,
     limitKey: LimitKey
 ): Promise<number | null> {
     if (planLimit === null || planKey === FREE_PLAN_KEY) return planLimit
-    const allowance = await addonAllowanceFor(businessId)
+    const allowance = await addonAllowanceFor(companyId)
     return planLimit + (allowance[limitKey] ?? 0)
 }

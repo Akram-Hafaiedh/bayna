@@ -19,7 +19,7 @@ test("each section needs one of its keys", () => {
     assert.ok(!keys.includes("taxes"))
 })
 
-test("a business owner (everything) sees every section", () => {
+test("a company owner (everything) sees every section", () => {
     const keys = visibleSections(() => true).map((s) => s.key)
     assert.deepEqual(keys, SHOP_SECTIONS.map((s) => s.key))
 })

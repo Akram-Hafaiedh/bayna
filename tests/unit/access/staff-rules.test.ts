@@ -29,16 +29,16 @@ test("an invitation needs a valid email and a role", () => {
     assert.equal(parseStaffInvite(null).ok, false)
 })
 
-test("only a role with no business and no shop is a platform role", () => {
-    assert.equal(isPlatformRole({ businessId: null, shopId: null }), true)
-    assert.equal(isPlatformRole({ businessId: "b1", shopId: null }), false)
-    assert.equal(isPlatformRole({ businessId: null, shopId: "s1" }), false)
+test("only a role with no company and no shop is a platform role", () => {
+    assert.equal(isPlatformRole({ companyId: null, shopId: null }), true)
+    assert.equal(isPlatformRole({ companyId: "b1", shopId: null }), false)
+    assert.equal(isPlatformRole({ companyId: null, shopId: "s1" }), false)
 })
 
-test("an account that works in a shop or business, or owns one, cannot be staff", () => {
-    assert.deepEqual(checkStaffAccount({ worksInShopOrBusiness: false, ownsAShop: false }), { ok: true })
-    assert.deepEqual(checkStaffAccount({ worksInShopOrBusiness: true, ownsAShop: false }), { ok: false, error: STAFF_ACCOUNT_ERROR })
-    assert.deepEqual(checkStaffAccount({ worksInShopOrBusiness: false, ownsAShop: true }), { ok: false, error: STAFF_ACCOUNT_ERROR })
+test("an account that works in a shop or company, or owns one, cannot be staff", () => {
+    assert.deepEqual(checkStaffAccount({ worksInShopOrCompany: false, ownsAShop: false }), { ok: true })
+    assert.deepEqual(checkStaffAccount({ worksInShopOrCompany: true, ownsAShop: false }), { ok: false, error: STAFF_ACCOUNT_ERROR })
+    assert.deepEqual(checkStaffAccount({ worksInShopOrCompany: false, ownsAShop: true }), { ok: false, error: STAFF_ACCOUNT_ERROR })
 })
 
 test("the permission of each staff action exists in the catalogue", () => {

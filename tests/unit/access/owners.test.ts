@@ -59,10 +59,10 @@ test("the rule follows the permission, not a name: any role that holds the key m
     assert.equal(checkOwnerRule(members, { type: "remove", assignmentId: "a" }, KEY).ok, true)
 })
 
-test("business owners use the business key", () => {
-    const biz = OWNERSHIP_KEY.BUSINESS
-    assert.equal(checkOwnerRule([owner("a")], { type: "set_role", assignmentId: "a", newPermissions: [biz] }, biz).ok, true)
-    assert.equal(checkOwnerRule([owner("a")], { type: "set_role", assignmentId: "a", newPermissions: [KEY] }, biz).ok, false)
+test("company owners use the company key", () => {
+    const company = OWNERSHIP_KEY.COMPANY
+    assert.equal(checkOwnerRule([owner("a")], { type: "set_role", assignmentId: "a", newPermissions: [company] }, company).ok, true)
+    assert.equal(checkOwnerRule([owner("a")], { type: "set_role", assignmentId: "a", newPermissions: [KEY] }, company).ok, false)
 })
 
 // ---- platform staff ----

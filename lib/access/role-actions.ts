@@ -1,5 +1,5 @@
 // lib/access/role-actions.ts
-// Server helpers for the role routes: the guard (who may manage the roles of a business or a shop),
+// Server helpers for the role routes: the guard (who may manage the roles of a company or a shop),
 // how many people use a role, and the "there is always an owner" check for a role edit.
 import type { Tx } from "@/lib/audit/run"
 import type { AuditActor } from "@/lib/audit/actor"
@@ -7,42 +7,42 @@ import { prisma } from "@/lib/prisma"
 import type { Prisma } from "@/app/generated/prisma/client"
 import { OWNERSHIP_KEY } from "./catalogue"
 import { isLive, type AssignmentInput } from "./evaluate"
-import { requireBusiness, requireShop } from "./guard"
+import { requireCompany, requireShop } from "./guard"
 import { checkRoleEditKeepsOwner, type RoleMember } from "./role-rules"
 
-export type RoleTarget = { scope: "BUSINESS"; businessId: string } | { scope: "SHOP"; shopId: string }
+export type RoleTarget = { scope: "COMPANY"; companyId: string } | { scope: "SHOP"; shopId: string }
 
 export type RoleGuard = {
     ok: true
     userId: string
     actor: AuditActor
-    level: "BUSINESS" | "SHOP"
+    level: "COMPANY" | "SHOP"
     /** the shop the role belongs to (shop roles only) */
     shopId: string | null
-    businessId: string | null
+    companyId: string | null
     can: (key: string) => boolean
 }
 export type RoleGuardFail = { ok: false; error: string; status: 401 | 403 | 404 }
 
 /**
- * Business roles are managed with business.role.*, shop roles with team.role.* in that shop (a
- * business-level role that holds it reaches every shop of its business). The person must really work there.
+ * Company roles are managed with company.role.*, shop roles with team.role.* in that shop (a
+ * company-level role that holds it reaches every shop of its company). The person must really work there.
  */
 export async function guardRoles(target: RoleTarget, name: "view" | "manage", req: Request): Promise<RoleGuard | RoleGuardFail> {
-    if (target.scope === "BUSINESS") {
-        const g = await requireBusiness(name === "manage" ? "business.role.manage" : "business.role.view", req, { businessId: target.businessId })
+    if (target.scope === "COMPANY") {
+        const g = await requireCompany(name === "manage" ? "company.role.manage" : "company.role.view", req, { companyId: target.companyId })
         if (!g.ok) return g
-        return { ok: true, userId: g.userId, actor: g.actor, level: "BUSINESS", shopId: null, businessId: g.business.id, can: (k) => g.can(k as never) }
+        return { ok: true, userId: g.userId, actor: g.actor, level: "COMPANY", shopId: null, companyId: g.company.id, can: (k) => g.can(k as never) }
     }
     const g = await requireShop(name === "manage" ? "team.role.manage" : "team.role.view", req, { shopId: target.shopId })
     if (!g.ok) return g
-    return { ok: true, userId: g.userId, actor: g.actor, level: "SHOP", shopId: g.shop.id, businessId: g.shop.businessId, can: (k) => g.can(k as never) }
+    return { ok: true, userId: g.userId, actor: g.actor, level: "SHOP", shopId: g.shop.id, companyId: g.shop.companyId, can: (k) => g.can(k as never) }
 }
 
 /** The owner of a stored role as a target, or null for a platform role (those are not managed here). */
-export function targetOfRole(role: { businessId: string | null; shopId: string | null }): RoleTarget | null {
+export function targetOfRole(role: { companyId: string | null; shopId: string | null }): RoleTarget | null {
     if (role.shopId) return { scope: "SHOP", shopId: role.shopId }
-    if (role.businessId) return { scope: "BUSINESS", businessId: role.businessId }
+    if (role.companyId) return { scope: "COMPANY", companyId: role.companyId }
     return null
 }
 
@@ -56,30 +56,30 @@ export async function roleUsage(tx: Tx | typeof prisma, roleId: string): Promise
 }
 
 /**
- * Would saving `newPermissions` on this role leave its level without an owner? A business role is
- * measured against the business team; a shop role against the shop team plus the business-level team
- * of its business (a business owner owns every shop).
+ * Would saving `newPermissions` on this role leave its level without an owner? A company role is
+ * measured against the company team; a shop role against the shop team plus the company-level team
+ * of its company (a company owner owns every shop).
  */
 export async function assertRoleEditKeepsOwner(
     tx: Tx,
-    role: { id: string; businessId: string | null; shopId: string | null },
+    role: { id: string; companyId: string | null; shopId: string | null },
     newPermissions: readonly string[],
     now: Date = new Date()
 ): Promise<{ ok: true } | { ok: false; error: string }> {
     let where: Prisma.AccessAssignmentWhereInput
     let key: string
     if (role.shopId) {
-        const shop = await tx.shop.findUnique({ where: { id: role.shopId }, select: { businessId: true } })
+        const shop = await tx.shop.findUnique({ where: { id: role.shopId }, select: { companyId: true } })
         where = {
             OR: [
                 { scope: "SHOP" as const, shopId: role.shopId },
-                ...(shop?.businessId ? [{ scope: "BUSINESS" as const, businessId: shop.businessId }] : []),
+                ...(shop?.companyId ? [{ scope: "COMPANY" as const, companyId: shop.companyId }] : []),
             ],
         }
         key = OWNERSHIP_KEY.SHOP
-    } else if (role.businessId) {
-        where = { scope: "BUSINESS" as const, businessId: role.businessId }
-        key = OWNERSHIP_KEY.BUSINESS
+    } else if (role.companyId) {
+        where = { scope: "COMPANY" as const, companyId: role.companyId }
+        key = OWNERSHIP_KEY.COMPANY
     } else {
         return { ok: true }
     }
@@ -89,7 +89,7 @@ export async function assertRoleEditKeepsOwner(
             roleId: true,
             scope: true,
             shopId: true,
-            businessId: true,
+            companyId: true,
             status: true,
             expiresAt: true,
             role: { select: { name: true, permissions: true } },

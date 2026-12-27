@@ -15,7 +15,7 @@ test("public pages are open to everyone", () => {
 })
 
 test("a protected page sends a stranger to the sign-in page", () => {
-    for (const p of ["/admin/users", "/shop/abc/products", "/business/shops", "/dashboard", "/profile", "/become-shop"]) {
+    for (const p of ["/admin/users", "/shop/abc/products", "/company/shops", "/dashboard", "/profile", "/become-shop"]) {
         assert.deepEqual(go(p, null), { type: "redirect", to: "/login" })
         // a session without an id (a revoked login) is the same as nobody
         assert.deepEqual(go(p, { id: "", role: "CLIENT" }), { type: "redirect", to: "/login" })
@@ -28,9 +28,9 @@ test("each role opens its own area and is sent home from the others", () => {
     assert.deepEqual(go("/admin/users", as("COMPANY")), { type: "redirect", to: "/shop" })
 
     assert.deepEqual(go("/shop/abc/products", as("COMPANY")), { type: "next" })
-    assert.deepEqual(go("/business/shops", as("COMPANY")), { type: "next" })
+    assert.deepEqual(go("/company/shops", as("COMPANY")), { type: "next" })
     assert.deepEqual(go("/shop/abc/products", as("CLIENT")), { type: "redirect", to: "/dashboard" })
-    assert.deepEqual(go("/business/shops", as("ADMIN")), { type: "redirect", to: "/admin/dashboard" })
+    assert.deepEqual(go("/company/shops", as("ADMIN")), { type: "redirect", to: "/admin/dashboard" })
 
     assert.deepEqual(go("/dashboard", as("CLIENT")), { type: "next" })
     assert.deepEqual(go("/dashboard", as("COMPANY")), { type: "redirect", to: "/shop" })

@@ -1,11 +1,11 @@
 // app/api/me/invoices/[publicId]/pdf/route.ts
-// GET ?businessId= → the invoice PDF for the signed-in person's business.
+// GET ?companyId= → the invoice PDF for the signed-in person's company.
 // PENDING invoices render with an "awaiting payment" watermark (proforma);
 // CONFIRMED ones are stamped paid; VOID invoices are not downloadable.
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
-import { loadMyBusinesses } from "@/lib/access/my-businesses"
-import { businessCan } from "@/lib/access/page"
+import { loadMyCompanies } from "@/lib/access/my-companies"
+import { companyCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
 import { renderInvoicePdf } from "@/lib/billing/invoice-pdf"
 
@@ -14,21 +14,21 @@ export async function GET(req: Request, { params }: { params: Promise<{ publicId
         const session = await auth()
         if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-        const mine = await loadMyBusinesses(session.user.id)
-        if (!mine) return NextResponse.json({ error: "No business" }, { status: 403 })
+        const mine = await loadMyCompanies(session.user.id)
+        if (!mine) return NextResponse.json({ error: "No company" }, { status: 403 })
 
-        const businessId = new URL(req.url).searchParams.get("businessId")
-        const business = mine.businesses.find((b) => b.id === businessId) ?? mine.businesses[0]
-        if (!business) return NextResponse.json({ error: "Business not found" }, { status: 404 })
+        const companyId = new URL(req.url).searchParams.get("companyId")
+        const company = mine.companies.find((b) => b.id === companyId) ?? mine.companies[0]
+        if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 })
 
-        const perms = await businessCan(business.id, ["billing.subscription.view"] as const)
+        const perms = await companyCan(company.id, ["billing.subscription.view"] as const)
         if (!perms["billing.subscription.view"]) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
         const { publicId } = await params
         const invoice = await prisma.billingInvoice.findFirst({
-            where: { publicId, businessId: business.id },
+            where: { publicId, companyId: company.id },
             include: {
                 plan: { select: { name: true } },
                 lines: { include: { addOn: { select: { name: true } } } },
@@ -39,8 +39,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ publicId
             return NextResponse.json({ error: "Voided invoices can't be downloaded" }, { status: 409 })
         }
 
-        const biz = await prisma.business.findUnique({
-            where: { id: business.id },
+        const ownerCompany = await prisma.company.findUnique({
+            where: { id: company.id },
             select: { name: true, legalName: true, taxId: true, billingEmail: true, billingPhone: true, billingAddress: true },
         })
 
@@ -63,12 +63,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ publicId
                 amount: Number(l.amount.toString()),
             })),
             buyer: {
-                name: biz?.name ?? null,
-                legalName: biz?.legalName ?? null,
-                taxId: biz?.taxId ?? null,
-                billingEmail: biz?.billingEmail ?? null,
-                billingPhone: biz?.billingPhone ?? null,
-                billingAddress: biz?.billingAddress ?? null,
+                name: ownerCompany?.name ?? null,
+                legalName: ownerCompany?.legalName ?? null,
+                taxId: ownerCompany?.taxId ?? null,
+                billingEmail: ownerCompany?.billingEmail ?? null,
+                billingPhone: ownerCompany?.billingPhone ?? null,
+                billingAddress: ownerCompany?.billingAddress ?? null,
             },
         })
 

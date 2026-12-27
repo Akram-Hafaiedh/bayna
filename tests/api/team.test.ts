@@ -101,7 +101,7 @@ describe("inviting", () => {
         expect((await call(invite, { body: { scope: "SHOP", email: demo("manager-tunis"), roleId: tunis.viewerRolePublic, targetId: tunis.publicShopId } })).status).toBe(400)
     })
 
-    test("the role must belong to that shop or its business", async () => {
+    test("the role must belong to that shop or its company", async () => {
         await signInAs(OWNER)
         const res = await call(invite, { body: { scope: "SHOP", email: freshEmail("x"), roleId: "does-not-exist", targetId: tunis.publicShopId } })
         expect(res.status).toBe(400)
@@ -200,14 +200,14 @@ describe("changing a member", () => {
 
     test("nobody changes their own role or access", async () => {
         await signInAs(OWNER)
-        const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "BUSINESS" }, select: { id: true, publicAssignmentId: true } })
+        const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "COMPANY" }, select: { id: true, publicAssignmentId: true } })
         const res = await call(changeMember, { method: "PATCH", params: { publicAssignmentId: own.publicAssignmentId }, body: { action: "suspend" } })
         expect(res.status).toBe(403)
     })
 
-    test("a business never loses its last owner", async () => {
+    test("a company never loses its last owner", async () => {
         await signInAs(OWNER)
-        const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "BUSINESS" }, select: { id: true, publicAssignmentId: true } })
+        const own = await prisma.accessAssignment.findFirstOrThrow({ where: { user: { email: OWNER }, scope: "COMPANY" }, select: { id: true, publicAssignmentId: true } })
         const res = await call(removeMember, { method: "DELETE", params: { publicAssignmentId: own.publicAssignmentId } })
         expect(res.status).toBe(409)
         expect(await prisma.accessAssignment.count({ where: { id: own.id } })).toBe(1)

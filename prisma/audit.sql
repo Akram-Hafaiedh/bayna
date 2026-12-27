@@ -194,7 +194,7 @@ $fn$;
 -- ---------------------------------------------------------------------------
 SELECT audit_attach('User', 'lastLoginAt', 'password');
 SELECT audit_attach('Shop');
-SELECT audit_attach('Business');
+SELECT audit_attach('Company');
 SELECT audit_attach('Category');
 SELECT audit_attach('CatalogItem');
 SELECT audit_attach('CatalogSuggestion');

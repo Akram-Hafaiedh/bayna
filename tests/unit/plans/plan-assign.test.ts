@@ -6,16 +6,16 @@ import { parseAssignArgs, subscriptionDates } from "@/lib/plans/plan-assign"
 
 const NOW = new Date("2026-10-26T12:00:00Z")
 
-test("the business and the plan are required, the plan key is upper-cased", () => {
+test("the company and the plan are required, the plan key is upper-cased", () => {
     assert.equal(parseAssignArgs([]).ok, false)
     assert.equal(parseAssignArgs(["only-one"]).ok, false)
     const ok = parseAssignArgs(["biz_1", "pro"])
-    assert.deepEqual(ok, { ok: true, value: { businessPublicId: "biz_1", planKey: "PRO", trialDays: null, months: null, note: null } })
+    assert.deepEqual(ok, { ok: true, value: { companyPublicId: "biz_1", planKey: "PRO", trialDays: null, months: null, note: null } })
 })
 
 test("options are read, checked, and cannot be mixed up", () => {
     const ok = parseAssignArgs(["b", "PRO", "--months", "12", "--note", " paid by transfer "])
-    assert.deepEqual(ok.ok && ok.value, { businessPublicId: "b", planKey: "PRO", trialDays: null, months: 12, note: "paid by transfer" })
+    assert.deepEqual(ok.ok && ok.value, { companyPublicId: "b", planKey: "PRO", trialDays: null, months: 12, note: "paid by transfer" })
     assert.equal(parseAssignArgs(["b", "PRO", "--months", "0"]).ok, false)
     assert.equal(parseAssignArgs(["b", "PRO", "--trial-days", "x"]).ok, false)
     assert.equal(parseAssignArgs(["b", "PRO", "--trial-days", "14", "--months", "3"]).ok, false)

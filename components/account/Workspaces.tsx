@@ -1,21 +1,21 @@
 "use client"
 // components/account/Workspaces.tsx
 // "Workspaces" card on the account page: a read-only summary of the companies and shops the
-// person belongs to, with links into them and a shortcut to the businesses list. Feeds from
-// /api/me/businesses and /api/me/shops (the same data the workspace switcher uses). Hidden for
+// person belongs to, with links into them and a shortcut to the companies list. Feeds from
+// /api/me/companies and /api/me/shops (the same data the workspace switcher uses). Hidden for
 // people who belong nowhere, so a plain client sees nothing new on their account page.
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useAccountLocale } from "@/lib/i18n/use-account-locale"
 
-type Business = { id: string; publicBusinessId: string; name: string; shopCount: number }
+type Company = { id: string; publicCompanyId: string; name: string; shopCount: number }
 type Shop = {
     id: string
     publicShopId: string
     name: string
     city: string
-    businessId: string
-    businessName: string
+    companyId: string
+    companyName: string
     roles: string[]
     status: "ACTIVE" | "PENDING"
 }
@@ -24,23 +24,23 @@ const cardClass = "rounded-[14px] border border-[#DAD4C6] bg-white p-6"
 
 export default function Workspaces() {
     const { t } = useAccountLocale()
-    const [businesses, setBusinesses] = useState<Business[] | null>(null)
+    const [companies, setCompanies] = useState<Company[] | null>(null)
     const [shops, setShops] = useState<Shop[] | null>(null)
 
     useEffect(() => {
         let cancelled = false
         Promise.all([
-            fetch("/api/me/businesses", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { businesses: [] })),
+            fetch("/api/me/companies", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { companies: [] })),
             fetch("/api/me/shops", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { shops: [] })),
         ])
             .then(([b, s]) => {
                 if (cancelled) return
-                setBusinesses(Array.isArray(b.businesses) ? b.businesses : [])
+                setCompanies(Array.isArray(b.companies) ? b.companies : [])
                 setShops(Array.isArray(s.shops) ? s.shops : [])
             })
             .catch(() => {
                 if (!cancelled) {
-                    setBusinesses([])
+                    setCompanies([])
                     setShops([])
                 }
             })
@@ -49,7 +49,7 @@ export default function Workspaces() {
         }
     }, [])
 
-    if (!businesses || !shops) {
+    if (!companies || !shops) {
         return (
             <section className={cardClass}>
                 <div className="h-5 w-32 animate-pulse rounded bg-[#E4DFD2]" />
@@ -61,19 +61,19 @@ export default function Workspaces() {
         )
     }
 
-    const companyCount = businesses.length
+    const companyCount = companies.length
     const shopCount = shops.filter((s) => s.status === "ACTIVE").length + shops.filter((s) => s.status === "PENDING").length
     const pendingCount = shops.filter((s) => s.status === "PENDING").length
     if (companyCount === 0 && shops.length === 0) return null
 
-    // Shops grouped under their company name; shops whose company isn't in the businesses list
-    // (shop-only staff) still show under their business name.
-    const groups = new Map<string, { name: string; publicBusinessId: string | null; shops: Shop[] }>()
-    for (const b of businesses) groups.set(b.id, { name: b.name, publicBusinessId: b.publicBusinessId, shops: [] })
+    // Shops grouped under their company name; shops whose company isn't in the companies list
+    // (shop-only staff) still show under their company name.
+    const groups = new Map<string, { name: string; publicCompanyId: string | null; shops: Shop[] }>()
+    for (const b of companies) groups.set(b.id, { name: b.name, publicCompanyId: b.publicCompanyId, shops: [] })
     for (const s of shops) {
-        const g = groups.get(s.businessId)
+        const g = groups.get(s.companyId)
         if (g) g.shops.push(s)
-        else groups.set(s.businessId, { name: s.businessName, publicBusinessId: null, shops: [s] })
+        else groups.set(s.companyId, { name: s.companyName, publicCompanyId: null, shops: [s] })
     }
 
     const plural = (base: "company" | "shop", n: number) =>
@@ -95,7 +95,7 @@ export default function Workspaces() {
                 </div>
                 {companyCount > 0 && (
                     <Link
-                        href="/businesses"
+                        href="/companies"
                         className="shrink-0 text-sm font-medium text-[#0E4F57] underline-offset-2 hover:underline"
                     >
                         {t("workspaces.manage")}
@@ -104,13 +104,13 @@ export default function Workspaces() {
             </div>
 
             <div className="mt-4 space-y-4">
-                {[...groups.entries()].map(([businessId, { name: business, publicBusinessId, shops: list }]) => (
-                    <div key={businessId}>
+                {[...groups.entries()].map(([companyId, { name: company, publicCompanyId, shops: list }]) => (
+                    <div key={companyId}>
                         <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-[#8A9794]">{business}</p>
-                            {publicBusinessId && (
+                            <p className="text-xs font-semibold uppercase tracking-wide text-[#8A9794]">{company}</p>
+                            {publicCompanyId && (
                                 <Link
-                                    href={`/businesses/${publicBusinessId}`}
+                                    href={`/companies/${publicCompanyId}`}
                                     className="text-xs font-medium text-[#0E4F57] hover:underline"
                                 >
                                     {t("workspaces.openCompany")}

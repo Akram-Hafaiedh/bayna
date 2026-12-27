@@ -17,8 +17,8 @@ export function homeFor(role?: string | null): string {
 export const RULES: { prefix: string; roles?: PageRole[] }[] = [
     { prefix: "/admin", roles: ["ADMIN"] },
     { prefix: "/shop", roles: ["COMPANY"] },
-    { prefix: "/business", roles: ["COMPANY"] },
-    { prefix: "/businesses", roles: ["COMPANY"] },
+    { prefix: "/company", roles: ["COMPANY"] },
+    { prefix: "/companies", roles: ["COMPANY"] },
     { prefix: "/dashboard", roles: ["CLIENT"] },
     { prefix: "/profile" },
     { prefix: "/become-shop" },

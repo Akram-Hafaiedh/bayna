@@ -1,7 +1,7 @@
 // lib/access/team-view.ts
 // Turns the team data into what the team screens show: who the signed-in person may manage, which
 // roles they may hand out. Pure (the permission test is passed in), shared by the shop Team page and
-// the Business Team page.
+// the Company Team page.
 import type { RoleChoice, TeamInviteView, TeamMemberView } from "@/components/access/TeamSection"
 import type { TeamInvite, TeamMember } from "./team"
 import { OWNERSHIP_KEY, holdsKey } from "./catalogue"
@@ -43,7 +43,7 @@ export function toInviteView(i: TeamInvite, roles: readonly { id: string; permis
 export function toRoleChoices(
     roles: readonly { id: string; label: string; description: string | null; permissions: readonly string[] }[],
     can: Can,
-    level: "BUSINESS" | "SHOP"
+    level: "COMPANY" | "SHOP"
 ): RoleChoice[] {
     return assignableRoles(roles, can).map((r) => ({
         id: r.id,

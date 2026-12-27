@@ -11,7 +11,7 @@ import { SEED_PASSWORD, SeedError, type Seeder } from "../core"
 export const TEST_DOMAIN = "team.bayna.test"
 export const testEmail = (local: string) => `${local}@${TEST_DOMAIN}`
 
-// Company and shop names, as created by the businesses and shops seeders
+// Company and shop names, as created by the companies and shops seeders
 export const COMPANY_NAMES = {
     carthage: "Demo - Carthage Group SARL",
     sfax: "Demo - Sfax BTP SUARL",
@@ -23,7 +23,7 @@ export const SHOP_NAMES = {
 } as const
 
 export type Place =
-    | { level: "BUSINESS"; business: keyof typeof COMPANY_NAMES }
+    | { level: "COMPANY"; company: keyof typeof COMPANY_NAMES }
     | { level: "SHOP"; shop: keyof typeof SHOP_NAMES }
 
 export type Grant = {
@@ -45,13 +45,13 @@ export type Person = {
 }
 
 export const PEOPLE: Person[] = [
-    // ---- Business level (reach every shop of the business) ---------------------------------
-    { local: "business-accountant", name: "Test Business Accountant", note: "Business role: sees money, not the team", grants: [{ place: { level: "BUSINESS", business: "carthage" }, role: "Business accountant" }] },
-    { local: "business-hr", name: "Test Business HR", note: "Business role: manages the team of every shop", grants: [{ place: { level: "BUSINESS", business: "carthage" }, role: "HR" }] },
-    { local: "operations", name: "Test Operations", note: "Business role: works in every shop", grants: [{ place: { level: "BUSINESS", business: "carthage" }, role: "Operations" }] },
+    // ---- Company level (reach every shop of the company) ---------------------------------
+    { local: "business-accountant", name: "Test Company Accountant", note: "Company role: sees money, not the team", grants: [{ place: { level: "COMPANY", company: "carthage" }, role: "Company accountant" }] },
+    { local: "business-hr", name: "Test Company HR", note: "Company role: manages the team of every shop", grants: [{ place: { level: "COMPANY", company: "carthage" }, role: "HR" }] },
+    { local: "operations", name: "Test Operations", note: "Company role: works in every shop", grants: [{ place: { level: "COMPANY", company: "carthage" }, role: "Operations" }] },
 
     // ---- Shop level ----------------------------------------------------------------------------
-    { local: "manager-tunis", name: "Test Manager Tunis", note: "Manager of the Tunis shop only: must not reach La Marsa or the business area", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Manager" }] },
+    { local: "manager-tunis", name: "Test Manager Tunis", note: "Manager of the Tunis shop only: must not reach La Marsa or the company area", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Manager" }] },
     { local: "manager-marsa", name: "Test Manager La Marsa", note: "Manager of the La Marsa shop only", grants: [{ place: { level: "SHOP", shop: "marsa" }, role: "Manager" }] },
     { local: "orders", name: "Test Order Handler", note: "Order handler in the Tunis shop: orders yes, products, team and profile no", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Order handler" }] },
     { local: "inventory", name: "Test Inventory Clerk", note: "Inventory clerk in the Tunis shop: products and stock, nothing about team or money", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Inventory clerk" }] },
@@ -65,8 +65,8 @@ export const PEOPLE: Person[] = [
     { local: "expiring", name: "Test Expiring", note: "Viewer whose access ends in 3 days", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Viewer", expiresInDays: 3 }] },
     { local: "expired", name: "Test Expired", note: "Viewer whose access ended yesterday: has no access any more", grants: [{ place: { level: "SHOP", shop: "tunis" }, role: "Viewer", expiresInDays: -1 }] },
     {
-        local: "multi", name: "Test Multi Business", note: "Accountant of one business and manager of a shop in another (business picker, grouped shop switcher)",
-        grants: [{ place: { level: "BUSINESS", business: "carthage" }, role: "Business accountant" }, { place: { level: "SHOP", shop: "sfax" }, role: "Manager" }],
+        local: "multi", name: "Test Multi Company", note: "Accountant of one company and manager of a shop in another (company picker, grouped shop switcher)",
+        grants: [{ place: { level: "COMPANY", company: "carthage" }, role: "Company accountant" }, { place: { level: "SHOP", shop: "sfax" }, role: "Manager" }],
     },
 
     // ---- Platform (admin area) -----------------------------------------------------------------
@@ -77,7 +77,7 @@ export const PEOPLE: Person[] = [
     // ---- People with no access ----------------------------------------------------------------
     { local: "invitee", name: "Test Invitee", note: "Has an account and no access. Open the invite links below while logged in as this user", grants: [] },
     { local: "nobody", name: "Test Nobody", note: "Has an account, no access and no invitation: invite this email yourself from Team, or use it for the wrong-account test", grants: [] },
-    { local: "client", name: "Test Client", note: "A plain client: /shop and /business must send this account away", grants: [] },
+    { local: "client", name: "Test Client", note: "A plain client: /shop and /company must send this account away", grants: [] },
 ]
 
 export type InviteSeed = {
@@ -92,7 +92,7 @@ export type InviteSeed = {
 
 export const INVITES: InviteSeed[] = [
     { label: "shop-manager", to: testEmail("invitee"), place: { level: "SHOP", shop: "tunis" }, role: "Manager", state: "pending", note: "existing account, shop invite" },
-    { label: "business-accountant", to: testEmail("invitee"), place: { level: "BUSINESS", business: "carthage" }, role: "Business accountant", state: "pending", note: "existing account, business invite" },
+    { label: "business-accountant", to: testEmail("invitee"), place: { level: "COMPANY", company: "carthage" }, role: "Company accountant", state: "pending", note: "existing account, company invite" },
     { label: "newcomer", to: testEmail("newcomer"), place: { level: "SHOP", shop: "marsa" }, role: "Order handler", state: "pending", note: "no account yet: register with this email first, then open the link" },
     { label: "wrong-person", to: testEmail("someone-else"), place: { level: "SHOP", shop: "tunis" }, role: "Viewer", state: "pending", note: "for another email: accepting while logged in as somebody else must fail" },
     { label: "expired", to: testEmail("invitee"), place: { level: "SHOP", shop: "marsa" }, role: "Viewer", state: "expired", note: "past its date: must be refused" },
@@ -116,16 +116,16 @@ export const users: Seeder = {
     description: "Test accounts, access and invitations (password " + SEED_PASSWORD + ")",
     needs: ["access"],
     async run({ prisma, log }) {
-        const businessIds = new Map<string, string>()
+        const companyIds = new Map<string, string>()
         for (const [key, name] of Object.entries(COMPANY_NAMES)) {
-            const b = await prisma.business.findFirst({ where: { name, deletedAt: null }, select: { id: true } })
-            if (!b) throw new SeedError(`Company "${name}" is missing. Run: npm run seed businesses,shops,access`)
-            businessIds.set(key, b.id)
+            const b = await prisma.company.findFirst({ where: { name, deletedAt: null }, select: { id: true } })
+            if (!b) throw new SeedError(`Company "${name}" is missing. Run: npm run seed companies,shops,access`)
+            companyIds.set(key, b.id)
         }
         const shopIds = new Map<string, string>()
         for (const [key, name] of Object.entries(SHOP_NAMES)) {
             const s = await prisma.shop.findFirst({ where: { name, deletedAt: null }, select: { id: true } })
-            if (!s) throw new SeedError(`Shop "${name}" is missing. Run: npm run seed businesses,shops,access`)
+            if (!s) throw new SeedError(`Shop "${name}" is missing. Run: npm run seed companies,shops,access`)
             shopIds.set(key, s.id)
         }
 
@@ -134,15 +134,15 @@ export const users: Seeder = {
         const now = Date.now()
 
         const target = (place: Place) =>
-            place.level === "BUSINESS"
-                ? { scope: "BUSINESS" as const, businessId: businessIds.get(place.business)! }
+            place.level === "COMPANY"
+                ? { scope: "COMPANY" as const, companyId: companyIds.get(place.company)! }
                 : { scope: "SHOP" as const, shopId: shopIds.get(place.shop)! }
         const roleOf = async (place: Place, name: string) => {
             const t = target(place)
             const role = await prisma.accessRole.findFirst({ where: { ...t, name }, select: { id: true } })
             if (!role) {
                 throw new SeedError(
-                    `There is no role "${name}" in ${place.level === "BUSINESS" ? COMPANY_NAMES[place.business] : SHOP_NAMES[place.shop]} ` +
+                    `There is no role "${name}" in ${place.level === "COMPANY" ? COMPANY_NAMES[place.company] : SHOP_NAMES[place.shop]} ` +
                     `(renamed or deleted?). Run: npm run seed access`
                 )
             }

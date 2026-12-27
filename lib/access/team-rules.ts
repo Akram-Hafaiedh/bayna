@@ -7,9 +7,9 @@
 // (owners.ts) and is applied by the routes after these checks.
 import { fail, ok, type Parsed } from "@/lib/shared/parse"
 import { normalizeEmail, parseEmail } from "@/lib/auth/email-input"
-import type { BusinessPermission, ShopPermission } from "./catalogue"
+import type { CompanyPermission, ShopPermission } from "./catalogue"
 
-export type TeamScope = "SHOP" | "BUSINESS"
+export type TeamScope = "SHOP" | "COMPANY"
 export type MemberAction =
     | { type: "set_role"; roleId: string }
     | { type: "suspend" }
@@ -20,27 +20,27 @@ export type TeamPermissionName = "view" | "invite" | "set_role" | "suspend" | "r
 
 /** The permission key that opens each team action, by level. */
 export function teamPermission(scope: "SHOP", name: TeamPermissionName): ShopPermission
-export function teamPermission(scope: "BUSINESS", name: TeamPermissionName): BusinessPermission
-export function teamPermission(scope: TeamScope, name: TeamPermissionName): ShopPermission | BusinessPermission
-export function teamPermission(scope: TeamScope, name: TeamPermissionName): ShopPermission | BusinessPermission {
-    const prefix = scope === "SHOP" ? "team.member" : "business.team"
+export function teamPermission(scope: "COMPANY", name: TeamPermissionName): CompanyPermission
+export function teamPermission(scope: TeamScope, name: TeamPermissionName): ShopPermission | CompanyPermission
+export function teamPermission(scope: TeamScope, name: TeamPermissionName): ShopPermission | CompanyPermission {
+    const prefix = scope === "SHOP" ? "team.member" : "company.team"
     const action =
         name === "set_role" ? "update_role" : name === "reinstate" ? "suspend" : name // reinstate uses the suspend key
     // The keys are checked against the catalogue in team-rules.test.ts
-    return `${prefix}.${action}` as ShopPermission | BusinessPermission
+    return `${prefix}.${action}` as ShopPermission | CompanyPermission
 }
 
-/** Where a role may be used: the business or shop being managed. */
-export type RoleTarget = { scope: "BUSINESS"; businessId: string } | { scope: "SHOP"; shopId: string; businessId: string | null }
+/** Where a role may be used: the company or shop being managed. */
+export type RoleTarget = { scope: "COMPANY"; companyId: string } | { scope: "SHOP"; shopId: string; companyId: string | null }
 
 /**
- * Can this role be given at this place? A business role works in its own business and in any shop of
+ * Can this role be given at this place? A company role works in its own company and in any shop of
  * it; a shop role only in its own shop. Platform roles are never given from a team page.
  */
-export function roleUsableAt(role: { businessId: string | null; shopId: string | null }, target: RoleTarget): boolean {
-    if (target.scope === "BUSINESS") return role.businessId === target.businessId && role.shopId === null
+export function roleUsableAt(role: { companyId: string | null; shopId: string | null }, target: RoleTarget): boolean {
+    if (target.scope === "COMPANY") return role.companyId === target.companyId && role.shopId === null
     if (role.shopId !== null) return role.shopId === target.shopId
-    return role.businessId !== null && role.businessId === target.businessId
+    return role.companyId !== null && role.companyId === target.companyId
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -89,20 +89,20 @@ export function checkMemberAction(input: {
     return { ok: true }
 }
 
-/** targetId: the shop or business to invite to; null = the one the person is working in. */
+/** targetId: the shop or company to invite to; null = the one the person is working in. */
 export type InviteInput = { scope: TeamScope; email: string; roleId: string; targetId: string | null }
 
 /** Body of POST /api/team/invites. */
 export function parseInviteInput(body: unknown): Parsed<InviteInput> {
     if (!body || typeof body !== "object") return fail("Send the person's email and a role")
     const b = body as Record<string, unknown>
-    if (b.scope !== "SHOP" && b.scope !== "BUSINESS") return fail("Choose whether to invite to the shop or to the business")
+    if (b.scope !== "SHOP" && b.scope !== "COMPANY") return fail("Choose whether to invite to the shop or to the company")
     const email = parseEmail(b.email)
     if (!email.ok) return fail(email.error)
     if (typeof b.roleId !== "string" || !ID.test(b.roleId)) return fail("Choose a role")
     let targetId: string | null = null
     if (b.targetId !== undefined && b.targetId !== null) {
-        if (typeof b.targetId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(b.targetId)) return fail("Unknown shop or business")
+        if (typeof b.targetId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(b.targetId)) return fail("Unknown shop or company")
         targetId = b.targetId
     }
     return ok({ scope: b.scope, email: email.value, roleId: b.roleId, targetId })
@@ -143,7 +143,7 @@ export function describeAction(action: MemberAction["type"]): string {
 /**
  * Who an invitation may go to. Run on the server before a link is made.
  * `member`: the invited person's assignment at the level being invited to, if any.
- * `viaBusiness`: for a shop invitation, whether they already reach this shop through a live business-level role.
+ * `viaCompany`: for a shop invitation, whether they already reach this shop through a live company-level role.
  */
 export type InviteeCheck = { ok: true } | { ok: false; error: string }
 export function checkInvitee(input: {
@@ -151,7 +151,7 @@ export function checkInvitee(input: {
     actorEmail: string | null
     scope: TeamScope
     member: "ACTIVE" | "SUSPENDED" | null
-    viaBusiness: boolean
+    viaCompany: boolean
 }): InviteeCheck {
     if (input.actorEmail && normalizeEmail(input.actorEmail) === normalizeEmail(input.inviteeEmail)) {
         return { ok: false, error: "That is your own email address. You are already on this team." }
@@ -162,8 +162,8 @@ export function checkInvitee(input: {
     if (input.member === "ACTIVE") {
         return { ok: false, error: "That person is already on the team. Change their role from the team list." }
     }
-    if (input.scope === "SHOP" && input.viaBusiness) {
-        return { ok: false, error: "That person already works here through the business. Change their access from the Business team." }
+    if (input.scope === "SHOP" && input.viaCompany) {
+        return { ok: false, error: "That person already works here through the company. Change their access from the Company team." }
     }
     return { ok: true }
 }

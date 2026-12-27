@@ -1,6 +1,6 @@
 "use client"
 // components/access/RolesList.tsx
-// The roles of a shop or a business as a list with search and filters. A row opens the role on its own
+// The roles of a shop or a company as a list with search and filters. A row opens the role on its own
 // page (edit or view); Clone opens the new-role page filled in; Delete asks first. The server page
 // decides what this person may do (`editable`, `newHref`); the routes check everything again.
 import { useMemo, useState } from "react"
@@ -94,7 +94,7 @@ export default function RolesList({
                         <option value="all">All places</option>
                         {owners.map((o) => (
                             <option key={o.id} value={o.id}>
-                                {o.scope === "BUSINESS" ? `Business: ${o.name}` : o.name}
+                                {o.scope === "COMPANY" ? `Company: ${o.name}` : o.name}
                             </option>
                         ))}
                     </select>
@@ -153,7 +153,7 @@ export default function RolesList({
                                             {holdsEverything(r.permissions) && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">Everything</span>}
                                             {owners.length > 1 && (
                                                 <span className="rounded-full border border-zinc-200 px-2 py-0.5 text-[11px] text-zinc-600">
-                                                    {r.owner.scope === "BUSINESS" ? "Business" : r.owner.name}
+                                                    {r.owner.scope === "COMPANY" ? "Company" : r.owner.name}
                                                 </span>
                                             )}
                                         </div>

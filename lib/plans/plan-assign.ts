@@ -1,11 +1,11 @@
 // lib/plans/plan-assign.ts
-// Setting a business's plan by hand (`npm run db:set-plan`), until a payment method exists. The arguments
+// Setting a company's plan by hand (`npm run db:set-plan`), until a payment method exists. The arguments
 // and the dates are worked out here (pure, unit tested); scripts/set-plan.ts does the database part.
 //
-//   npm run db:set-plan -- <business public id> <PLAN KEY> [--trial-days 14] [--months 12] [--note "paid by bank transfer"]
-//   npm run db:set-plan -- <business public id> FREE        puts the business back on the free plan
+//   npm run db:set-plan -- <company public id> <PLAN KEY> [--trial-days 14] [--months 12] [--note "paid by bank transfer"]
+//   npm run db:set-plan -- <company public id> FREE        puts the company back on the free plan
 
-export type AssignArgs = { businessPublicId: string; planKey: string; trialDays: number | null; months: number | null; note: string | null }
+export type AssignArgs = { companyPublicId: string; planKey: string; trialDays: number | null; months: number | null; note: string | null }
 
 export function parseAssignArgs(argv: readonly string[]): { ok: true; value: AssignArgs } | { ok: false; error: string } {
     const positional: string[] = []
@@ -19,7 +19,7 @@ export function parseAssignArgs(argv: readonly string[]): { ok: true; value: Ass
             i++
         } else positional.push(a)
     }
-    if (positional.length !== 2) return { ok: false, error: "Give the business public id and the plan key, for example: db:set-plan -- <business id> PRO" }
+    if (positional.length !== 2) return { ok: false, error: "Give the company public id and the plan key, for example: db:set-plan -- <company id> PRO" }
     for (const f of flags.keys()) {
         if (!["--trial-days", "--months", "--note"].includes(f)) return { ok: false, error: `Unknown option ${f}` }
     }
@@ -35,7 +35,7 @@ export function parseAssignArgs(argv: readonly string[]): { ok: true; value: Ass
     if (!months.ok) return months
     if (trial.value !== null && months.value !== null) return { ok: false, error: "Use either --trial-days or --months, not both" }
     const note = flags.get("--note")?.trim() || null
-    return { ok: true, value: { businessPublicId: positional[0], planKey: positional[1].toUpperCase(), trialDays: trial.value, months: months.value, note } }
+    return { ok: true, value: { companyPublicId: positional[0], planKey: positional[1].toUpperCase(), trialDays: trial.value, months: months.value, note } }
 }
 
 const addMonths = (d: Date, n: number) => {

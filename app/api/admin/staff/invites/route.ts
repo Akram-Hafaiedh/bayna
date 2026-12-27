@@ -9,7 +9,7 @@ import { withAudit, logActivity } from "@/lib/audit/run"
 import { hashInviteToken, inviteExpiry, newInviteToken } from "@/lib/access/invite-token"
 import { missingKeys } from "@/lib/access/team-rules"
 import { checkStaffAccount, checkStaffInvitee, isPlatformRole, parseStaffInvite, staffPermission } from "@/lib/access/staff-rules"
-import { STAFF_PLACE, worksInShopOrBusiness } from "@/lib/access/staff-actions"
+import { STAFF_PLACE, worksInShopOrCompany } from "@/lib/access/staff-actions"
 import { isPublicId } from "@/lib/shared/public-id"
 
 export async function POST(req: Request) {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
 
         const role = !isPublicId(roleId) ? null : await prisma.accessRole.findUnique({
             where: { publicRoleId: roleId },
-            select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
+            select: { id: true, name: true, permissions: true, companyId: true, shopId: true },
         })
         if (!role || !isPlatformRole(role)) return NextResponse.json({ error: "Unknown role" }, { status: 400 })
         if (missingKeys(role.permissions, (k) => guard.can(k as never)).length > 0) {
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         })
         if (!who.ok) return NextResponse.json({ error: who.error }, { status: 400 })
         if (existing) {
-            const account = checkStaffAccount(await worksInShopOrBusiness(prisma, existing.id))
+            const account = checkStaffAccount(await worksInShopOrCompany(prisma, existing.id))
             if (!account.ok) return NextResponse.json({ error: account.error }, { status: 400 })
         }
 

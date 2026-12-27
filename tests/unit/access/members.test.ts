@@ -47,12 +47,12 @@ test("a person with two assignments in one shop is listed once", () => {
     assert.deepEqual(membersWithPermission(rows, "s1", "product.price.edit", NOW), ["a"])
 })
 
-function businessRole(userId: string, businessId: string, permissions: string[], extra: Partial<MemberAssignment> = {}): MemberAssignment {
+function companyRole(userId: string, companyId: string, permissions: string[], extra: Partial<MemberAssignment> = {}): MemberAssignment {
     return {
         userId,
-        scope: "BUSINESS",
+        scope: "COMPANY",
         shopId: null,
-        businessId,
+        companyId,
         status: "ACTIVE",
         expiresAt: null,
         role: { name: "X", permissions },
@@ -60,18 +60,18 @@ function businessRole(userId: string, businessId: string, permissions: string[],
     }
 }
 
-test("a business-level member counts in every shop of the business, and only there", () => {
+test("a company-level member counts in every shop of the company, and only there", () => {
     const rows = [
-        businessRole("bizOwner", "b1", ["product.price.edit"]),
+        companyRole("companyOwner", "b1", ["product.price.edit"]),
         shopRole("clerk", "s1", ["product.stock.edit"]),
-        businessRole("elsewhere", "b2", ["product.price.edit"]),
+        companyRole("elsewhere", "b2", ["product.price.edit"]),
     ]
-    assert.deepEqual(membersWithPermission(rows, "s1", "product.price.edit", NOW, "b1"), ["bizOwner"])
-    assert.deepEqual(membersWithPermission(rows, "s2", "product.price.edit", NOW, "b1"), ["bizOwner"])
+    assert.deepEqual(membersWithPermission(rows, "s1", "product.price.edit", NOW, "b1"), ["companyOwner"])
+    assert.deepEqual(membersWithPermission(rows, "s2", "product.price.edit", NOW, "b1"), ["companyOwner"])
     assert.deepEqual(membersWithPermission(rows, "s3", "product.price.edit", NOW, "b2"), ["elsewhere"])
 })
 
-test("without the shop's business, business-level members are not counted", () => {
-    const rows = [businessRole("bizOwner", "b1", ["product.price.edit"])]
+test("without the shop's company, company-level members are not counted", () => {
+    const rows = [companyRole("companyOwner", "b1", ["product.price.edit"])]
     assert.deepEqual(membersWithPermission(rows, "s1", "product.price.edit", NOW), [])
 })

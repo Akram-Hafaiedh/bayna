@@ -36,7 +36,7 @@ describe("inviting staff", () => {
         expect(token).toHaveLength(43)
 
         const row = await prisma.accessInvite.findFirstOrThrow({ where: { email } })
-        expect(row).toMatchObject({ scope: "PLATFORM", status: "PENDING", shopId: null, businessId: null })
+        expect(row).toMatchObject({ scope: "PLATFORM", status: "PENDING", shopId: null, companyId: null })
         expect(row.tokenHash).toBe(hashInviteToken(token))
         expect(row.tokenHash).not.toBe(token)
     })
@@ -73,7 +73,7 @@ describe("inviting staff", () => {
         expect((await call(invite, inviteBody(demo("support"), roleId))).status).toBe(400)
         const res = await call(invite, inviteBody(demo("manager-tunis"), roleId))
         expect(res.status).toBe(400)
-        expect(String(res.json?.error)).toMatch(/shop or a business/)
+        expect(String(res.json?.error)).toMatch(/shop or a company/)
     })
 
     test("nobody hands out more access than they hold", async () => {
@@ -123,7 +123,7 @@ describe("accepting a staff invitation", () => {
         const user = await prisma.user.findUniqueOrThrow({ where: { id: person.id } })
         expect(user.role).toBe("ADMIN")
         const row = await prisma.accessAssignment.findFirstOrThrow({ where: { userId: person.id, scope: "PLATFORM" }, include: { role: true } })
-        expect(row).toMatchObject({ status: "ACTIVE", shopId: null, businessId: null })
+        expect(row).toMatchObject({ status: "ACTIVE", shopId: null, companyId: null })
         expect(row.role.name).toBe("Support agent")
     })
 

@@ -16,7 +16,7 @@ import { AssignmentInput, can, effective, has, listAllowed, ungrantable } from "
 
 // Test roles come from the default templates; ids are the template ids ("OWNER" is the shop owner here)
 const role = (id: string) => {
-    const r = ROLE_TEMPLATES.find((x) => x.id === id && (x.scope !== "BUSINESS" || id !== "OWNER"))
+    const r = ROLE_TEMPLATES.find((x) => x.id === id && (x.scope !== "COMPANY" || id !== "OWNER"))
     if (!r) throw new Error(`role ${id} is not defined`)
     return r
 }
@@ -56,7 +56,7 @@ test("the catalogue is wide: every module from the design is present", () => {
 test("isKnownKey accepts * for any role: it is an ordinary choice, bounded by what the giver holds", () => {
     assert.equal(isKnownKey("PLATFORM", "*"), true)
     assert.equal(isKnownKey("SHOP", "*"), true)
-    assert.equal(isKnownKey("BUSINESS", "*"), true)
+    assert.equal(isKnownKey("COMPANY", "*"), true)
     assert.equal(isKnownKey("SHOP", "product.price.edit"), true)
     assert.equal(isKnownKey("SHOP", "user.account.view"), false)
 })
@@ -88,14 +88,14 @@ test("role templates are valid", () => {
 
 test('"everything" roles store "*" so they keep covering permissions added later; the rest store explicit keys', () => {
     const everything = ROLE_TEMPLATES.filter((r) => r.permissions.includes("*")).map((r) => `${r.scope}:${r.id}`).sort()
-    assert.deepEqual(everything, ["BUSINESS:OWNER", "PLATFORM:SUPER_ADMIN", "SHOP:OWNER"])
+    assert.deepEqual(everything, ["COMPANY:OWNER", "PLATFORM:SUPER_ADMIN", "SHOP:OWNER"])
     for (const r of ROLE_TEMPLATES) {
         if (!r.permissions.includes("*")) assert.ok(r.permissions.length > 0, r.id)
     }
 })
 
 test("every level has a default role that can own it", () => {
-    for (const [scope, key] of [["BUSINESS", OWNERSHIP_KEY.BUSINESS], ["SHOP", OWNERSHIP_KEY.SHOP]] as const) {
+    for (const [scope, key] of [["COMPANY", OWNERSHIP_KEY.COMPANY], ["SHOP", OWNERSHIP_KEY.SHOP]] as const) {
         const owners = ROLE_TEMPLATES.filter((r) => r.scope === scope && holdsKey(r.permissions, key))
         assert.ok(owners.length >= 1, scope)
     }
@@ -106,9 +106,9 @@ test("HR roles manage people but cannot transfer ownership; shop HR has no produ
     assert.ok(shopHr.includes("team.member.invite"))
     assert.ok(!shopHr.includes("team.member.transfer_ownership"))
     assert.ok(!shopHr.some((k) => k.startsWith("product.")))
-    const bizHr = ROLE_TEMPLATES.find((r) => r.scope === "BUSINESS" && r.id === "HR")!.permissions
-    assert.ok(bizHr.includes("business.team.invite"))
-    assert.ok(!bizHr.includes("business.team.transfer_ownership"))
+    const companyHr = ROLE_TEMPLATES.find((r) => r.scope === "COMPANY" && r.id === "HR")!.permissions
+    assert.ok(companyHr.includes("company.team.invite"))
+    assert.ok(!companyHr.includes("company.team.transfer_ownership"))
 })
 
 test("ADMIN holds everything except access.*, write impersonation and system jobs", () => {

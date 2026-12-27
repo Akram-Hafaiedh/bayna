@@ -40,7 +40,7 @@ export default function WorkspaceSwitcher({ data }: { data: WorkspaceSwitcherDat
     const triggerRef = useRef<HTMLButtonElement>(null)
     const popRef = useRef<HTMLDivElement>(null)
 
-    const activeCompany = data.companies.find((c) => c.id === data.activeBusinessId) ?? data.companies[0] ?? null
+    const activeCompany = data.companies.find((c) => c.id === data.activeCompanyId) ?? data.companies[0] ?? null
     const allShops = data.companies.flatMap((c) => c.shops)
     const activeShop = allShops.find((s) => s.id === data.activeShopId) ?? null
 
@@ -94,19 +94,19 @@ export default function WorkspaceSwitcher({ data }: { data: WorkspaceSwitcherDat
     }
 
     async function chooseCompany(company: SwitcherCompany) {
-        if (company.id === data.activeBusinessId) {
+        if (company.id === data.activeCompanyId) {
             setOpen(false)
             return
         }
         setBusy(company.id)
         try {
-            await fetch("/api/me/active-business", {
+            await fetch("/api/me/active-company", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ businessId: company.id }),
+                body: JSON.stringify({ companyId: company.id }),
             }).catch(() => {})
             setOpen(false)
-            router.push(`/businesses/${company.publicBusinessId}`)
+            router.push(`/companies/${company.publicCompanyId}`)
         } finally {
             setBusy(null)
         }
@@ -191,7 +191,7 @@ export default function WorkspaceSwitcher({ data }: { data: WorkspaceSwitcherDat
                                                 <span className="block truncate text-[14px] font-semibold text-zinc-900">{c.name}</span>
                                                 <span className="block truncate text-[12px] text-zinc-500">{c.subtitle}</span>
                                             </span>
-                                            {c.id === data.activeBusinessId && <Check />}
+                                            {c.id === data.activeCompanyId && <Check />}
                                         </button>
                                     </li>
                                 ))}
@@ -234,7 +234,7 @@ export default function WorkspaceSwitcher({ data }: { data: WorkspaceSwitcherDat
                                         })}
                                     </ul>
                                     <Link
-                                        href={`/businesses/${activeCompany.publicBusinessId}/shops/new`}
+                                        href={`/companies/${activeCompany.publicCompanyId}/shops/new`}
                                         onClick={() => setOpen(false)}
                                         className={`${rowClass} mt-1 text-[14px] font-medium text-zinc-900`}
                                     >
@@ -259,7 +259,7 @@ export default function WorkspaceSwitcher({ data }: { data: WorkspaceSwitcherDat
                         <div className="border-t border-[#EAE5D8] p-2">
                             {activeCompany && (
                                 <Link
-                                    href={`/businesses/${activeCompany.publicBusinessId}/profile`}
+                                    href={`/companies/${activeCompany.publicCompanyId}/profile`}
                                     onClick={() => setOpen(false)}
                                     className={`${rowClass} text-[14px] font-medium text-zinc-900`}
                                 >

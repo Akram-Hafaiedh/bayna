@@ -1,7 +1,7 @@
 "use client"
 // components/shell/AppSidebar.tsx
 // The back-office navigation: a grouped left sidebar on desktop and a scrollable
-// strip on small screens. Used by the shop, business and admin areas so every
+// strip on small screens. Used by the shop, company and admin areas so every
 // level of the app navigates the same way. Groups and links are worked out by
 // the server layout (permissions already applied); this only draws them.
 import Link from "next/link"

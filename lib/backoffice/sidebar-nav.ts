@@ -1,7 +1,7 @@
 // lib/backoffice/sidebar-nav.ts
 // The one sidebar of the back office: the same groups everywhere, resolved against
-// the area the person is in. Shop-scoped items point at /shop/[publicShopId], business
-// items at /businesses/[publicBusinessId]; an item may offer both and the current
+// the area the person is in. Shop-scoped items point at /shop/[publicShopId], company
+// items at /companies/[publicCompanyId]; an item may offer both and the current
 // context decides (falling back to the other area when the primary target is not
 // available to this person). Pure — layouts compute permissions, this only maps.
 import { shopPath } from "@/lib/shops/shop-paths"
@@ -36,10 +36,10 @@ export type BackofficeSidebarItem = {
     icon: IconName
     /** Section under /shop/[publicShopId] ("dashboard" = the shop overview) */
     shop?: string
-    /** Section under /businesses/[publicBusinessId] ("" = the business home) */
-    business?: string
-    /** Which business permission bucket must allow the business link; absent = any business access */
-    businessPerm?: BusinessNavPerm
+    /** Section under /companies/[publicCompanyId] ("" = the company home) */
+    company?: string
+    /** Which company permission bucket must allow the company link; absent = any company access */
+    companyPerm?: CompanyNavPerm
     /** Page does not exist yet: muted with a "Coming soon" pill */
     soon?: boolean
     /** Match the pathname exactly (parents of sub-pages, so Warehouses does not also light up Inventory) */
@@ -68,15 +68,15 @@ export type ResolvedNavGroup = {
     items: ResolvedNavItem[]
 }
 
-/** The business-level permission buckets the sidebar understands. */
-export type BusinessNavPerm = "shops" | "team" | "roles" | "subscription" | "profile" | "activity"
+/** The company-level permission buckets the sidebar understands. */
+export type CompanyNavPerm = "shops" | "team" | "roles" | "subscription" | "profile" | "activity"
 
 /** The designed navigation, in order (the mockup's Sales / Purchases / Stock / Money IA). */
 export const BACKOFFICE_NAV_GROUPS: BackofficeSidebarGroup[] = [
     {
         title: null,
         items: [
-            { key: "overview", label: "Overview", icon: "home", shop: "dashboard", business: "" },
+            { key: "overview", label: "Overview", icon: "home", shop: "dashboard", company: "" },
             { key: "orders", label: "Orders", icon: "bag", shop: "orders" },
         ],
     },
@@ -125,18 +125,18 @@ export const BACKOFFICE_NAV_GROUPS: BackofficeSidebarGroup[] = [
     {
         title: "People",
         items: [
-            { key: "team", label: "Team", icon: "users", shop: "team", business: "team", businessPerm: "team" },
-            { key: "roles", label: "Roles", icon: "shield", shop: "roles", business: "roles", businessPerm: "roles" },
+            { key: "team", label: "Team", icon: "users", shop: "team", company: "team", companyPerm: "team" },
+            { key: "roles", label: "Roles", icon: "shield", shop: "roles", company: "roles", companyPerm: "roles" },
         ],
     },
     {
-        title: "Business",
+        title: "Company",
         items: [
-            { key: "shops", label: "Shops", icon: "store", business: "shops", businessPerm: "shops" },
-            { key: "company-profile", label: "Company profile", icon: "building", business: "profile", businessPerm: "profile" },
+            { key: "shops", label: "Shops", icon: "store", company: "shops", companyPerm: "shops" },
+            { key: "company-profile", label: "Company profile", icon: "building", company: "profile", companyPerm: "profile" },
             { key: "document-design", label: "Document design", icon: "file", soon: true },
-            { key: "subscription", label: "Subscription", icon: "receipt", business: "subscription", businessPerm: "subscription" },
-            { key: "activity", label: "Activity", icon: "activity", shop: "activity", business: "activity", businessPerm: "activity" },
+            { key: "subscription", label: "Subscription", icon: "receipt", company: "subscription", companyPerm: "subscription" },
+            { key: "activity", label: "Activity", icon: "activity", shop: "activity", company: "activity", companyPerm: "activity" },
         ],
     },
 ]
@@ -148,28 +148,28 @@ export const BACKOFFICE_FOOTER_ITEMS: ResolvedNavItem[] = [
 
 export type BackofficeNavContext = {
     /** Which area the person is looking at right now */
-    context: "shop" | "business"
-    /** The shop shop-scoped items point at: the page's shop, or the resolved "current" shop on business pages */
+    context: "shop" | "company"
+    /** The shop shop-scoped items point at: the page's shop, or the resolved "current" shop on company pages */
     shopPublicId?: string | null
-    businessPublicId?: string | null
+    companyPublicId?: string | null
     /** Sections this person may open in `shopPublicId` (visibleSections output) */
     shopSections?: readonly ShopSection[]
-    /** What they may do at business level; absent/false hides the link */
-    businessPerms?: Partial<Record<BusinessNavPerm, boolean>>
+    /** What they may do at company level; absent/false hides the link */
+    companyPerms?: Partial<Record<CompanyNavPerm, boolean>>
 }
 
 /**
  * The nav for one render, filtered by what the person may see. Items whose page does not
  * exist stay as "Coming soon" placeholders; items the person cannot open are dropped.
- * In the business area, shop-scoped items point at the current shop when there is one,
- * else at the business's Shops page (where a shop can be picked).
+ * In the company area, shop-scoped items point at the current shop when there is one,
+ * else at the company's Shops page (where a shop can be picked).
  */
 export function backofficeGroups(ctx: BackofficeNavContext): ResolvedNavGroup[] {
     const shopBase = ctx.shopPublicId ? `/shop/${ctx.shopPublicId}` : null
-    const bizBase = ctx.businessPublicId ? `/businesses/${ctx.businessPublicId}` : null
+    const companyBase = ctx.companyPublicId ? `/companies/${ctx.companyPublicId}` : null
     const visible = new Set((ctx.shopSections ?? []).map((s) => s.key))
-    const perms = ctx.businessPerms ?? {}
-    const anyBusinessAccess = Object.values(perms).some(Boolean)
+    const perms = ctx.companyPerms ?? {}
+    const anyCompanyAccess = Object.values(perms).some(Boolean)
 
     const shopPathFor = (section: string): string | null => {
         if (!shopBase) return null
@@ -177,24 +177,24 @@ export function backofficeGroups(ctx: BackofficeNavContext): ResolvedNavGroup[] 
         return shopPath(ctx.shopPublicId!, section)
     }
 
-    const businessPathFor = (item: BackofficeSidebarItem): string | null => {
-        if (!bizBase || item.business === undefined) return null
-        // In the business area the person is already inside it, so ungated links (Overview) always show;
-        // from a shop page a business link needs at least one business permission to be worth showing.
-        if (item.businessPerm ? !perms[item.businessPerm] : ctx.context === "shop" && !anyBusinessAccess) return null
-        return item.business ? `${bizBase}/${item.business}` : bizBase
+    const companyPathFor = (item: BackofficeSidebarItem): string | null => {
+        if (!companyBase || item.company === undefined) return null
+        // In the company area the person is already inside it, so ungated links (Overview) always show;
+        // from a shop page a company link needs at least one company permission to be worth showing.
+        if (item.companyPerm ? !perms[item.companyPerm] : ctx.context === "shop" && !anyCompanyAccess) return null
+        return item.company ? `${companyBase}/${item.company}` : companyBase
     }
 
-    // When the business area has no current shop, shop items still lead somewhere useful
-    const shopsFallback = bizBase ? `${bizBase}/shops` : null
+    // When the company area has no current shop, shop items still lead somewhere useful
+    const shopsFallback = companyBase ? `${companyBase}/shops` : null
 
     const resolve = (item: BackofficeSidebarItem): ResolvedNavItem | null => {
         if (item.soon) return { key: item.key, label: item.label, icon: item.icon, soon: true }
 
         const shopFirst = ctx.context === "shop"
         const targets: (() => string | null)[] = shopFirst
-            ? [() => (item.shop ? shopPathFor(item.shop) : null), () => businessPathFor(item)]
-            : [() => businessPathFor(item), () => (item.shop ? shopPathFor(item.shop) ?? shopsFallback : null)]
+            ? [() => (item.shop ? shopPathFor(item.shop) : null), () => companyPathFor(item)]
+            : [() => companyPathFor(item), () => (item.shop ? shopPathFor(item.shop) ?? shopsFallback : null)]
 
         for (const target of targets) {
             const path = target()

@@ -1,7 +1,7 @@
 // app/api/roles/[publicRoleId]/route.ts
 //   PATCH { name, description?, permissions[] }   change a role (applies to everyone who holds it, at once)
 //   DELETE                                         delete a role nobody uses
-// Same rules as creating: you manage roles at that business or shop, you only give keys you hold, and
+// Same rules as creating: you manage roles at that company or shop, you only give keys you hold, and
 // you cannot change or delete a role that holds keys above you. A change cannot leave the level
 // without an owner, and a role in use (people or waiting invitations) cannot be deleted.
 import { NextResponse } from "next/server"
@@ -19,7 +19,7 @@ async function loadRole(publicRoleId: string) {
     if (!isPublicId(publicRoleId)) return null
     const role = await prisma.accessRole.findUnique({
         where: { publicRoleId },
-        select: { id: true, name: true, description: true, permissions: true, scope: true, businessId: true, shopId: true },
+        select: { id: true, name: true, description: true, permissions: true, scope: true, companyId: true, shopId: true },
     })
     const target = role ? targetOfRole(role) : null
     return role && target ? { role, target } : null
@@ -42,7 +42,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         const check = checkRoleChange({ can: guard.can, existing: role.permissions, next: next.permissions })
         if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status })
 
-        const owner = target.scope === "BUSINESS" ? ({ scope: "BUSINESS", businessId: target.businessId } as const) : ({ scope: "SHOP", shopId: target.shopId } as const)
+        const owner = target.scope === "COMPANY" ? ({ scope: "COMPANY", companyId: target.companyId } as const) : ({ scope: "SHOP", shopId: target.shopId } as const)
         await withAudit(guard.actor, async (tx) => {
             if (!(await roleNameFree(tx, owner, next.name, role.id))) throw new TeamError("There is already a role with that name", 409)
             const keeps = await assertRoleEditKeepsOwner(tx, role, next.permissions)

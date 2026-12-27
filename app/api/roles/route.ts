@@ -1,6 +1,6 @@
 // app/api/roles/route.ts
-// POST { scope: "BUSINESS" | "SHOP", targetId, name, description?, permissions[] }: create a role owned by
-// that business or shop. Business roles need business.role.manage, shop roles team.role.manage in that
+// POST { scope: "COMPANY" | "SHOP", targetId, name, description?, permissions[] }: create a role owned by
+// that company or shop. Company roles need company.role.manage, shop roles team.role.manage in that
 // shop. You can only give a role keys you hold yourself. Every role works the same way, whatever its name.
 import { NextResponse } from "next/server"
 import { withAudit, logActivity } from "@/lib/audit/run"
@@ -17,25 +17,25 @@ export async function POST(req: Request) {
         const body = await req.json().catch(() => null)
         const scope = body?.scope
         const targetId = body?.targetId
-        if ((scope !== "BUSINESS" && scope !== "SHOP") || typeof targetId !== "string" || !ID.test(targetId)) {
-            return NextResponse.json({ error: "Say which business or shop the role is for" }, { status: 400 })
+        if ((scope !== "COMPANY" && scope !== "SHOP") || typeof targetId !== "string" || !ID.test(targetId)) {
+            return NextResponse.json({ error: "Say which company or shop the role is for" }, { status: 400 })
         }
 
-        // The shop or business is named by its public id
+        // The shop or company is named by its public id
         const ownerId = await ownerIdOf(scope, targetId)
-        if (!ownerId) return NextResponse.json({ error: "Say which business or shop the role is for" }, { status: 404 })
+        if (!ownerId) return NextResponse.json({ error: "Say which company or shop the role is for" }, { status: 404 })
 
         const parsed = parseRoleInput(body, scope)
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
         const { name, description, permissions } = parsed.value
 
-        const guard = await guardRoles(scope === "BUSINESS" ? { scope, businessId: ownerId } : { scope, shopId: ownerId }, "manage", req)
+        const guard = await guardRoles(scope === "COMPANY" ? { scope, companyId: ownerId } : { scope, shopId: ownerId }, "manage", req)
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
         const check = checkRoleChange({ can: guard.can, existing: null, next: permissions })
         if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status })
 
-        const owner = scope === "BUSINESS" ? ({ scope, businessId: guard.businessId! } as const) : ({ scope, shopId: guard.shopId! } as const)
+        const owner = scope === "COMPANY" ? ({ scope, companyId: guard.companyId! } as const) : ({ scope, shopId: guard.shopId! } as const)
         const role = await withAudit(guard.actor, async (tx) => {
             if (!(await roleNameFree(tx, owner, name))) throw new TeamError("There is already a role with that name", 409)
             const created = await tx.accessRole.create({
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
                     description,
                     permissions,
                     scope,
-                    businessId: scope === "BUSINESS" ? guard.businessId : null,
+                    companyId: scope === "COMPANY" ? guard.companyId : null,
                     shopId: scope === "SHOP" ? guard.shopId : null,
                 },
                 select: { id: true, publicRoleId: true, name: true },

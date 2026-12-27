@@ -1,7 +1,7 @@
 // components/shell/AppShell.tsx
 // The back-office application shell: fixed 272px sidebar on the left (full height),
 // and on the right a column with the WorkspaceBar on top and the scrollable main
-// area below. Used by every shop and business page.
+// area below. Used by every shop and company page.
 //
 //   <AppShell sidebar={<BackofficeSidebar .../>} bar={<WorkspaceBar .../>}>
 //       {children}

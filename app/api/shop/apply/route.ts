@@ -3,8 +3,8 @@
 // DELETE withdraws it. A person may run several shops, so someone who already has a shop can apply again for another one
 // (one application at a time). The fields are checked by the same parser as the shop profile.
 // The role stays CLIENT until an admin approves.
-// Every shop belongs to a business. A first application creates the business together with the shop;
-// a business owner adding another shop chooses an existing business (body.businessId) or "new".
+// Every shop belongs to a company. A first application creates the company together with the shop;
+// a company owner adding another shop chooses an existing company (body.companyId) or "new".
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
@@ -13,9 +13,9 @@ import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 import { Role } from "@/app/generated/prisma/enums"
 import { parsePhone, parseProfileFields } from "@/lib/shops/shop-input"
 import { parseText } from "@/lib/shared/parse"
-import { businessesForNewShop } from "@/lib/access/business-options"
-import { resolveBusinessChoice } from "@/lib/businesses/business-choice"
-import { seedBusinessRoles, seedShopRoles } from "@/lib/access/role-seed"
+import { companiesForNewShop } from "@/lib/access/company-options"
+import { resolveCompanyChoice } from "@/lib/companies/company-choice"
+import { seedCompanyRoles, seedShopRoles } from "@/lib/access/role-seed"
 import { limitBlock } from "@/lib/plans/plan-limits"
 
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -53,41 +53,41 @@ export async function POST(req: Request) {
         }
         if (!data.phone) return NextResponse.json({ error: "A phone number is required" }, { status: 400 })
 
-        // Which business: a new one, or one the person may add shops to
-        const options = await businessesForNewShop(userId)
-        const choice = resolveBusinessChoice(options.map((b) => b.id), (body as { businessId?: unknown } | null)?.businessId)
+        // Which company: a new one, or one the person may add shops to
+        const options = await companiesForNewShop(userId)
+        const choice = resolveCompanyChoice(options.map((b) => b.id), (body as { companyId?: unknown } | null)?.companyId)
         if (!choice.ok) return NextResponse.json({ error: choice.error }, { status: 400 })
 
-        // A shop added to an existing business counts against that business's plan (a new business starts empty)
+        // A shop added to an existing company counts against that company's plan (a new company starts empty)
         if (choice.kind === "existing") {
-            const blocked = await limitBlock(choice.businessId, "shops")
+            const blocked = await limitBlock(choice.companyId, "shops")
             if (blocked) return NextResponse.json({ error: blocked, code: "plan_limit" }, { status: 403 })
         }
 
-        // A new business is named after the shop unless the form gave it a name of its own
-        let newBusinessName = data.name!
+        // A new company is named after the shop unless the form gave it a name of its own
+        let newCompanyName = data.name!
         if (choice.kind === "new") {
-            const given = parseText((body as { newBusinessName?: unknown } | null)?.newBusinessName, "Business name", 100)
+            const given = parseText((body as { newCompanyName?: unknown } | null)?.newCompanyName, "Company name", 100)
             if (!given.ok) return NextResponse.json({ error: given.error }, { status: 400 })
             if (given.value) {
-                if (given.value.length < 2) return NextResponse.json({ error: "Business name is too short" }, { status: 400 })
-                newBusinessName = given.value
+                if (given.value.length < 2) return NextResponse.json({ error: "Company name is too short" }, { status: 400 })
+                newCompanyName = given.value
             }
         }
 
         const shop = await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
-            let businessId: string
+            let companyId: string
             if (choice.kind === "existing") {
-                businessId = choice.businessId
+                companyId = choice.companyId
             } else {
-                businessId = (await tx.business.create({ data: { name: newBusinessName }, select: { id: true } })).id
-                // A new business starts with its own copy of the default business roles
-                await seedBusinessRoles(tx, businessId)
+                companyId = (await tx.company.create({ data: { name: newCompanyName }, select: { id: true } })).id
+                // A new company starts with its own copy of the default company roles
+                await seedCompanyRoles(tx, companyId)
             }
             const shop = await tx.shop.create({
                 data: {
                     applicantId: userId,
-                    businessId,
+                    companyId,
                     name: data.name!,
                     city: data.city!,
                     governorate: data.governorate!,
@@ -130,11 +130,11 @@ export async function GET() {
             where: { applicantId: session.user.id, status: { in: ["DRAFT", "PENDING"] }, deletedAt: null },
             orderBy: { createdAt: "desc" },
         })
-        // The businesses a new shop could be added to (for the "Create shop" form)
-        const businesses = await businessesForNewShop(session.user.id)
-        if (!shop) return NextResponse.json({ status: "none", businesses })
+        // The companies a new shop could be added to (for the "Create shop" form)
+        const companies = await companiesForNewShop(session.user.id)
+        if (!shop) return NextResponse.json({ status: "none", companies })
 
-        return NextResponse.json({ status: "pending", shop, businesses })
+        return NextResponse.json({ status: "pending", shop, companies })
     } catch (error) {
         console.error("Get shop status error:", error)
         return failed()
@@ -186,10 +186,10 @@ export async function DELETE(req: Request) {
 
         await withAudit(actorFromSession(session, requestMeta(req)), async (tx) => {
             await tx.shop.delete({ where: { id: shop.id } })
-            // A business created only for this application goes with it
-            if (shop.businessId) {
-                await tx.business.deleteMany({
-                    where: { id: shop.businessId, shops: { none: {} }, accessAssignments: { none: {} } },
+            // A company created only for this application goes with it
+            if (shop.companyId) {
+                await tx.company.deleteMany({
+                    where: { id: shop.companyId, shops: { none: {} }, accessAssignments: { none: {} } },
                 })
             }
         })

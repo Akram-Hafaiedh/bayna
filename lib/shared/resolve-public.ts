@@ -22,13 +22,13 @@ export async function taxIdOf(shopId: string, publicTaxId: unknown): Promise<str
     return row?.id ?? null
 }
 
-/** The database id of the shop or business a request names by its public id (null when there is none). */
-export async function ownerIdOf(scope: "SHOP" | "BUSINESS", publicId: unknown): Promise<string | null> {
+/** The database id of the shop or company a request names by its public id (null when there is none). */
+export async function ownerIdOf(scope: "SHOP" | "COMPANY", publicId: unknown): Promise<string | null> {
     if (typeof publicId !== "string" || publicId === "") return null
     if (scope === "SHOP") {
         const row = await prisma.shop.findFirst({ where: { publicShopId: publicId, deletedAt: null }, select: { id: true } })
         return row?.id ?? null
     }
-    const row = await prisma.business.findFirst({ where: { publicBusinessId: publicId, deletedAt: null }, select: { id: true } })
+    const row = await prisma.company.findFirst({ where: { publicCompanyId: publicId, deletedAt: null }, select: { id: true } })
     return row?.id ?? null
 }

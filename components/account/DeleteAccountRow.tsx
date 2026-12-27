@@ -1,7 +1,7 @@
 "use client"
 // components/account/DeleteAccountRow.tsx
 // The "Delete account" settings row on the Security page. Shows the blockers the API
-// reports (for example: only owner of a business) before the person confirms, then asks
+// reports (for example: only owner of a company) before the person confirms, then asks
 // for the password. Rules and wording: lib/users/account-deletion.ts.
 import { useEffect, useState } from "react"
 import { signOut } from "next-auth/react"

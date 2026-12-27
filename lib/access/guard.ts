@@ -16,15 +16,15 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { impersonationActor, requestMeta, type AuditActor, type RequestMeta } from "@/lib/audit/actor"
 import { READ_ONLY_MESSAGE, type ViewAs } from "@/lib/admin/impersonation"
-import type { BusinessPermission, PlatformPermission, ShopPermission } from "./catalogue"
+import type { CompanyPermission, PlatformPermission, ShopPermission } from "./catalogue"
 import { effective, has, roleNames } from "./evaluate"
 import { loadAccess, type Access } from "./load"
 import { pickActiveShop } from "./active-shop"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { reachableBusinessIds, reachableShopIds } from "./reach"
+import { reachableCompanyIds, reachableShopIds } from "./reach"
 import { readActiveShopHint } from "./active-cookie"
-import { pickActiveBusiness } from "./active-business"
-import { readActiveBusinessHint } from "./active-business-cookie"
+import { pickActiveCompany } from "./active-company"
+import { readActiveCompanyHint } from "./active-company-cookie"
 
 export type GuardFail = { ok: false; error: string; status: 401 | 403 | 404 }
 
@@ -40,18 +40,18 @@ export type ShopGuard = {
     ok: true
     userId: string
     access: Access
-    shop: { id: string; businessId: string | null }
+    shop: { id: string; companyId: string | null }
     actor: AuditActor
     can: (key: ShopPermission) => boolean
 }
 
-export type BusinessGuard = {
+export type CompanyGuard = {
     ok: true
     userId: string
     access: Access
-    business: { id: string }
+    company: { id: string }
     actor: AuditActor
-    can: (key: BusinessPermission | ShopPermission) => boolean
+    can: (key: CompanyPermission | ShopPermission) => boolean
 }
 
 const fail = (error: string, status: GuardFail["status"]): GuardFail => ({ ok: false, error, status })
@@ -122,8 +122,8 @@ export async function requireShop(
     if (!a.ok) return a
 
     const now = new Date()
-    // Own shops plus every shop of the businesses the person is a business-level member of
-    const shopIds = reachableShopIds(a.access.assignments, a.access.businessShops, now)
+    // Own shops plus every shop of the companies the person is a company-level member of
+    const shopIds = reachableShopIds(a.access.assignments, a.access.companyShops, now)
 
     let shopId = opts.shopId
     if (shopId) {
@@ -149,14 +149,14 @@ export async function requireShop(
 
     const shop = await prisma.shop.findUnique({
         where: { id: shopId },
-        select: { id: true, status: true, deletedAt: true, businessId: true },
+        select: { id: true, status: true, deletedAt: true, companyId: true },
     })
     if (!shop || shop.deletedAt) return fail("Shop not found", 404)
     if (shop.status === "PENDING" || shop.status === "DRAFT") return fail("Your shop is not approved yet", 403)
     if (shop.status !== "ACTIVE") return fail("This shop is closed or suspended", 403)
 
-    // businessId lets a business-level role (owner, accountant) count inside this shop
-    const ctx = { shopId: shop.id, businessId: shop.businessId }
+    // companyId lets a company-level role (owner, accountant) count inside this shop
+    const ctx = { shopId: shop.id, companyId: shop.companyId }
     const eff = effective(a.access.assignments, ctx, now)
     if (!has(eff, key)) return fail("Forbidden", 403)
 
@@ -165,63 +165,63 @@ export async function requireShop(
         ok: true,
         userId: a.access.userId,
         access: a.access,
-        shop: { id: shop.id, businessId: shop.businessId },
+        shop: { id: shop.id, companyId: shop.companyId },
         actor: actorFor(a.access, a.meta, label, a.view),
         can: (k) => has(eff, k),
     }
 }
 
 /**
- * Action on a business (legal and billing details, business-level team). The business is the one
- * chosen in the Business area; without a choice, the one the active shop belongs to; else the first
- * they belong to. Needs a business-level assignment: being a shop manager does not open the business.
+ * Action on a company (legal and billing details, company-level team). The company is the one
+ * chosen in the Company area; without a choice, the one the active shop belongs to; else the first
+ * they belong to. Needs a company-level assignment: being a shop manager does not open the company.
  */
-export async function requireBusiness(
-    key: BusinessPermission | ShopPermission,
+export async function requireCompany(
+    key: CompanyPermission | ShopPermission,
     req?: Request,
-    opts: { businessId?: string } = {}
-): Promise<BusinessGuard | GuardFail> {
+    opts: { companyId?: string } = {}
+): Promise<CompanyGuard | GuardFail> {
     const a = await authenticate(req)
     if (!a.ok) return a
 
     const now = new Date()
-    const reachable = reachableBusinessIds(a.access.assignments, now)
+    const reachable = reachableCompanyIds(a.access.assignments, now)
 
-    // A caller may name the business (the team routes act on the business of a member or invite);
-    // it still has to be one the person belongs to at business level.
-    if (opts.businessId && !reachable.includes(opts.businessId)) return fail("Forbidden", 403)
+    // A caller may name the company (the team routes act on the company of a member or invite);
+    // it still has to be one the person belongs to at company level.
+    if (opts.companyId && !reachable.includes(opts.companyId)) return fail("Forbidden", 403)
 
-    let businessId: string | null = opts.businessId ?? null
-    if (!businessId) {
-        // The business chosen in the Business area (a cookie, checked), else the business of the
+    let companyId: string | null = opts.companyId ?? null
+    if (!companyId) {
+        // The company chosen in the Company area (a cookie, checked), else the company of the
         // shop they are working in, else the first one they belong to.
-        const hint = await readActiveBusinessHint()
+        const hint = await readActiveCompanyHint()
         let ofActiveShop: string | null = null
         if (!(hint && reachable.includes(hint))) {
-            const shopIds = reachableShopIds(a.access.assignments, a.access.businessShops, now)
+            const shopIds = reachableShopIds(a.access.assignments, a.access.companyShops, now)
             const activeShop = pickActiveShop(shopIds, await readActiveShopHint())
             if (activeShop) {
-                const shop = await prisma.shop.findUnique({ where: { id: activeShop }, select: { businessId: true } })
-                ofActiveShop = shop?.businessId ?? null
+                const shop = await prisma.shop.findUnique({ where: { id: activeShop }, select: { companyId: true } })
+                ofActiveShop = shop?.companyId ?? null
             }
         }
-        businessId = pickActiveBusiness(reachable, hint, ofActiveShop)
+        companyId = pickActiveCompany(reachable, hint, ofActiveShop)
     }
-    if (!businessId) return fail("Forbidden", 403)
+    if (!companyId) return fail("Forbidden", 403)
 
-    const business = await prisma.business.findUnique({ where: { id: businessId }, select: { id: true, deletedAt: true } })
-    if (!business || business.deletedAt) return fail("Business not found", 404)
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, deletedAt: true } })
+    if (!company || company.deletedAt) return fail("Company not found", 404)
 
-    const ctx = { businessId: business.id }
+    const ctx = { companyId: company.id }
     const eff = effective(a.access.assignments, ctx, now)
     if (!has(eff, key)) return fail("Forbidden", 403)
 
-    const label = roleNames(a.access.assignments, ctx, now).map((r) => `business:${r}`).join(", ")
+    const label = roleNames(a.access.assignments, ctx, now).map((r) => `company:${r}`).join(", ")
     return {
         ok: true,
         userId: a.access.userId,
         access: a.access,
-        business: { id: business.id },
+        company: { id: company.id },
         actor: actorFor(a.access, a.meta, label, a.view),
         can: (k) => has(eff, k),
     }

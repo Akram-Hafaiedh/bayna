@@ -59,15 +59,15 @@ export async function shopPublicIds(tx: Tx, shopIds: string[]): Promise<Map<stri
     return new Map(rows.map((r) => [r.id, r.publicShopId]))
 }
 
-/** Public ids (the ones in /businesses/<id> URLs) of some businesses, by business id. */
-export async function businessPublicIds(tx: Tx, businessIds: string[]): Promise<Map<string, string>> {
-    if (businessIds.length === 0) return new Map()
-    const rows = await tx.business.findMany({ where: { id: { in: businessIds } }, select: { id: true, publicBusinessId: true } })
-    return new Map(rows.map((r) => [r.id, r.publicBusinessId]))
+/** Public ids (the ones in /companies/<id> URLs) of some companies, by company id. */
+export async function companyPublicIds(tx: Tx, companyIds: string[]): Promise<Map<string, string>> {
+    if (companyIds.length === 0) return new Map()
+    const rows = await tx.company.findMany({ where: { id: { in: companyIds } }, select: { id: true, publicCompanyId: true } })
+    return new Map(rows.map((r) => [r.id, r.publicCompanyId]))
 }
 
-// `shop` and `business` below are public ids. Where a message can be about either a shop or a
-// business (a team change) exactly one of them is set and the link goes to that area's pages.
+// `shop` and `company` below are public ids. Where a message can be about either a shop or a
+// company (a team change) exactly one of them is set and the link goes to that area's pages.
 
 /** One message: its type, what it is about and where it leads. The words are in lib/i18n/notifications.ts. */
 const message = (type: string, data: NotificationData, href: string): NotificationInput => ({ type, ...englishText(type, data), data, href })
@@ -96,12 +96,12 @@ export const notifications = {
         message(NOTIFICATION_TYPES.stockLow, { product: a.product, warehouse: a.warehouse, quantity: a.quantity, reorderPoint: a.reorderPoint }, inventoryOf(a.shop, a.product)),
     /** The last unit of a product, in every warehouse, is gone. */
     stockOut: (a: { shop: string; product: string }): NotificationInput => message(NOTIFICATION_TYPES.stockOut, { product: a.product }, inventoryOf(a.shop, a.product)),
-    /** To the person who sent the invite: `who` accepted it and now works in `where` (a shop or business name). */
-    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null; business?: string | null }): NotificationInput =>
+    /** To the person who sent the invite: `who` accepted it and now works in `where` (a shop or company name). */
+    teamJoined: (a: { who: string; where: string; role: string; shop?: string | null; company?: string | null }): NotificationInput =>
         message(
             NOTIFICATION_TYPES.teamJoined,
             { who: a.who, where: a.where, role: a.role },
-            a.shop ? shopPath(a.shop, "team") : a.business ? `/businesses/${a.business}/team` : "/business/team"
+            a.shop ? shopPath(a.shop, "team") : a.company ? `/companies/${a.company}/team` : "/company/team"
         ),
     /** To the member: their role in `where` changed to `role`. */
     teamRoleChanged: (a: { where: string; role: string; shop?: string | null }): NotificationInput => message(NOTIFICATION_TYPES.teamRoleChanged, { where: a.where, role: a.role }, a.shop ? shopPath(a.shop, "dashboard") : "/shop"),

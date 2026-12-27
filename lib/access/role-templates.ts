@@ -1,12 +1,12 @@
 // lib/access/role-templates.ts
-// The default roles. They are only SEED DATA: when a business or a shop is created, these are copied
+// The default roles. They are only SEED DATA: when a company or a shop is created, these are copied
 // into it as ordinary rows (lib/access/role-seed.ts), and from then on they are edited, cloned or
 // deleted like any other role. Nothing reads this file at run time to decide access. Written as
 // patterns for readability and expanded into explicit keys; "everything" is stored as "*", so a
 // permission added later reaches such a role without any change. Pure, no database access.
 
 import {
-    ALL_BUSINESS_KEYS,
+    ALL_COMPANY_KEYS,
     ALL_PLATFORM_KEYS,
     ALL_SHOP_KEYS,
     OWNERSHIP_KEY,
@@ -20,7 +20,7 @@ export type RoleTemplate = {
     id: string
     name: string
     description: string
-    scope: "PLATFORM" | "BUSINESS" | "SHOP"
+    scope: "PLATFORM" | "COMPANY" | "SHOP"
     /** Explicit keys, or ["*"] for "everything" */
     permissions: string[]
 }
@@ -29,7 +29,7 @@ type Def = {
     id: string
     name: string
     description: string
-    scope: "PLATFORM" | "BUSINESS" | "SHOP"
+    scope: "PLATFORM" | "COMPANY" | "SHOP"
     include: string[]
     exclude?: string[]
 }
@@ -188,21 +188,21 @@ const DEFS: Def[] = [
         exclude: ["team.member.transfer_ownership"],
     },
 
-    // ---- Business (applies in every shop of the business) --------------------------------------
+    // ---- Company (applies in every shop of the company) --------------------------------------
     {
         id: "OWNER",
-        name: "Business owner",
-        description: "Everything for the business and all its shops. There is always at least one person who can transfer ownership.",
-        scope: "BUSINESS",
+        name: "Company owner",
+        description: "Everything for the company and all its shops. There is always at least one person who can transfer ownership.",
+        scope: "COMPANY",
         include: ["*"],
     },
     {
         id: "ACCOUNTANT",
-        name: "Business accountant",
-        description: "Order totals, billing, tax settings, insights and reports across all shops, and the business details (read-only).",
-        scope: "BUSINESS",
+        name: "Company accountant",
+        description: "Order totals, billing, tax settings, insights and reports across all shops, and the company details (read-only).",
+        scope: "COMPANY",
         include: [
-            "business.profile.view",
+            "company.profile.view",
             "order.request.view_all", "order.request.export",
             "billing.subscription.view", "billing.invoice.view",
             "insight.*", "pricing.tax.manage", "product.listing.view",
@@ -211,22 +211,22 @@ const DEFS: Def[] = [
     {
         id: "HR",
         name: "HR",
-        description: "People of the business and of every shop: invite, change roles, suspend, remove. Cannot transfer ownership.",
-        scope: "BUSINESS",
+        description: "People of the company and of every shop: invite, change roles, suspend, remove. Cannot transfer ownership.",
+        scope: "COMPANY",
         include: [
-            "business.profile.view", "business.team.*", "business.role.view",
+            "company.profile.view", "company.team.*", "company.role.view",
             "team.member.*", "team.role.view", "activity.log.view",
         ],
-        exclude: ["business.team.transfer_ownership", "team.member.transfer_ownership"],
+        exclude: ["company.team.transfer_ownership", "team.member.transfer_ownership"],
     },
     {
         id: "OPERATIONS",
         name: "Operations",
-        description: "Runs every shop of the business. Cannot change the business itself, billing, legal details or ownership.",
-        scope: "BUSINESS",
+        description: "Runs every shop of the company. Cannot change the company itself, billing, legal details or ownership.",
+        scope: "COMPANY",
         include: ["*"],
         exclude: [
-            "business.profile.edit", "business.profile.edit_legal", "business.shop.*", "business.team.*", "business.role.*",
+            "company.profile.edit", "company.profile.edit_legal", "company.shop.*", "company.team.*", "company.role.*",
             "team.member.transfer_ownership", "billing.subscription.manage", "shop.profile.edit_legal", "integration.*",
         ],
     },
@@ -240,7 +240,7 @@ function build(def: Def): RoleTemplate {
 }
 
 function keysFor(scope: Def["scope"]): readonly string[] {
-    return scope === "PLATFORM" ? ALL_PLATFORM_KEYS : scope === "BUSINESS" ? ALL_BUSINESS_KEYS : ALL_SHOP_KEYS
+    return scope === "PLATFORM" ? ALL_PLATFORM_KEYS : scope === "COMPANY" ? ALL_COMPANY_KEYS : ALL_SHOP_KEYS
 }
 
 export const ROLE_TEMPLATES: RoleTemplate[] = DEFS.map(build)
@@ -270,8 +270,8 @@ export function validateTemplates(templates: RoleTemplate[] = ROLE_TEMPLATES): s
             if (expandPatterns(all, [p]).length === 0) problems.push(`${def.id}: exclude "${p}" matches no key`)
         }
     }
-    // Business and shop sets must contain a role that can own the level, or nobody could be made owner
-    for (const scope of ["BUSINESS", "SHOP"] as const) {
+    // Company and shop sets must contain a role that can own the level, or nobody could be made owner
+    for (const scope of ["COMPANY", "SHOP"] as const) {
         const key = OWNERSHIP_KEY[scope]
         if (!templatesFor(scope).some((t) => holdsKey(t.permissions, key))) problems.push(`${scope}: no template holds ${key}`)
     }

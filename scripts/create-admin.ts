@@ -8,7 +8,7 @@
 //
 // Needs the platform roles: run `npm run seed platform` first (safe to run on a real database, it only creates
 // the roles when there are none). Run it again to get a fresh link if the first one expired. The account must
-// not work in a shop or business: staff use their own account.
+// not work in a shop or company: staff use their own account.
 import "dotenv/config"
 import { PrismaClient } from "../app/generated/prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
@@ -45,7 +45,7 @@ async function main() {
     if (existing) {
         if (existing.status !== "ACTIVE") throw new Error(`That account is ${existing.status.toLowerCase().replace("_", " ")}. Reinstate it first.`)
         const account = checkStaffAccount({
-            worksInShopOrBusiness: (await prisma.accessAssignment.count({ where: { userId: existing.id, scope: { in: ["SHOP", "BUSINESS"] } } })) > 0,
+            worksInShopOrCompany: (await prisma.accessAssignment.count({ where: { userId: existing.id, scope: { in: ["SHOP", "COMPANY"] } } })) > 0,
             ownsAShop: (await prisma.shop.count({ where: { applicantId: existing.id, deletedAt: null } })) > 0,
         })
         if (!account.ok) throw new Error(account.error)

@@ -39,8 +39,8 @@ const NAV = [
         ),
     },
     {
-        href: "/profile/businesses",
-        key: "nav.businesses",
+        href: "/profile/companies",
+        key: "nav.companies",
         icon: <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M15 9h.01M15 13h.01" />,
     },
     {

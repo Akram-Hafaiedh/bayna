@@ -1,6 +1,6 @@
 // prisma/seed/seeders/shops.ts
 // The demo shops and their owner accounts: the data (each shop has an owner, belongs to a company from
-// businesses.ts by name, and lists a share of the catalogue at its own price level) and the seeder. A shop
+// companies.ts by name, and lists a share of the catalogue at its own price level) and the seeder. A shop
 // is found by owner + name, so running twice updates it in place. Shops are approved (status ACTIVE). Who may
 // do what in them comes from the `access` seeder. Everything here is fictional.
 import bcrypt from "bcryptjs"
@@ -14,7 +14,7 @@ export type ShopSeed = {
     key: string
     ownerEmail: string
     ownerName: string
-    /** Name of the company (Business) the shop belongs to: must exist in COMPANIES */
+    /** Name of the company (Company) the shop belongs to: must exist in COMPANIES */
     company: string
     /** The shop's own name */
     name: string
@@ -38,7 +38,7 @@ export const SHOPS: ShopSeed[] = [
         ownerName: "Demo Carthage",
         company: "Demo - Carthage Group SARL",
         name: "Demo - Carthage Materials",
-        description: "Demo supplier. Fictional business, fictional prices.",
+        description: "Demo supplier. Fictional company, fictional prices.",
         phone: "+216 00 000 001",
         address: "Demo address, Tunis",
         city: "Tunis",
@@ -49,13 +49,13 @@ export const SHOPS: ShopSeed[] = [
         priceFactor: 1.05,
     },
     {
-        // A second shop of the same owner and company, so the demo shows one business with two shops
+        // A second shop of the same owner and company, so the demo shows one company with two shops
         key: "carthage-marsa",
         ownerEmail: "carthage@demo.bayna.test",
         ownerName: "Demo Carthage",
         company: "Demo - Carthage Group SARL",
         name: "Demo - Carthage Materials La Marsa",
-        description: "Demo supplier. Fictional business, fictional prices.",
+        description: "Demo supplier. Fictional company, fictional prices.",
         phone: "+216 00 000 006",
         address: "Demo address, La Marsa",
         city: "La Marsa",
@@ -71,7 +71,7 @@ export const SHOPS: ShopSeed[] = [
         ownerName: "Demo Sfax BTP",
         company: "Demo - Sfax BTP SUARL",
         name: "Demo - Sfax BTP Centre",
-        description: "Demo supplier. Fictional business, fictional prices.",
+        description: "Demo supplier. Fictional company, fictional prices.",
         phone: "+216 00 000 002",
         address: "Demo address, Sfax",
         city: "Sfax",
@@ -103,7 +103,7 @@ export const SHOPS: ShopSeed[] = [
         ownerName: "Demo Auto Tunis",
         company: "Demo - Tunis Auto Group",
         name: "Demo - Tunis Auto Parts",
-        description: "Demo supplier. Fictional business, fictional prices.",
+        description: "Demo supplier. Fictional company, fictional prices.",
         phone: "+216 00 000 004",
         address: "Demo address, Tunis",
         city: "Tunis",
@@ -119,7 +119,7 @@ export const SHOPS: ShopSeed[] = [
         ownerName: "Demo Auto Gabes",
         company: "Demo - Gabes Auto SARL",
         name: "Demo - Gabes Auto Parts",
-        description: "Demo supplier. Fictional business, fictional prices.",
+        description: "Demo supplier. Fictional company, fictional prices.",
         phone: "+216 00 000 005",
         address: "Demo address, Gabes",
         city: "Gabes",
@@ -139,12 +139,12 @@ export const shops: Seeder = {
     name: "shops",
     kind: "demo",
     description: "Demo shops with their owner accounts",
-    needs: ["businesses"],
+    needs: ["companies"],
     async run({ prisma, log }) {
         const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10)
         for (const s of SHOPS) {
-            const company = await prisma.business.findFirst({ where: { name: s.company, deletedAt: null }, select: { id: true } })
-            if (!company) throw new SeedError(`Company "${s.company}" is missing. Run: npm run seed businesses`)
+            const company = await prisma.company.findFirst({ where: { name: s.company, deletedAt: null }, select: { id: true } })
+            if (!company) throw new SeedError(`Company "${s.company}" is missing. Run: npm run seed companies`)
 
             const owner = await prisma.user.upsert({
                 where: { email: s.ownerEmail },
@@ -154,7 +154,7 @@ export const shops: Seeder = {
             })
 
             const data = {
-                businessId: company.id,
+                companyId: company.id,
                 name: s.name,
                 description: s.description,
                 phone: s.phone,

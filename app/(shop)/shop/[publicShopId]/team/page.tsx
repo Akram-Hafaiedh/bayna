@@ -12,7 +12,7 @@ import { loadInvites, loadMembers, loadRoleOptions } from "@/lib/access/team"
 import { teamPermission } from "@/lib/access/team-rules"
 import { toInviteView, toMemberView, toRoleChoices } from "@/lib/access/team-view"
 import TeamSection from "@/components/access/TeamSection"
-import ThroughBusiness from "@/components/access/ThroughBusiness"
+import ThroughCompany from "@/components/access/ThroughCompany"
 
 export const metadata: Metadata = { title: "Team" }
 
@@ -42,15 +42,15 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
 
     const found = await prisma.shop.findUnique({
         where: { id: shop.id },
-        select: { name: true, businessId: true, business: { select: { id: true, publicBusinessId: true, name: true, deletedAt: true } } },
+        select: { name: true, companyId: true, company: { select: { id: true, publicCompanyId: true, name: true, deletedAt: true } } },
     })
-    const business = found?.business && !found.business.deletedAt ? found.business : null
+    const company = found?.company && !found.company.deletedAt ? found.company : null
 
     // What this person may do, worked out the same way the routes do it
-    const eff = effective(access.assignments, { shopId: shop.id, businessId: business?.id ?? null })
+    const eff = effective(access.assignments, { shopId: shop.id, companyId: company?.id ?? null })
     const can = (k: string) => has(eff, k)
-    const bizEff = business ? effective(access.assignments, { businessId: business.id }) : null
-    const canManageBusiness = !!bizEff && has(bizEff, teamPermission("BUSINESS", "view"))
+    const companyEff = company ? effective(access.assignments, { companyId: company.id }) : null
+    const canManageCompany = !!companyEff && has(companyEff, teamPermission("COMPANY", "view"))
 
     if (!can(teamPermission("SHOP", "view"))) {
         return (
@@ -63,11 +63,11 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
         )
     }
 
-    const [members, invites, roles, throughBusiness] = await Promise.all([
+    const [members, invites, roles, throughCompany] = await Promise.all([
         loadMembers({ scope: "SHOP", shopId: shop.id }),
         can(teamPermission("SHOP", "invite")) ? loadInvites({ scope: "SHOP", shopId: shop.id }) : [],
-        loadRoleOptions({ scope: "SHOP", shopId: shop.id, businessId: business?.id ?? null }),
-        business ? loadMembers({ scope: "BUSINESS", businessId: business.id }) : [],
+        loadRoleOptions({ scope: "SHOP", shopId: shop.id, companyId: company?.id ?? null }),
+        company ? loadMembers({ scope: "COMPANY", companyId: company.id }) : [],
     ])
 
     return (
@@ -100,8 +100,8 @@ async function TeamContent({ params }: { params: Promise<{ publicShopId: string 
                     remove: can(teamPermission("SHOP", "remove")),
                 }}
                 footer={
-                    business ? (
-                        <ThroughBusiness members={throughBusiness} businessName={business.name} manageHref={canManageBusiness ? `/businesses/${business.publicBusinessId}/team` : undefined} />
+                    company ? (
+                        <ThroughCompany members={throughCompany} companyName={company.name} manageHref={canManageCompany ? `/companies/${company.publicCompanyId}/team` : undefined} />
                     ) : null
                 }
             />

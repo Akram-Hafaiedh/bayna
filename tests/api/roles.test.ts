@@ -73,7 +73,7 @@ describe("creating a role", () => {
         const row = await prisma.accessRole.findUniqueOrThrow({ where: { publicRoleId: publicId } })
         const id = row.id
         roles.push(id)
-        expect(row).toMatchObject({ name: b.name, scope: "SHOP", shopId: tunis, businessId: null })
+        expect(row).toMatchObject({ name: b.name, scope: "SHOP", shopId: tunis, companyId: null })
         expect(row.permissions).toEqual(["product.listing.view"])
         expect(await prisma.activityLog.count({ where: { action: "TEAM_ROLE_CREATED", entityId: id, shopId: tunis } })).toBe(1)
     })
@@ -120,10 +120,10 @@ describe("changing a role", () => {
         expect(res.status).toBe(409)
     })
 
-    test("the owner role of a business cannot lose its ownership: someone has to keep it", async () => {
-        const owner = await prisma.accessRole.findFirstOrThrow({ where: { scope: "BUSINESS", name: "Business owner", business: { name: COMPANY_NAMES.carthage } }, select: { id: true, publicRoleId: true, name: true } })
+    test("the owner role of a company cannot lose its ownership: someone has to keep it", async () => {
+        const owner = await prisma.accessRole.findFirstOrThrow({ where: { scope: "COMPANY", name: "Company owner", company: { name: COMPANY_NAMES.carthage } }, select: { id: true, publicRoleId: true, name: true } })
         await signInAs(OWNER)
-        const res = await call(updateRole, { method: "PATCH", params: { publicRoleId: owner.publicRoleId }, body: { name: owner.name, permissions: ["business.role.view"] } })
+        const res = await call(updateRole, { method: "PATCH", params: { publicRoleId: owner.publicRoleId }, body: { name: owner.name, permissions: ["company.role.view"] } })
         expect(res.status).toBe(409)
     })
 })

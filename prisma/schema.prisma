@@ -9,7 +9,7 @@ datasource db {
 
 // Which area opens after sign-in (not what the person may do: permissions come from AccessAssignment).
 //   CLIENT   a customer
-//   COMPANY  someone who works in a business or shop (opens /shop)
+//   COMPANY  someone who works in a company or shop (opens /shop)
 //   ADMIN    Bayna staff
 enum Role {
   CLIENT
@@ -53,7 +53,7 @@ enum LocationSource {
 
 enum AccessScope {
   PLATFORM
-  BUSINESS // applies to every shop of one business
+  COMPANY // applies to every shop of one company
   SHOP // applies to one shop
 }
 
@@ -74,7 +74,7 @@ enum InviteStatus {
 //   (see prisma/migrations/*_audit_triggers). Do not set them in application code.
 //   Actor columns are plain ids on purpose (no foreign key): User never needs a new relation
 //   line when a table is added, and history survives deleting a user.
-//   deletedAt / deletedById exist on business tables; nothing filters on them yet.
+//   deletedAt / deletedById exist on company tables; nothing filters on them yet.
 
 model User {
   id                String    @id @default(cuid())
@@ -128,7 +128,7 @@ model User {
   orders   Order[]
 }
 
-// One outlet: what customers see, find and buy from. It always belongs to one Business (the company).
+// One outlet: what customers see, find and buy from. It always belongs to one Company.
 model Shop {
   id           String @id @default(cuid())
   // Opaque id for URLs (for example /shop/[publicShopId]); never guessable, unlike a counter.
@@ -137,7 +137,7 @@ model Shop {
   applicantId  String
   applicant    User   @relation(fields: [applicantId], references: [id], onDelete: Cascade)
 
-  // The name of the shop itself, not of the company (that is Business.name).
+  // The name of the shop itself, not of the company (that is Company.name).
   name           String
   description    String?
   phone          String?
@@ -171,9 +171,9 @@ model Shop {
   deletedAt   DateTime?
   deletedById String?
 
-  // The business (company) this shop belongs to. Every shop has one.
-  businessId String
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  // The company this shop belongs to. Every shop has one.
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
   products          Product[]
   suggestions       CatalogSuggestion[]
@@ -188,7 +188,7 @@ model Shop {
   orderShops OrderShop[]
 
   @@index([applicantId])
-  @@index([businessId])
+  @@index([companyId])
 }
 
 enum ShopStatus {
@@ -199,14 +199,14 @@ enum ShopStatus {
   CLOSED
 }
 
-// The trader or company behind one or more shops (one legal entity). A shop is one outlet of it.
-// Holds what is true for the whole business: legal and billing details, its owners (business-level
+// The trader or firm behind one or more shops (one legal entity). A shop is one outlet of it.
+// Holds what is true for the whole company: legal and billing details, its owners (company-level
 // assignments, which apply to every shop) and, later, its plan. Address, map pin, hours, stock and
 // orders belong to the shop.
-model Business {
+model Company {
   id               String  @id @default(cuid())
   // Opaque id for URLs, like Shop.publicShopId
-  publicBusinessId String  @unique @default(cuid())
+  publicCompanyId String  @unique @default(cuid())
   name             String // trade name, shown to staff
   legalName        String? // official company name
   taxId            String? // matricule fiscal
@@ -226,7 +226,7 @@ model Business {
   accessAssignments AccessAssignment[]
   accessRoles       AccessRole[]
   invites           AccessInvite[]
-  // The plan this business pays for; none = the free plan (see lib/plans.ts)
+  // The plan this company pays for; none = the free plan (see lib/plans.ts)
   subscription      Subscription?
   billingInvoices   BillingInvoice[]
   subscriptionAddOns SubscriptionAddOn[]
@@ -754,10 +754,10 @@ model ActivityLog {
 // A role is a named list of permission keys ("module.resource.action"; "*" = everything). The keys
 // live in code (lib/access/catalogue.ts); the database only stores strings, so adding a permission
 // never needs a migration. Every role works the same way: there are no special roles. "Owner",
-// "Manager" and the rest are only defaults that are copied into a business or a shop when it is
+// "Manager" and the rest are only defaults that are copied into a company or a shop when it is
 // created (lib/access/role-templates.ts, lib/access/role-seed.ts) and can be edited or deleted.
 // Who owns the role decides where it can be used:
-//   businessId set  = a business role: usable in that business and in any of its shops (scope BUSINESS)
+//   companyId set  = a company role: usable in that company and in any of its shops (scope COMPANY)
 //   shopId set  = a shop role: usable in that one shop only (scope SHOP)
 //   neither         = a platform role for Bayna staff (scope PLATFORM)
 // Never both. Names are unique per owner (checked in code, lib/access/role-seed.ts).
@@ -768,8 +768,8 @@ model AccessRole {
   name         String
   description  String?
   scope        AccessScope // follows the owner, kept for easy queries
-  businessId   String?
-  business     Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId   String?
+  company     Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   shopId       String?
   shop         Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
   permissions  String[]
@@ -783,13 +783,13 @@ model AccessRole {
   invites     AccessInvite[]
 
   @@index([scope])
-  @@index([businessId])
+  @@index([companyId])
   @@index([shopId])
 }
 
-// Gives one user one role, platform-wide, for a whole business, or inside one shop. A user can hold
+// Gives one user one role, platform-wide, for a whole company, or inside one shop. A user can hold
 // several. Effective permissions = the union of the permissions of their live roles (no grants, no
-// denies). A business role may be given for one shop of its business (scope SHOP); a shop role only
+// denies). A company role may be given for one shop of its company (scope SHOP); a shop role only
 // for its own shop.
 model AccessAssignment {
   id                 String           @id @default(cuid())
@@ -802,8 +802,8 @@ model AccessAssignment {
   scope              AccessScope
   shopId             String? // the shop, for SHOP scope; null otherwise
   shop               Shop?            @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  businessId         String? // the business, for BUSINESS scope; null otherwise
-  business           Business?        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId         String? // the company, for COMPANY scope; null otherwise
+  company           Company?        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   status             AssignmentStatus @default(ACTIVE)
 
   expiresAt DateTime? // time-boxed access
@@ -817,11 +817,11 @@ model AccessAssignment {
 
   @@index([userId, status])
   @@index([shopId])
-  @@index([businessId])
+  @@index([companyId])
   @@index([roleId])
 }
 
-// An invitation to join a business or a shop with a role (R2c). The owner copies the link and sends
+// An invitation to join a company or a shop with a role (R2c). The owner copies the link and sends
 // it; only a hash of the token is stored, so the link cannot be shown again (make a new one instead).
 // Bound to one email address: whoever opens the link must be signed in with that address.
 // Whether it is still usable is worked out from status + expiresAt (lib/access/invite-token.ts).
@@ -829,11 +829,11 @@ model AccessInvite {
   id             String      @id @default(cuid())
   // What links and API calls show instead of `id` (16 random hex characters, made by the database)
   publicInviteId String      @unique @default(dbgenerated("left(replace((gen_random_uuid())::text, '-', ''), 16)"))
-  scope          AccessScope // SHOP or BUSINESS (never PLATFORM)
+  scope          AccessScope // SHOP or COMPANY (never PLATFORM)
   shopId         String? // the shop, for SHOP scope
   shop           Shop?       @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  businessId     String? // the business, for BUSINESS scope
-  business       Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId     String? // the company, for COMPANY scope
+  company       Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   roleId         String
   role           AccessRole  @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
@@ -853,7 +853,7 @@ model AccessInvite {
   updatedById String?
 
   @@index([shopId, status])
-  @@index([businessId, status])
+  @@index([companyId, status])
   @@index([email])
 }
 
@@ -901,8 +901,8 @@ model Notification {
 
 // ---- Plans -----------------------------------------------------------------------------------
 // A free plan with limits and paid plans that raise them (decision 4 of 16 Oct 2026). The plan belongs
-// to the BUSINESS: it is the account holder, and limits count across all of its shops. A business with
-// no Subscription row is on the free plan, so nothing has to be created for existing businesses.
+// to the COMPANY: it is the account holder, and limits count across all of its shops. A company with
+// no Subscription row is on the free plan, so nothing has to be created for existing companies.
 // The default plans and their limits live in lib/plans.ts and are copied here by `npm run seed plans`.
 
 enum SubscriptionStatus {
@@ -927,7 +927,7 @@ model Plan {
   // { "advancedReports": true, "bulkImport": false }
   features     Json     @default("{}")
   sortOrder    Int      @default(0)
-  // Shown on the Business Subscription page
+  // Shown on the Company Subscription page
   isPublic     Boolean  @default(true)
 
   createdAt   DateTime @default(now())
@@ -941,8 +941,8 @@ model Plan {
 
 model Subscription {
   id                 String             @id @default(cuid())
-  businessId         String             @unique
-  business           Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId         String             @unique
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   planId             String
   plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
   status             SubscriptionStatus @default(ACTIVE)
@@ -975,17 +975,17 @@ enum BillingInvoiceStatus {
   VOID
 }
 
-// A request to change (or cancel) a business's plan, invoiced to the business. PENDING until the
+// A request to change (or cancel) a company's plan, invoiced to the company. PENDING until the
 // platform team confirms the payment arrived (bank transfer for now; a payment webhook later);
-// confirming a PLAN_CHANGE puts the business on the new plan, confirming a CANCELLATION ends it.
+// confirming a PLAN_CHANGE puts the company on the new plan, confirming a CANCELLATION ends it.
 model BillingInvoice {
   id         String   @id @default(cuid())
   // Opaque id for admin URLs, like Shop.publicShopId
   publicId   String   @unique @default(cuid())
-  // Human number shown to the business, e.g. BY-2026-0007 (generated on create)
+  // Human number shown to the company, e.g. BY-2026-0007 (generated on create)
   number     String   @unique
-  businessId String
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   kind       BillingInvoiceKind
   // The plan a PLAN_CHANGE moves to; null for a CANCELLATION request
   planId     String?
@@ -1008,7 +1008,7 @@ model BillingInvoice {
   createdById String?
   updatedById String?
 
-  @@index([businessId, status])
+  @@index([companyId, status])
   @@index([status])
 
   lines BillingInvoiceLine[]
@@ -1034,7 +1034,7 @@ model BillingInvoiceLine {
   @@index([addOnId])
 }
 
-// Something a business can buy on top of its plan: extra seats, shops or products.
+// Something a company can buy on top of its plan: extra seats, shops or products.
 // Prices are per plan and per billing period, in TND:
 //   prices = { "monthly": { "PRO": 10, "BUSINESS": 8 }, "yearly": { "PRO": 100, "BUSINESS": 80 } }
 // A missing plan/period price means "not sold self-serve" (contact support).
@@ -1060,13 +1060,13 @@ model AddOn {
   subscriptionAddOns SubscriptionAddOn[]
 }
 
-// A confirmed add-on purchase: adds unitQty × quantity to the business's limit of limitKey.
+// A confirmed add-on purchase: adds unitQty × quantity to the company's limit of limitKey.
 // Rows are only created when the invoice is confirmed — a pending purchase lives on the
 // invoice lines, so voiding needs no cleanup.
 model SubscriptionAddOn {
   id         String   @id @default(cuid())
-  businessId String
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   addOnId    String
   addOn      AddOn    @relation(fields: [addOnId], references: [id], onDelete: Restrict)
   quantity   Int
@@ -1076,7 +1076,7 @@ model SubscriptionAddOn {
   createdById String?
   updatedById String?
 
-  @@index([businessId])
+  @@index([companyId])
   @@index([addOnId])
 }
 
@@ -1249,8 +1249,8 @@ model Order {
   orderNumber     Int         @unique @default(autoincrement()) // the number people read out: "order 1042"
   buyerId         String // the person who placed it
   buyer           User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
-  buyerBusinessId String? // set when the person bought for a company
-  buyerBusiness   Business?   @relation(fields: [buyerBusinessId], references: [id], onDelete: Restrict)
+  buyerCompanyId String? // set when the person bought for a company
+  buyerCompany   Company?   @relation(fields: [buyerCompanyId], references: [id], onDelete: Restrict)
   status          OrderStatus @default(OPEN)
 
   // The buyer as they were at checkout
@@ -1286,7 +1286,7 @@ model Order {
   deletedById String?
 
   @@index([buyerId, createdAt])
-  @@index([buyerBusinessId])
+  @@index([buyerCompanyId])
   @@index([status, createdAt])
 }
 

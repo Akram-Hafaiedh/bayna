@@ -10,19 +10,19 @@ export async function deletionBlockers(tx: Tx, userId: string, now: Date = new D
     const out: string[] = []
 
     const assignments = await tx.accessAssignment.findMany({
-        where: { userId, scope: { in: ["SHOP", "BUSINESS"] } },
+        where: { userId, scope: { in: ["SHOP", "COMPANY"] } },
         select: {
-            id: true, scope: true, shopId: true, businessId: true,
-            shop: { select: { name: true, businessId: true } },
-            business: { select: { name: true } },
+            id: true, scope: true, shopId: true, companyId: true,
+            shop: { select: { name: true, companyId: true } },
+            company: { select: { name: true } },
         },
     })
     for (const a of assignments) {
-        if (a.scope === "BUSINESS" && a.businessId) {
-            const rule = await assertKeepsAnOwner(tx, { businessId: a.businessId }, { type: "remove", assignmentId: a.id }, now)
-            if (!rule.ok) out.push(blocker.owner(a.business?.name ?? "a business"))
+        if (a.scope === "COMPANY" && a.companyId) {
+            const rule = await assertKeepsAnOwner(tx, { companyId: a.companyId }, { type: "remove", assignmentId: a.id }, now)
+            if (!rule.ok) out.push(blocker.owner(a.company?.name ?? "a company"))
         } else if (a.scope === "SHOP" && a.shopId) {
-            const rule = await assertKeepsAnOwner(tx, { shopId: a.shopId, businessId: a.shop?.businessId ?? null }, { type: "remove", assignmentId: a.id }, now)
+            const rule = await assertKeepsAnOwner(tx, { shopId: a.shopId, companyId: a.shop?.companyId ?? null }, { type: "remove", assignmentId: a.id }, now)
             if (!rule.ok) out.push(blocker.owner(a.shop?.name ?? "a shop"))
         }
     }

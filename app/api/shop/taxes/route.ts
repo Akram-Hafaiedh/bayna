@@ -27,7 +27,7 @@ export async function POST(req: Request) {
         const guard = await requireShop("pricing.tax.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        const blocked = guard.shop.businessId ? await limitBlock(guard.shop.businessId, "customTaxes") : null
+        const blocked = guard.shop.companyId ? await limitBlock(guard.shop.companyId, "customTaxes") : null
         if (blocked) return bad(blocked, 403, { code: "plan_limit" })
 
         const parsed = parseTaxFields(await req.json().catch(() => null), null)

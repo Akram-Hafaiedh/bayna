@@ -51,7 +51,7 @@ type Props = {
     disabled?: boolean
     /**
      * Two columns on wide screens: shop and location on the left, contact (and `children`) on the right.
-     * Meant for pages that already have the full width, such as a shop in the Business area. On a phone
+     * Meant for pages that already have the full width, such as a shop in the Company area. On a phone
      * the order stays shop, contact, location, then the save button.
      */
     wide?: boolean

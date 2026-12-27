@@ -1,16 +1,16 @@
 // lib/backoffice/switcher-data.ts
 // Everything the workspace switcher popover shows, gathered server-side: the companies
-// (businesses) the person can act for, their shops with live order counts, plan names and
+// (companies) the person can act for, their shops with live order counts, plan names and
 // how many more shops the plan allows. Serializable — handed to a client component as-is.
 import { prisma } from "@/lib/prisma"
 import { loadAccess, type Access } from "@/lib/access/load"
-import { loadMyBusinesses } from "@/lib/access/my-businesses"
+import { loadMyCompanies } from "@/lib/access/my-companies"
 import { loadMyShops } from "@/lib/access/shops"
 import { isLive, type AssignmentInput } from "@/lib/access/evaluate"
 import { pickActiveShop } from "@/lib/access/active-shop"
 import { readActiveShopHint } from "@/lib/access/active-cookie"
 import { limitOf } from "@/lib/plans/plans"
-import { planForBusiness, usageFor } from "@/lib/plans/plan-limits"
+import { planForCompany, usageFor } from "@/lib/plans/plan-limits"
 import { stillWaiting } from "@/lib/orders/order-status"
 
 export type SwitcherShop = {
@@ -25,7 +25,7 @@ export type SwitcherShop = {
 
 export type SwitcherCompany = {
     id: string
-    publicBusinessId: string
+    publicCompanyId: string
     name: string
     /** e.g. "Pro plan · 2 shops" or "Manager · 1 shop" */
     subtitle: string
@@ -37,38 +37,38 @@ export type SwitcherCompany = {
 
 export type WorkspaceSwitcherData = {
     companies: SwitcherCompany[]
-    activeBusinessId: string | null
+    activeCompanyId: string | null
     activeShopId: string | null
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
-function hasLiveBusinessRole(access: Access, businessId: string, now: Date): boolean {
+function hasLiveCompanyRole(access: Access, companyId: string, now: Date): boolean {
     return access.assignments.some(
-        (a: AssignmentInput) => isLive(a, now) && a.scope === "BUSINESS" && a.businessId === businessId
+        (a: AssignmentInput) => isLive(a, now) && a.scope === "COMPANY" && a.companyId === companyId
     )
 }
 
 /** null when the person has no companies and no shops at all. */
 export async function loadWorkspaceSwitcher(userId: string): Promise<WorkspaceSwitcherData | null> {
     const now = new Date()
-    const [access, shops, mine] = await Promise.all([loadAccess(userId), loadMyShops(userId), loadMyBusinesses(userId)])
+    const [access, shops, mine] = await Promise.all([loadAccess(userId), loadMyShops(userId), loadMyCompanies(userId)])
     if (!access || access.status !== "ACTIVE") return null
 
-    // Companies = businesses with a business-level role, plus the businesses of reachable shops
+    // Companies = companies with a company-level role, plus the companies of reachable shops
     // (a shop-only member still needs their company listed)
-    const businessIds = new Set<string>([
-        ...(mine?.businesses.map((b) => b.id) ?? []),
-        ...shops.map((s) => s.businessId),
+    const companyIds = new Set<string>([
+        ...(mine?.companies.map((b) => b.id) ?? []),
+        ...shops.map((s) => s.companyId),
     ])
-    if (businessIds.size === 0) return null
+    if (companyIds.size === 0) return null
 
-    const known = new Map((mine?.businesses ?? []).map((b) => [b.id, b]))
-    const missing = [...businessIds].filter((id) => !known.has(id))
+    const known = new Map((mine?.companies ?? []).map((b) => [b.id, b]))
+    const missing = [...companyIds].filter((id) => !known.has(id))
     if (missing.length > 0) {
-        const rows = await prisma.business.findMany({
+        const rows = await prisma.company.findMany({
             where: { id: { in: missing }, deletedAt: null },
-            select: { id: true, publicBusinessId: true, name: true },
+            select: { id: true, publicCompanyId: true, name: true },
         })
         for (const r of rows) known.set(r.id, { ...r, shopCount: 0 })
     }
@@ -85,12 +85,12 @@ export async function loadWorkspaceSwitcher(userId: string): Promise<WorkspaceSw
     const waiting = new Map(waitingRows.map((r) => [r.shopId, r._count._all]))
 
     const companies: SwitcherCompany[] = []
-    for (const id of businessIds) {
-        const business = known.get(id)
-        if (!business) continue
+    for (const id of companyIds) {
+        const company = known.get(id)
+        if (!company) continue
 
-        const bizShops: SwitcherShop[] = shops
-            .filter((s) => s.businessId === id)
+        const companyShops: SwitcherShop[] = shops
+            .filter((s) => s.companyId === id)
             .map((s) => ({
                 id: s.id,
                 publicShopId: s.publicShopId,
@@ -100,38 +100,38 @@ export async function loadWorkspaceSwitcher(userId: string): Promise<WorkspaceSw
             }))
             .sort((a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE") || a.name.localeCompare(b.name))
 
-        const [{ plan }, usedShops] = await Promise.all([planForBusiness(id, now), usageFor(id, "shops")])
+        const [{ plan }, usedShops] = await Promise.all([planForCompany(id, now), usageFor(id, "shops")])
         const limit = limitOf(plan.limits, "shops")
         const shopsLeft = limit === null ? null : Math.max(0, limit - usedShops)
 
-        const count = bizShops.length
+        const count = companyShops.length
         const shopWord = plural(count, "shop")
         let subtitle: string
-        if (hasLiveBusinessRole(access, id, now)) {
+        if (hasLiveCompanyRole(access, id, now)) {
             subtitle = `${plan.name} plan · ${shopWord}`
         } else {
-            const roles = [...new Set(shops.filter((s) => s.businessId === id).flatMap((s) => s.roles))]
+            const roles = [...new Set(shops.filter((s) => s.companyId === id).flatMap((s) => s.roles))]
             subtitle = roles.length > 0 ? `${roles.join(" + ")} · ${shopWord}` : `${plan.name} plan · ${shopWord}`
         }
 
         companies.push({
             id,
-            publicBusinessId: business.publicBusinessId,
-            name: business.name,
+            publicCompanyId: company.publicCompanyId,
+            name: company.name,
             subtitle,
             planName: plan.name,
             shopsLeft,
-            shops: bizShops,
+            shops: companyShops,
         })
     }
     companies.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 
     const activeShopId = pickActiveShop(shopIds, await readActiveShopHint())
-    const activeBusinessId =
+    const activeCompanyId =
         mine?.activeId ??
-        (activeShopId ? (shops.find((s) => s.id === activeShopId)?.businessId ?? null) : null) ??
+        (activeShopId ? (shops.find((s) => s.id === activeShopId)?.companyId ?? null) : null) ??
         companies[0]?.id ??
         null
 
-    return { companies, activeBusinessId, activeShopId }
+    return { companies, activeCompanyId, activeShopId }
 }

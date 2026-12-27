@@ -7,7 +7,7 @@ import { ROLE_TEMPLATES } from "@/lib/access/role-templates"
 import { effective, has, type AssignmentInput } from "@/lib/access/evaluate"
 import { assignableRoles, checkInvitee, checkMemberAction, missingKeys, nextStatus, parseInviteInput, parseMemberAction, roleUsableAt, teamPermission } from "@/lib/access/team-rules"
 
-const role = (scope: "BUSINESS" | "SHOP", id: string) => {
+const role = (scope: "COMPANY" | "SHOP", id: string) => {
     const r = ROLE_TEMPLATES.find((x) => x.scope === scope && x.id === id)
     if (!r) throw new Error(`role ${scope}:${id} is not defined`)
     return r
@@ -15,17 +15,17 @@ const role = (scope: "BUSINESS" | "SHOP", id: string) => {
 const SHOP_ROLES = ROLE_TEMPLATES.filter((r) => r.scope === "SHOP")
 
 /** A `can` for someone holding one shop role in shop "s1". */
-function canAs(scope: "BUSINESS" | "SHOP", key: string) {
+function canAs(scope: "COMPANY" | "SHOP", key: string) {
     const r = role(scope, key)
     const a: AssignmentInput =
         scope === "SHOP"
-            ? { scope, shopId: "s1", businessId: null, status: "ACTIVE", expiresAt: null, role: { name: r.name, permissions: r.permissions } }
-            : { scope, shopId: null, businessId: "b1", status: "ACTIVE", expiresAt: null, role: { name: r.name, permissions: r.permissions } }
-    const eff = effective([a], scope === "SHOP" ? { shopId: "s1" } : { shopId: "s1", businessId: "b1" })
+            ? { scope, shopId: "s1", companyId: null, status: "ACTIVE", expiresAt: null, role: { name: r.name, permissions: r.permissions } }
+            : { scope, shopId: null, companyId: "b1", status: "ACTIVE", expiresAt: null, role: { name: r.name, permissions: r.permissions } }
+    const eff = effective([a], scope === "SHOP" ? { shopId: "s1" } : { shopId: "s1", companyId: "b1" })
     return (k: string) => has(eff, k)
 }
 
-const permsOf = (scope: "BUSINESS" | "SHOP", key: string) => role(scope, key).permissions
+const permsOf = (scope: "COMPANY" | "SHOP", key: string) => role(scope, key).permissions
 
 test("each action maps to its permission key, per level", () => {
     assert.equal(teamPermission("SHOP", "invite"), "team.member.invite")
@@ -33,17 +33,17 @@ test("each action maps to its permission key, per level", () => {
     assert.equal(teamPermission("SHOP", "suspend"), "team.member.suspend")
     assert.equal(teamPermission("SHOP", "reinstate"), "team.member.suspend")
     assert.equal(teamPermission("SHOP", "remove"), "team.member.remove")
-    assert.equal(teamPermission("BUSINESS", "invite"), "business.team.invite")
-    assert.equal(teamPermission("BUSINESS", "set_role"), "business.team.update_role")
-    assert.equal(teamPermission("BUSINESS", "view"), "business.team.view")
+    assert.equal(teamPermission("COMPANY", "invite"), "company.team.invite")
+    assert.equal(teamPermission("COMPANY", "set_role"), "company.team.update_role")
+    assert.equal(teamPermission("COMPANY", "view"), "company.team.view")
 })
 
 test("every key the team routes ask for exists in the catalogue", () => {
     const hr = role("SHOP", "HR").permissions
-    const bizHr = role("BUSINESS", "HR").permissions
+    const companyHr = role("COMPANY", "HR").permissions
     for (const n of ["view", "invite", "set_role", "suspend", "reinstate", "remove"] as const) {
         assert.ok(hr.includes(teamPermission("SHOP", n)), teamPermission("SHOP", n))
-        assert.ok(bizHr.includes(teamPermission("BUSINESS", n)), teamPermission("BUSINESS", n))
+        assert.ok(companyHr.includes(teamPermission("COMPANY", n)), teamPermission("COMPANY", n))
     }
 })
 
@@ -62,8 +62,8 @@ test("a shop owner may hand out every shop role", () => {
     assert.equal(assignableRoles(SHOP_ROLES, can).length, SHOP_ROLES.length)
 })
 
-test("a business owner may hand out every business role and every shop role", () => {
-    const can = canAs("BUSINESS", "OWNER")
+test("a company owner may hand out every company role and every shop role", () => {
+    const can = canAs("COMPANY", "OWNER")
     const roles = ROLE_TEMPLATES.filter((r) => r.scope !== "PLATFORM")
     assert.equal(assignableRoles(roles, can).length, roles.length)
 })
@@ -127,10 +127,10 @@ test("a set_role with an unknown role is a 400", () => {
     if (!r.ok) assert.equal(r.status, 400)
 })
 
-test("a business accountant cannot manage a business owner", () => {
-    const can = canAs("BUSINESS", "ACCOUNTANT")
+test("a company accountant cannot manage a company owner", () => {
+    const can = canAs("COMPANY", "ACCOUNTANT")
     const r = checkMemberAction({
-        actorUserId: "a", targetUserId: "o", targetRolePermissions: permsOf("BUSINESS", "OWNER"),
+        actorUserId: "a", targetUserId: "o", targetRolePermissions: permsOf("COMPANY", "OWNER"),
         action: { type: "remove" }, can,
     })
     assert.equal(r.ok, false)
@@ -143,10 +143,10 @@ test("invite input: trims and lowercases the email, needs a scope and a role", (
     assert.equal(parseInviteInput({ scope: "SHOP", email: "nope", roleId: "role_1" }).ok, false)
     assert.equal(parseInviteInput({ scope: "SHOP", email: "a@b.co", roleId: "bad id!" }).ok, false)
     assert.equal(parseInviteInput(null).ok, false)
-    assert.equal(parseInviteInput({ scope: "BUSINESS", email: "a@b.co" }).ok, false)
+    assert.equal(parseInviteInput({ scope: "COMPANY", email: "a@b.co" }).ok, false)
 })
 
-test("invite input: an optional target names the shop or business", () => {
+test("invite input: an optional target names the shop or company", () => {
     const r = parseInviteInput({ scope: "SHOP", email: "a@b.co", roleId: "role_1", targetId: "cmv6ljwp30001fcu6o257d3tu" })
     assert.deepEqual(r, { ok: true, value: { scope: "SHOP", email: "a@b.co", roleId: "role_1", targetId: "cmv6ljwp30001fcu6o257d3tu" } })
     assert.equal(parseInviteInput({ scope: "SHOP", email: "a@b.co", roleId: "role_1", targetId: null }).ok, true)
@@ -171,7 +171,7 @@ test("member action input", () => {
 })
 
 test("invitation: not your own address, not someone already on the team", () => {
-    const base = { inviteeEmail: "sami@mail.com", actorEmail: "owner@mail.com", scope: "SHOP" as const, member: null, viaBusiness: false }
+    const base = { inviteeEmail: "sami@mail.com", actorEmail: "owner@mail.com", scope: "SHOP" as const, member: null, viaCompany: false }
     assert.equal(checkInvitee(base).ok, true)
     // own address, whatever the case or spacing
     assert.equal(checkInvitee({ ...base, inviteeEmail: " Owner@Mail.com " }).ok, false)
@@ -181,27 +181,27 @@ test("invitation: not your own address, not someone already on the team", () => 
     if (!suspended.ok) assert.match(suspended.error, /Reinstate/)
 })
 
-test("invitation: someone who reaches the shop through the business is not invited to the shop", () => {
-    const base = { inviteeEmail: "sami@mail.com", actorEmail: "owner@mail.com", member: null, viaBusiness: true }
+test("invitation: someone who reaches the shop through the company is not invited to the shop", () => {
+    const base = { inviteeEmail: "sami@mail.com", actorEmail: "owner@mail.com", member: null, viaCompany: true }
     assert.equal(checkInvitee({ ...base, scope: "SHOP" }).ok, false)
-    // ...but a business invitation is a different question
-    assert.equal(checkInvitee({ ...base, scope: "BUSINESS" }).ok, true)
+    // ...but a company invitation is a different question
+    assert.equal(checkInvitee({ ...base, scope: "COMPANY" }).ok, true)
 })
 
-test("where a role may be used: a business role in its business and its shops, a shop role in its shop only", () => {
-    const bizRole = { businessId: "b1", shopId: null }
-    const shopRole = { businessId: null, shopId: "s1" }
-    // a business team can use business roles only
-    assert.equal(roleUsableAt(bizRole, { scope: "BUSINESS", businessId: "b1" }), true)
-    assert.equal(roleUsableAt(shopRole, { scope: "BUSINESS", businessId: "b1" }), false)
-    assert.equal(roleUsableAt(bizRole, { scope: "BUSINESS", businessId: "b2" }), false)
-    // a shop team can use its own roles and the roles of its business
-    assert.equal(roleUsableAt(shopRole, { scope: "SHOP", shopId: "s1", businessId: "b1" }), true)
-    assert.equal(roleUsableAt(bizRole, { scope: "SHOP", shopId: "s1", businessId: "b1" }), true)
-    // never another shop's role, never another business's role
-    assert.equal(roleUsableAt(shopRole, { scope: "SHOP", shopId: "s2", businessId: "b1" }), false)
-    assert.equal(roleUsableAt(bizRole, { scope: "SHOP", shopId: "s1", businessId: "b2" }), false)
-    assert.equal(roleUsableAt(bizRole, { scope: "SHOP", shopId: "s1", businessId: null }), false)
+test("where a role may be used: a company role in its company and its shops, a shop role in its shop only", () => {
+    const companyRole = { companyId: "b1", shopId: null }
+    const shopRole = { companyId: null, shopId: "s1" }
+    // a company team can use company roles only
+    assert.equal(roleUsableAt(companyRole, { scope: "COMPANY", companyId: "b1" }), true)
+    assert.equal(roleUsableAt(shopRole, { scope: "COMPANY", companyId: "b1" }), false)
+    assert.equal(roleUsableAt(companyRole, { scope: "COMPANY", companyId: "b2" }), false)
+    // a shop team can use its own roles and the roles of its company
+    assert.equal(roleUsableAt(shopRole, { scope: "SHOP", shopId: "s1", companyId: "b1" }), true)
+    assert.equal(roleUsableAt(companyRole, { scope: "SHOP", shopId: "s1", companyId: "b1" }), true)
+    // never another shop's role, never another company's role
+    assert.equal(roleUsableAt(shopRole, { scope: "SHOP", shopId: "s2", companyId: "b1" }), false)
+    assert.equal(roleUsableAt(companyRole, { scope: "SHOP", shopId: "s1", companyId: "b2" }), false)
+    assert.equal(roleUsableAt(companyRole, { scope: "SHOP", shopId: "s1", companyId: null }), false)
     // a platform role (no owner) is never given from a team page
-    assert.equal(roleUsableAt({ businessId: null, shopId: null }, { scope: "SHOP", shopId: "s1", businessId: "b1" }), false)
+    assert.equal(roleUsableAt({ companyId: null, shopId: null }, { scope: "SHOP", shopId: "s1", companyId: "b1" }), false)
 })

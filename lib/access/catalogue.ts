@@ -4,8 +4,8 @@
 // Pure and dependency-free (unit tested without a database).
 //
 // Scopes
-//   BUSINESS  what people can do for a whole business: its own keys (business.*) plus every SHOP key,
-//             which then apply in each shop of the business (see evaluate.ts)
+//   COMPANY  what people can do for a whole company: its own keys (company.*) plus every SHOP key,
+//             which then apply in each shop of the company (see evaluate.ts)
 //   SHOP      what people working inside a shop can do (evaluated for one shop at a time)
 //   PLATFORM  what Bayna staff can do across the marketplace
 //   CLIENT    self-service abilities. Enforced by ownership ("my own orders"), no role needed.
@@ -55,13 +55,13 @@ export const SHOP_PERMISSIONS = {
     "review.rating": ["view", "reply"],
 } as const
 
-// Keys that only exist at business level. A business-level role may also hold any SHOP key; those
-// keys then work in every shop of the business.
-export const BUSINESS_PERMISSIONS = {
-    "business.profile": ["view", "edit", "edit_legal"],
-    "business.shop": ["create", "change_status"],
-    "business.team": ["view", "invite", "update_role", "suspend", "remove", "transfer_ownership"],
-    "business.role": ["view", "manage"],
+// Keys that only exist at company level. A company-level role may also hold any SHOP key; those
+// keys then work in every shop of the company.
+export const COMPANY_PERMISSIONS = {
+    "company.profile": ["view", "edit", "edit_legal"],
+    "company.shop": ["create", "change_status"],
+    "company.team": ["view", "invite", "update_role", "suspend", "remove", "transfer_ownership"],
+    "company.role": ["view", "manage"],
 } as const
 
 export const PLATFORM_PERMISSIONS = {
@@ -122,7 +122,7 @@ type KeysOf<T extends Record<string, readonly string[]>> = {
 }[keyof T & string]
 
 export type ShopPermission = KeysOf<typeof SHOP_PERMISSIONS>
-export type BusinessPermission = KeysOf<typeof BUSINESS_PERMISSIONS>
+export type CompanyPermission = KeysOf<typeof COMPANY_PERMISSIONS>
 export type PlatformPermission = KeysOf<typeof PLATFORM_PERMISSIONS>
 export type ClientPermission = KeysOf<typeof CLIENT_PERMISSIONS>
 export type Permission = ShopPermission | PlatformPermission | ClientPermission
@@ -132,9 +132,9 @@ function flatten(table: Record<string, readonly string[]>): string[] {
 }
 
 export const ALL_SHOP_KEYS = flatten(SHOP_PERMISSIONS) as ShopPermission[]
-export const ALL_BUSINESS_ONLY_KEYS = flatten(BUSINESS_PERMISSIONS) as BusinessPermission[]
-/** What a business-level role may hold: the business keys and every shop key. */
-export const ALL_BUSINESS_KEYS: string[] = [...ALL_BUSINESS_ONLY_KEYS, ...ALL_SHOP_KEYS]
+export const ALL_COMPANY_ONLY_KEYS = flatten(COMPANY_PERMISSIONS) as CompanyPermission[]
+/** What a company-level role may hold: the company keys and every shop key. */
+export const ALL_COMPANY_KEYS: string[] = [...ALL_COMPANY_ONLY_KEYS, ...ALL_SHOP_KEYS]
 export const ALL_PLATFORM_KEYS = flatten(PLATFORM_PERMISSIONS) as PlatformPermission[]
 export const ALL_CLIENT_KEYS = flatten(CLIENT_PERMISSIONS) as ClientPermission[]
 
@@ -144,7 +144,7 @@ export const ALL_CLIENT_KEYS = flatten(CLIENT_PERMISSIONS) as ClientPermission[]
  * See owners.ts.
  */
 export const OWNERSHIP_KEY = {
-    BUSINESS: "business.team.transfer_ownership",
+    COMPANY: "company.team.transfer_ownership",
     SHOP: "team.member.transfer_ownership",
     /** The platform owner is whoever can give staff roles (a Super admin; the Admin template cannot) */
     PLATFORM: "access.assignment.grant",
@@ -159,8 +159,8 @@ export function holdsKey(permissions: readonly string[], key: string): boolean {
  * Keys a role of this scope may hold. "*" ("everything, now and later") is an ordinary choice for any
  * role: it is bounded by the rule that nobody hands out what they do not hold themselves.
  */
-export function isKnownKey(scope: "PLATFORM" | "BUSINESS" | "SHOP", key: string): boolean {
+export function isKnownKey(scope: "PLATFORM" | "COMPANY" | "SHOP", key: string): boolean {
     if (key === "*") return true
-    const keys: readonly string[] = scope === "PLATFORM" ? ALL_PLATFORM_KEYS : scope === "BUSINESS" ? ALL_BUSINESS_KEYS : ALL_SHOP_KEYS
+    const keys: readonly string[] = scope === "PLATFORM" ? ALL_PLATFORM_KEYS : scope === "COMPANY" ? ALL_COMPANY_KEYS : ALL_SHOP_KEYS
     return keys.includes(key)
 }

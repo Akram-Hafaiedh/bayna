@@ -1,12 +1,12 @@
 // lib/access/team.ts
-// Reads for the team page: the people at one level (a business or a shop), their pending invites,
+// Reads for the team page: the people at one level (a company or a shop), their pending invites,
 // and the roles that can be handed out. Server only. Writes live in the team routes.
 import { prisma } from "@/lib/prisma"
 import { OWNERSHIP_KEY, holdsKey } from "./catalogue"
 import { inviteState, type InviteState } from "./invite-token"
 import type { RoleTarget } from "./team-rules"
 
-export type TeamTarget = { scope: "SHOP"; shopId: string } | { scope: "BUSINESS"; businessId: string }
+export type TeamTarget = { scope: "SHOP"; shopId: string } | { scope: "COMPANY"; companyId: string }
 
 export type TeamMember = {
     /** the assignment id: what the member routes act on */
@@ -39,15 +39,15 @@ export type TeamInvite = {
 export type RoleOption = {
     id: string
     name: string
-    /** what the pickers show: a business role offered inside a shop says so */
+    /** what the pickers show: a company role offered inside a shop says so */
     label: string
     description: string | null
     permissions: string[]
-    ownedBy: "business" | "shop"
+    ownedBy: "company" | "shop"
 }
 
 const where = (t: TeamTarget) =>
-    t.scope === "SHOP" ? { scope: "SHOP" as const, shopId: t.shopId } : { scope: "BUSINESS" as const, businessId: t.businessId }
+    t.scope === "SHOP" ? { scope: "SHOP" as const, shopId: t.shopId } : { scope: "COMPANY" as const, companyId: t.companyId }
 
 /** Owners first, then by name. */
 function byRank(a: TeamMember, b: TeamMember): number {
@@ -115,17 +115,17 @@ export async function loadInvites(target: TeamTarget, now: Date = new Date()): P
 }
 
 /**
- * The roles that can be given at this place: for a business, its own roles; for a shop, the shop's own
- * roles and the roles of its business. Owners (roles that hold the ownership key) first, then by name.
+ * The roles that can be given at this place: for a company, its own roles; for a shop, the shop's own
+ * roles and the roles of its company. Owners (roles that hold the ownership key) first, then by name.
  */
 export async function loadRoleOptions(target: RoleTarget): Promise<RoleOption[]> {
     const where =
-        target.scope === "BUSINESS"
-            ? { scope: "BUSINESS" as const, businessId: target.businessId }
+        target.scope === "COMPANY"
+            ? { scope: "COMPANY" as const, companyId: target.companyId }
             : {
                 OR: [
                     { scope: "SHOP" as const, shopId: target.shopId },
-                    ...(target.businessId ? [{ scope: "BUSINESS" as const, businessId: target.businessId, shopId: null }] : []),
+                    ...(target.companyId ? [{ scope: "COMPANY" as const, companyId: target.companyId, shopId: null }] : []),
                 ],
             }
     const rows = await prisma.accessRole.findMany({
@@ -134,11 +134,11 @@ export async function loadRoleOptions(target: RoleTarget): Promise<RoleOption[]>
     })
     const ownerKey = OWNERSHIP_KEY[target.scope]
     const options: RoleOption[] = rows.map((r) => {
-        const ownedBy = r.scope === "BUSINESS" ? ("business" as const) : ("shop" as const)
+        const ownedBy = r.scope === "COMPANY" ? ("company" as const) : ("shop" as const)
         return {
             id: r.publicRoleId,
             name: r.name,
-            label: target.scope === "SHOP" && ownedBy === "business" ? `${r.name} (business role)` : r.name,
+            label: target.scope === "SHOP" && ownedBy === "company" ? `${r.name} (company role)` : r.name,
             description: r.description,
             permissions: r.permissions,
             ownedBy,

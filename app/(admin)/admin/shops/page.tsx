@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useConfirm } from "@/components/ui/ConfirmDialog"
 import { useToast } from "@/components/ui/Toast"
-import StatusPill from "@/components/business/StatusPill"
+import StatusPill from "@/components/company/StatusPill"
 import type { ShopStatusValue } from "@/lib/shops/shop-status"
 
 type ShopRow = {
@@ -201,7 +201,7 @@ export default function AdminShopsPage() {
                     <table className="w-full text-sm">
                         <thead className="bg-zinc-50 border-b border-zinc-200">
                             <tr className="text-left text-zinc-500">
-                                <th className="px-4 py-3 font-medium">Business</th>
+                                <th className="px-4 py-3 font-medium">Company</th>
                                 <th className="px-4 py-3 font-medium hidden sm:table-cell">
                                     Owner
                                 </th>

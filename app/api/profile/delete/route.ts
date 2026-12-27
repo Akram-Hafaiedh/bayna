@@ -2,7 +2,7 @@
 // POST { password }: the signed-in person asks to delete their own account. Their password is checked again. The
 // account becomes PENDING_DELETION, every session ends, and GRACE_DAYS later `npm run db:purge-accounts`
 // anonymises it. Signing in again before then cancels it (auth.ts). Refused while they are the only owner of a
-// shop, a business or the platform, or have a shop application waiting (the answer lists what to do first).
+// shop, a company or the platform, or have a shop application waiting (the answer lists what to do first).
 import { NextResponse } from "next/server"
 import bcrypt from "bcryptjs"
 import { auth } from "@/auth"

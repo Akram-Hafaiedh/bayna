@@ -1,5 +1,5 @@
 // lib/access/role-seed.ts
-// Copies the default roles (role-templates.ts) into a business, a shop, or the platform as ordinary
+// Copies the default roles (role-templates.ts) into a company, a shop, or the platform as ordinary
 // rows, and finds "the role that can own" a level. Server only. Uses relative imports so the seed
 // scripts can use it too.
 import type { Tx } from "../audit/run"
@@ -8,15 +8,15 @@ import { templatesFor } from "./role-templates"
 
 type Owner =
     | { scope: "PLATFORM" }
-    | { scope: "BUSINESS"; businessId: string }
+    | { scope: "COMPANY"; companyId: string }
     | { scope: "SHOP"; shopId: string }
 
 const ownerWhere = (o: Owner) =>
     o.scope === "PLATFORM"
-        ? { scope: "PLATFORM" as const, businessId: null, shopId: null }
-        : o.scope === "BUSINESS"
-            ? { scope: "BUSINESS" as const, businessId: o.businessId, shopId: null }
-            : { scope: "SHOP" as const, businessId: null, shopId: o.shopId }
+        ? { scope: "PLATFORM" as const, companyId: null, shopId: null }
+        : o.scope === "COMPANY"
+            ? { scope: "COMPANY" as const, companyId: o.companyId, shopId: null }
+            : { scope: "SHOP" as const, companyId: null, shopId: o.shopId }
 
 /**
  * Gives a new owner its default roles. Only does anything when the owner has no roles at all, so it is
@@ -33,23 +33,23 @@ export async function seedRoles(tx: Tx, owner: Owner): Promise<number> {
     return templates.length
 }
 
-export const seedBusinessRoles = (tx: Tx, businessId: string) => seedRoles(tx, { scope: "BUSINESS", businessId })
+export const seedCompanyRoles = (tx: Tx, companyId: string) => seedRoles(tx, { scope: "COMPANY", companyId })
 export const seedShopRoles = (tx: Tx, shopId: string) => seedRoles(tx, { scope: "SHOP", shopId })
 export const seedPlatformRoles = (tx: Tx) => seedRoles(tx, { scope: "PLATFORM" })
 
 /**
- * The role to give a new owner: of the business (business-level owner) or of a shop. There is no
+ * The role to give a new owner: of the company (company-level owner) or of a shop. There is no
  * special "Owner" role, so this is the role that holds the ownership key with the most permissions
  * (a role with "*" wins), oldest first. null when the owner has deleted every such role.
  */
-export async function findOwnerRole(tx: Tx, target: { businessId: string } | { shopId: string }): Promise<{ id: string; name: string } | null> {
-    const business = "businessId" in target
+export async function findOwnerRole(tx: Tx, target: { companyId: string } | { shopId: string }): Promise<{ id: string; name: string } | null> {
+    const company = "companyId" in target
     const rows = await tx.accessRole.findMany({
-        where: business ? ownerWhere({ scope: "BUSINESS", businessId: target.businessId }) : ownerWhere({ scope: "SHOP", shopId: target.shopId }),
+        where: company ? ownerWhere({ scope: "COMPANY", companyId: target.companyId }) : ownerWhere({ scope: "SHOP", shopId: target.shopId }),
         select: { id: true, name: true, permissions: true, createdAt: true },
         orderBy: { createdAt: "asc" },
     })
-    const key = business ? OWNERSHIP_KEY.BUSINESS : OWNERSHIP_KEY.SHOP
+    const key = company ? OWNERSHIP_KEY.COMPANY : OWNERSHIP_KEY.SHOP
     const owners = rows.filter((r) => holdsKey(r.permissions, key))
     if (owners.length === 0) return null
     const weight = (r: { permissions: string[] }) => (r.permissions.includes("*") ? Number.MAX_SAFE_INTEGER : r.permissions.length)

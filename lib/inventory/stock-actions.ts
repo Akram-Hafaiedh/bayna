@@ -133,8 +133,8 @@ async function notifyStock(
     tx: Tx,
     a: { shopId: string; alert: "out" | "low"; productName: string; warehouseId: string; quantity: number; reorderPoint: number | null }
 ): Promise<void> {
-    const shop = await tx.shop.findUnique({ where: { id: a.shopId }, select: { businessId: true } })
-    if (shop?.businessId && !(await featureAllowed(shop.businessId, "lowStockAlerts"))) return
+    const shop = await tx.shop.findUnique({ where: { id: a.shopId }, select: { companyId: true } })
+    if (shop?.companyId && !(await featureAllowed(shop.companyId, "lowStockAlerts"))) return
     const recipients = (await loadShopMembersWith(tx, [a.shopId], "product.stock.edit")).get(a.shopId) ?? []
     if (recipients.length === 0) return
     const publicId = (await shopPublicIds(tx, [a.shopId])).get(a.shopId)

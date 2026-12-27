@@ -11,7 +11,7 @@ export const ACCEPT_ERRORS = {
     revoked: "This invitation was cancelled. Ask for a new link.",
     accepted: "This invitation was already used.",
     account: "Your account cannot accept invitations right now",
-    gone: "This shop or business no longer exists",
+    gone: "This shop or company no longer exists",
 } as const
 
 export function checkAcceptable(input: {

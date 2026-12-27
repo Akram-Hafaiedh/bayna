@@ -14,8 +14,8 @@ export type Access = {
     routingRole: Role
     status: UserStatus
     assignments: AssignmentInput[]
-    /** For each business the person holds a business-level assignment for: that business's approved shops */
-    businessShops: Record<string, string[]>
+    /** For each company the person holds a company-level assignment for: that company's approved shops */
+    companyShops: Record<string, string[]>
 }
 
 export const loadAccess = cache(async (userId: string): Promise<Access | null> => {
@@ -32,7 +32,7 @@ export const loadAccess = cache(async (userId: string): Promise<Access | null> =
                 select: {
                     scope: true,
                     shopId: true,
-                    businessId: true,
+                    companyId: true,
                     status: true,
                     expiresAt: true,
                     role: { select: { name: true, permissions: true } },
@@ -42,20 +42,20 @@ export const loadAccess = cache(async (userId: string): Promise<Access | null> =
     })
     if (!user || user.deletedAt) return null
 
-    // Business-level assignments reach every shop of the business: find those shops
-    const businessIds = [
-        ...new Set(user.accessAssignments.flatMap((a) => (a.scope === "BUSINESS" && a.businessId ? [a.businessId] : []))),
+    // Company-level assignments reach every shop of the company: find those shops
+    const companyIds = [
+        ...new Set(user.accessAssignments.flatMap((a) => (a.scope === "COMPANY" && a.companyId ? [a.companyId] : []))),
     ]
-    const businessShops: Record<string, string[]> = {}
-    if (businessIds.length > 0) {
+    const companyShops: Record<string, string[]> = {}
+    if (companyIds.length > 0) {
         const shops = await prisma.shop.findMany({
             // approved shops only: a shop still waiting for approval cannot be worked in
-            where: { businessId: { in: businessIds }, deletedAt: null, status: "ACTIVE" },
-            select: { id: true, businessId: true },
+            where: { companyId: { in: companyIds }, deletedAt: null, status: "ACTIVE" },
+            select: { id: true, companyId: true },
         })
         for (const s of shops) {
-            if (!s.businessId) continue
-                ; (businessShops[s.businessId] ??= []).push(s.id)
+            if (!s.companyId) continue
+                ; (companyShops[s.companyId] ??= []).push(s.id)
         }
     }
 
@@ -66,6 +66,6 @@ export const loadAccess = cache(async (userId: string): Promise<Access | null> =
         routingRole: user.role,
         status: user.status,
         assignments: user.accessAssignments,
-        businessShops,
+        companyShops,
     }
 })

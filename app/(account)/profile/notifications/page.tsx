@@ -26,10 +26,10 @@ export default function NotificationsPage() {
 
     useEffect(() => {
         const get = (url: string) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(url))))
-        Promise.all([get("/api/profile"), get("/api/me/shops"), get("/api/me/businesses")])
-            .then(([profile, shops, businesses]) => {
+        Promise.all([get("/api/profile"), get("/api/me/shops"), get("/api/me/companies")])
+            .then(([profile, shops, companies]) => {
                 const list = mutedGroups(profile.user?.preferences)
-                setHasShop((shops.shops?.length ?? 0) + (businesses.businesses?.length ?? 0) > 0)
+                setHasShop((shops.shops?.length ?? 0) + (companies.companies?.length ?? 0) > 0)
                 setSaved(list)
                 setMuted(list)
             })

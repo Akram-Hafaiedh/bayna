@@ -2,7 +2,7 @@
 // components/shell/WorkspaceBar.tsx
 // The top bar of the back office: breadcrumb (Company › Shop › page), global
 // search, a shortcut to the public storefront, notifications and the user avatar.
-// Sits above the sidebar + content on every shop and business page.
+// Sits above the sidebar + content on every shop and company page.
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef } from "react"
@@ -31,7 +31,7 @@ function Chevron() {
 
 export type WorkspaceBarProps = {
     companyName: string
-    /** Current shop name; omitted on business pages with no current shop */
+    /** Current shop name; omitted on company pages with no current shop */
     shopName?: string | null
     userName?: string | null
     userEmail?: string | null

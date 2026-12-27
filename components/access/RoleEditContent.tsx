@@ -1,5 +1,5 @@
 // components/access/RoleEditContent.tsx
-// Server part of the "Edit role" page, shared by the shop and the Business area: loads the role, decides
+// Server part of the "Edit role" page, shared by the shop and the Company area: loads the role, decides
 // between editing and looking, and draws the editor. A role this person may not look at is "not found".
 import { notFound } from "next/navigation"
 import type { Access } from "@/lib/access/load"

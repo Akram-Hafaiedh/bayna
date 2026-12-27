@@ -1,9 +1,9 @@
 // lib/plans/plans.ts
-// Plans and limits: what a business gets and where it stops. Pure (unit tested); the database side is
+// Plans and limits: what a company gets and where it stops. Pure (unit tested); the database side is
 // lib/plans/plan-limits.ts. Decision 4 of 16 Oct 2026: a free plan with limits, paid plans that raise them.
 //
-//   - The plan belongs to the BUSINESS. Limits count across all of its shops.
-//   - A business with no subscription is on FREE.
+//   - The plan belongs to the COMPANY. Limits count across all of its shops.
+//   - A company with no subscription is on FREE.
 //   - The numbers below are placeholders to tune; so are the prices. Both live in the database once seeded
 //     and are changed there (`npm run db:set-price`), never by editing this file after the first seed.
 //   - Limits only block anything when PLAN_LIMITS=on (see limitsEnforced). Until then they are shown, not applied.
@@ -59,7 +59,7 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     {
         key: "FREE",
         name: "Free",
-        description: "For a business that is starting out.",
+        description: "For a company that is starting out.",
         priceMonthly: null,
         priceYearly: null,
         limits: { shops: 1, products: 50, teamSeats: 1, customRoles: 1, warehouses: 1, customTaxes: 3 },
@@ -69,7 +69,7 @@ export const DEFAULT_PLANS: readonly PlanDefinition[] = [
     {
         key: "PRO",
         name: "Pro",
-        description: "More room for a growing business, with full reports.",
+        description: "More room for a growing company, with full reports.",
         priceMonthly: 40,
         priceYearly: 400, // two months free
         limits: { shops: 3, products: 500, teamSeats: 3, customRoles: 5, warehouses: 3, customTaxes: 10 },
@@ -284,7 +284,7 @@ export type ComparisonRow = { kind: "limit"; key: LimitKey } | { kind: "feature"
 /** `title` is a key of lib/i18n/public-pages.ts */
 export const COMPARISON_GROUPS: readonly { title: string; rows: readonly ComparisonRow[] }[] = [
     {
-        title: "plan.group.business",
+        title: "plan.group.company",
         rows: [
             { kind: "limit", key: "shops" },
             { kind: "limit", key: "products" },

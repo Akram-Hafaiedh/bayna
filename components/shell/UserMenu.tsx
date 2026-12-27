@@ -15,10 +15,10 @@ type Shop = {
     id: string
     publicShopId: string
     name: string
-    businessName: string
+    companyName: string
     status: "ACTIVE" | "PENDING"
 }
-type Business = { id: string; publicBusinessId: string; name: string }
+type Company = { id: string; publicCompanyId: string; name: string }
 
 const LANGS = [
     { code: "fr", label: "FR" },
@@ -47,7 +47,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
     const menuRef = useRef<HTMLDivElement>(null)
 
     // Workspace list, loaded lazily the first time the menu opens
-    const [workspaces, setWorkspaces] = useState<{ shops: Shop[]; businesses: Business[] } | null>(null)
+    const [workspaces, setWorkspaces] = useState<{ shops: Shop[]; companies: Company[] } | null>(null)
     const [lang, setLang] = useState<AccountLocale>("en")
     const t = (key: string) => accountT(lang, key)
     const { pick: switchLocale } = useSwitchLocale(lang)
@@ -80,18 +80,18 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
         let cancelled = false
         Promise.all([
             fetch("/api/me/shops", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { shops: [] })),
-            fetch("/api/me/businesses", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { businesses: [] })),
+            fetch("/api/me/companies", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { companies: [] })),
         ])
             .then(([s, b]) => {
                 if (!cancelled) {
                     setWorkspaces({
                         shops: Array.isArray(s.shops) ? s.shops : [],
-                        businesses: Array.isArray(b.businesses) ? b.businesses : [],
+                        companies: Array.isArray(b.companies) ? b.companies : [],
                     })
                 }
             })
             .catch(() => {
-                if (!cancelled) setWorkspaces({ shops: [], businesses: [] })
+                if (!cancelled) setWorkspaces({ shops: [], companies: [] })
             })
         return () => {
             cancelled = true
@@ -139,7 +139,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
 
     const photo = useSession().data?.user?.image
     const name = userName?.trim() || userEmail || "Account"
-    const hasWorkspaces = (workspaces?.shops.length ?? 0) + (workspaces?.businesses.length ?? 0) > 0
+    const hasWorkspaces = (workspaces?.shops.length ?? 0) + (workspaces?.companies.length ?? 0) > 0
 
     return (
         <div ref={boxRef} className="relative">
@@ -181,8 +181,8 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
                         <Link href="/profile/notifications" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
                             {t("menu.notifications")}
                         </Link>
-                        <Link href="/profile/businesses" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
-                            {t("menu.businesses")}
+                        <Link href="/profile/companies" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+                            {t("menu.companies")}
                         </Link>
                         <Link href="/profile/subscription" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
                             {t("menu.subscription")}
@@ -194,7 +194,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
                         )}
                     </div>
 
-                    {/* Open workspace — shops and businesses, current one checked */}
+                    {/* Open workspace — shops and companies, current one checked */}
                     {hasWorkspaces && (
                         <>
                             <div className="my-1 border-t border-[#EFEAE0]" />
@@ -202,12 +202,12 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
                                 {t("menu.openWorkspace")}
                             </p>
                             <div className="max-h-44 overflow-y-auto py-1">
-                                {workspaces?.businesses.map((b) => {
-                                    const active = dashboardHref === `/businesses/${b.publicBusinessId}`
+                                {workspaces?.companies.map((b) => {
+                                    const active = dashboardHref === `/companies/${b.publicCompanyId}`
                                     return (
                                         <Link
                                             key={b.id}
-                                            href={`/businesses/${b.publicBusinessId}`}
+                                            href={`/companies/${b.publicCompanyId}`}
                                             role="menuitem"
                                             onClick={() => setOpen(false)}
                                             className={`${itemClass} ${active ? "text-[#0A2A30]" : ""}`}
@@ -232,7 +232,7 @@ export default function UserMenu({ userName, userEmail, dashboardHref }: { userN
                                             className={`${itemClass} ${active ? "text-[#0A2A30]" : ""}`}
                                         >
                                             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                                            <span className="ml-2 shrink-0 text-[11px] text-[#8A9794]">{s.businessName}</span>
+                                            <span className="ml-2 shrink-0 text-[11px] text-[#8A9794]">{s.companyName}</span>
                                             {active && (
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E4F57" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                                     <path d="M5 13l4 4L19 7" />

@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma"
 import type { Tx } from "@/lib/audit/run"
 import { assertKeepsAnOwner, type OwnerChange, type OwnerCheck } from "./owners"
-import { requireBusiness, requireShop } from "./guard"
+import { requireCompany, requireShop } from "./guard"
 import type { AuditActor } from "@/lib/audit/actor"
 import { teamPermission, type TeamPermissionName, type TeamScope } from "./team-rules"
 
@@ -20,7 +20,7 @@ export type TeamGuard = {
     actor: AuditActor
     scope: TeamScope
     shopId: string | null
-    businessId: string | null
+    companyId: string | null
     /** may this person hold this key here? (for the "nobody hands out what they lack" rule) */
     can: (key: string) => boolean
 }
@@ -28,14 +28,14 @@ export type TeamGuardFail = { ok: false; error: string; status: 401 | 403 | 404 
 
 /**
  * One guard for both levels. Pass the target (from the member or invite being acted on) to act on a
- * specific shop or business; without it the active shop or business is used. Either way the person
+ * specific shop or company; without it the active shop or company is used. Either way the person
  * must really work there.
  */
 export async function guardTeam(
     scope: TeamScope,
     name: TeamPermissionName,
     req: Request,
-    target: { shopId?: string | null; businessId?: string | null } = {}
+    target: { shopId?: string | null; companyId?: string | null } = {}
 ): Promise<TeamGuard | TeamGuardFail> {
     if (scope === "SHOP") {
         const g = await requireShop(teamPermission("SHOP", name), req, target.shopId ? { shopId: target.shopId } : {})
@@ -46,11 +46,11 @@ export async function guardTeam(
             actor: g.actor,
             scope,
             shopId: g.shop.id,
-            businessId: g.shop.businessId,
+            companyId: g.shop.companyId,
             can: (k) => g.can(k as never),
         }
     }
-    const g = await requireBusiness(teamPermission("BUSINESS", name), req, target.businessId ? { businessId: target.businessId } : {})
+    const g = await requireCompany(teamPermission("COMPANY", name), req, target.companyId ? { companyId: target.companyId } : {})
     if (!g.ok) return g
     return {
         ok: true,
@@ -58,35 +58,35 @@ export async function guardTeam(
         actor: g.actor,
         scope,
         shopId: null,
-        businessId: g.business.id,
+        companyId: g.company.id,
         can: (k) => g.can(k as never),
     }
 }
 
 /**
- * The "there is always an owner" rule for either level (see owners.ts): a business needs a person
- * whose business-level role holds the ownership key. A shop needs one too, and a business-level
- * holder of its business counts: a branch does not need its own.
+ * The "there is always an owner" rule for either level (see owners.ts): a company needs a person
+ * whose company-level role holds the ownership key. A shop needs one too, and a company-level
+ * holder of its company counts: a branch does not need its own.
  */
 export async function assertTeamKeepsOwner(
     tx: Tx,
-    target: { scope: "SHOP"; shopId: string; businessId: string | null } | { scope: "BUSINESS"; businessId: string },
+    target: { scope: "SHOP"; shopId: string; companyId: string | null } | { scope: "COMPANY"; companyId: string },
     change: OwnerChange,
     now: Date = new Date()
 ): Promise<OwnerCheck> {
-    return target.scope === "BUSINESS"
-        ? assertKeepsAnOwner(tx, { businessId: target.businessId }, change, now)
-        : assertKeepsAnOwner(tx, { shopId: target.shopId, businessId: target.businessId }, change, now)
+    return target.scope === "COMPANY"
+        ? assertKeepsAnOwner(tx, { companyId: target.companyId }, change, now)
+        : assertKeepsAnOwner(tx, { shopId: target.shopId, companyId: target.companyId }, change, now)
 }
 
-/** The name shown in messages: the shop's name, or the business's. */
+/** The name shown in messages: the shop's name, or the company's. */
 export async function targetLabel(tx: Tx | typeof prisma, scope: TeamScope, id: string): Promise<string> {
     if (scope === "SHOP") {
         const shop = await tx.shop.findUnique({ where: { id }, select: { name: true } })
         return shop?.name ?? "the shop"
     }
-    const business = await tx.business.findUnique({ where: { id }, select: { name: true } })
-    return business?.name ?? "the business"
+    const company = await tx.company.findUnique({ where: { id }, select: { name: true } })
+    return company?.name ?? "the company"
 }
 
 /** After a person loses an assignment: if they work nowhere any more, they go back to being a plain client. */
@@ -95,7 +95,7 @@ export async function demoteIfNoLongerWorking(tx: Tx, userId: string, now: Date 
         tx.accessAssignment.count({
             where: {
                 userId,
-                scope: { in: ["SHOP", "BUSINESS"] },
+                scope: { in: ["SHOP", "COMPANY"] },
                 status: "ACTIVE",
                 OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
             },

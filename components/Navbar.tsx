@@ -60,10 +60,10 @@ export default function Navbar({
         }
         await signOut({ callbackUrl: "/" })
     }
-    const [hasBusiness, setHasBusiness] = useState(false)
-    // Direct link to the business area (/businesses/<publicBusinessId>); falls back to the
-    // legacy /business redirect while the list is still loading or unavailable
-    const [businessHref, setBusinessHref] = useState("/business")
+    const [hasCompany, setHasCompany] = useState(false)
+    // Direct link to the company area (/companies/<publicCompanyId>); falls back to the
+    // legacy /company redirect while the list is still loading or unavailable
+    const [companyHref, setCompanyHref] = useState("/company")
 
     useEffect(() => {
         function handleClickOutside(e: MouseEvent) {
@@ -88,20 +88,20 @@ export default function Navbar({
     const user = session?.user
     const role = user?.role as Role | undefined
 
-    // The "Business" entry is only for people who hold a business-level role (owner, accountant)
+    // The "Company" entry is only for people who hold a company-level role (owner, accountant)
     useEffect(() => {
         if (role !== "COMPANY") return
         let cancelled = false
-        fetch("/api/me/businesses", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : { businesses: [] }))
+        fetch("/api/me/companies", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : { companies: [] }))
             .then((d) => {
                 if (cancelled) return
-                const list = Array.isArray(d.businesses) ? d.businesses : []
-                setHasBusiness(list.length > 0)
+                const list = Array.isArray(d.companies) ? d.companies : []
+                setHasCompany(list.length > 0)
                 const active = list.find((b: { id: string }) => b.id === d.activeId) ?? list[0]
-                if (active?.publicBusinessId) setBusinessHref(`/businesses/${active.publicBusinessId}`)
+                if (active?.publicCompanyId) setCompanyHref(`/companies/${active.publicCompanyId}`)
             })
-            .catch(() => { if (!cancelled) setHasBusiness(false) })
+            .catch(() => { if (!cancelled) setHasCompany(false) })
         return () => { cancelled = true }
     }, [role])
 
@@ -200,16 +200,16 @@ export default function Navbar({
                                             </Link>
                                         )
                                     })}
-                                    {hasBusiness && (
+                                    {hasCompany && (
                                         <>
                                             <div className="my-1 border-t border-zinc-100" />
                                             <Link
-                                                href={businessHref}
+                                                href={companyHref}
                                                 role="menuitem"
                                                 onClick={() => setWorkspaceOpen(false)}
                                                 className={menuLink}
                                             >
-                                                Business settings
+                                                Company settings
                                             </Link>
                                         </>
                                     )}
@@ -252,9 +252,9 @@ export default function Navbar({
                                     <Link href={dashboardHref} className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
                                         Dashboard
                                     </Link>
-                                    {role === "COMPANY" && hasBusiness && (
-                                        <Link href={businessHref} className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
-                                            Business settings
+                                    {role === "COMPANY" && hasCompany && (
+                                        <Link href={companyHref} className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">
+                                            Company settings
                                         </Link>
                                     )}
                                 </>
@@ -355,9 +355,9 @@ export default function Navbar({
                                                 <Link href="/shop" onClick={() => setMenuOpen(false)} className={menuLink}>
                                                     My shops
                                                 </Link>
-                                                {hasBusiness && (
-                                                    <Link href={businessHref} onClick={() => setMenuOpen(false)} className={menuLink}>
-                                                        Business settings
+                                                {hasCompany && (
+                                                    <Link href={companyHref} onClick={() => setMenuOpen(false)} className={menuLink}>
+                                                        Company settings
                                                     </Link>
                                                 )}
                                             </>

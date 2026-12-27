@@ -37,7 +37,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ public
 
         // Bringing an archived warehouse back uses a place of the plan again
         if (b.archived === false && current.archivedAt) {
-            const blocked = guard.shop.businessId ? await limitBlock(guard.shop.businessId, "warehouses") : null
+            const blocked = guard.shop.companyId ? await limitBlock(guard.shop.companyId, "warehouses") : null
             if (blocked) return bad(blocked, 403, { code: "plan_limit" })
         }
 

@@ -1,5 +1,5 @@
 // lib/access/owners.ts
-// The rule "a business (and a shop) always has an owner". There is no special Owner role: an owner is
+// The rule "a company (and a shop) always has an owner". There is no special Owner role: an owner is
 // anyone whose live roles hold the ownership key of the level (catalogue.ts OWNERSHIP_KEY; a role with
 // "*" holds it). Every action that can take an owner away (remove, suspend, change role, close the
 // account) asks here first. The check itself is pure and unit tested.
@@ -90,24 +90,24 @@ export async function assertPlatformKeepsAnOwner(tx: Tx, userId: string, now: Da
 
 /**
  * Reads the people at that level inside the transaction and applies the rule.
- * - A business needs a person with a business-level role that holds the business ownership key.
+ * - A company needs a person with a company-level role that holds the company ownership key.
  * - A shop needs someone who holds the shop ownership key there: a shop-level role in that shop, or a
- *   business-level role of its business (a business owner owns every shop).
+ *   company-level role of its company (a company owner owns every shop).
  */
 export async function assertKeepsAnOwner(
     tx: Tx,
-    target: { businessId: string } | { shopId: string; businessId: string | null },
+    target: { companyId: string } | { shopId: string; companyId: string | null },
     change: OwnerChange,
     now: Date = new Date()
 ): Promise<OwnerCheck> {
-    const forBusiness = !("shopId" in target)
-    const key = forBusiness ? OWNERSHIP_KEY.BUSINESS : OWNERSHIP_KEY.SHOP
-    const where = forBusiness
-        ? { scope: "BUSINESS" as const, businessId: target.businessId }
+    const forCompany = !("shopId" in target)
+    const key = forCompany ? OWNERSHIP_KEY.COMPANY : OWNERSHIP_KEY.SHOP
+    const where = forCompany
+        ? { scope: "COMPANY" as const, companyId: target.companyId }
         : {
             OR: [
                 { scope: "SHOP" as const, shopId: (target as { shopId: string }).shopId },
-                ...(target.businessId ? [{ scope: "BUSINESS" as const, businessId: target.businessId }] : []),
+                ...(target.companyId ? [{ scope: "COMPANY" as const, companyId: target.companyId }] : []),
             ],
         }
     const rows = await tx.accessAssignment.findMany({
@@ -116,7 +116,7 @@ export async function assertKeepsAnOwner(
             id: true,
             scope: true,
             shopId: true,
-            businessId: true,
+            companyId: true,
             status: true,
             expiresAt: true,
             role: { select: { name: true, permissions: true } },

@@ -1,0 +1,204 @@
+"use client"
+// app/(account)/profile/companies/page.tsx
+// Account · My companies — matches Account-Companies.dc.html.
+// Cards for each company (and shops without a company card), Open actions,
+// create-company footer. TODO: leave/invitations have no account-level API yet.
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { useToast } from "@/components/ui/Toast"
+import AccountPageShell from "@/components/account/AccountPageShell"
+import PageHeader from "@/components/account/PageHeader"
+import { InfoCard, InfoRow } from "@/components/account/InfoCard"
+import Badge from "@/components/account/Badge"
+import { pickClass } from "@/components/account/PickButton"
+import { useAccountLocale } from "@/lib/i18n/use-account-locale"
+
+type Company = { id: string; publicCompanyId: string; name: string; shopCount: number }
+type Shop = {
+    id: string
+    publicShopId: string
+    name: string
+    city: string
+    companyId: string
+    companyName: string
+    roles: string[]
+    status: "ACTIVE" | "PENDING"
+}
+
+function initialsOf(name: string) {
+    const parts = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase().slice(0, 2)
+}
+
+/** Short role key from raw role names, e.g. ["Company owner"] -> "owner". */
+function shortRoleKey(roles: string[]): string {
+    const r = roles[0]?.toLowerCase() ?? ""
+    if (r.includes("owner")) return "owner"
+    if (r.includes("admin")) return "admin"
+    if (r.includes("manager")) return "manager"
+    if (r.includes("account")) return "accountant"
+    return "member"
+}
+
+export default function CompaniesPage() {
+    const toast = useToast()
+    const { t } = useAccountLocale()
+    const [companies, setCompanies] = useState<Company[]>([])
+    const [shops, setShops] = useState<Shop[]>([])
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+        async function load() {
+            try {
+                const [companyRes, shopsRes] = await Promise.all([
+                    fetch("/api/me/companies", { cache: "no-store" }),
+                    fetch("/api/me/shops", { cache: "no-store" }),
+                ])
+                const companyData = await companyRes.json()
+                const shopsData = await shopsRes.json()
+                if (Array.isArray(companyData.companies)) setCompanies(companyData.companies)
+                if (Array.isArray(shopsData.shops)) setShops(shopsData.shops)
+            } catch {
+                toast.error(t("company.loadError"))
+            } finally {
+                setLoading(false)
+            }
+        }
+        load()
+    }, [toast, t])
+
+    // Roles per company, aggregated from the person's shops in it
+    const rolesByCompany = new Map<string, string[]>()
+    for (const s of shops) {
+        const list = rolesByCompany.get(s.companyId) ?? []
+        for (const r of s.roles) if (!list.includes(r)) list.push(r)
+        rolesByCompany.set(s.companyId, list)
+    }
+    const companyIds = new Set(companies.map((b) => b.id))
+    const orphanShops = shops.filter((s) => !companyIds.has(s.companyId))
+
+    function handleLeave() {
+        // TODO: leaving needs the assignment's public id, which /api/me/* does not
+        // expose yet. Wire to DELETE /api/team/members/[publicAssignmentId] once the
+        // account API returns assignment ids.
+        toast.info(t("company.leaveSoon"))
+    }
+
+    if (loading) {
+        return (
+            <div>
+                <div className="h-9 w-64 animate-pulse rounded-lg bg-[#E4DFD2]" />
+                <div className="mt-4 h-40 animate-pulse rounded-3xl bg-[#E8E4D8]" />
+            </div>
+        )
+    }
+
+    const empty = companies.length === 0 && shops.length === 0
+
+    return (
+        <AccountPageShell>
+            <div className="min-w-0">
+                <PageHeader
+                    title={t("company.title")}
+                    subtitle={t("company.subtitle")}
+                />
+
+                {empty ? (
+                    <div className="rounded-3xl border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] p-10 text-center">
+                        <p className="text-[15px] text-[#5B6D6B]">{t("company.empty")}</p>
+                    </div>
+                ) : (
+                    <div className="mb-8 flex flex-col gap-3.5">
+                        {companies.map((b, i) => {
+                            const roles = rolesByCompany.get(b.id) ?? []
+                            return (
+                                <div
+                                    key={b.id}
+                                    className="flex flex-wrap items-center gap-4 rounded-3xl border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] px-5 py-[18px]"
+                                >
+                                    <span
+                                        className={`flex h-[52px] w-[52px] flex-none items-center justify-center rounded-2xl text-[19px] font-account-title font-bold text-white ${
+                                            i === 0 ? "bg-[#0E4F57]" : "bg-[#8A9794]"
+                                        }`}
+                                        aria-hidden="true"
+                                    >
+                                        {initialsOf(b.name)}
+                                    </span>
+                                    <div className="min-w-[200px] flex-1">
+                                        <div className="font-account-title text-[19px] font-bold tracking-[-0.01em] text-[#0A2A30]">{b.name}</div>
+                                        <div className="mt-0.5 text-[13.5px] text-[#5B6D6B]">
+                                            {t(`company.role.${shortRoleKey(roles)}`)} · {t(b.shopCount === 1 ? "company.shopOne" : "company.shopMany", { count: String(b.shopCount) })}
+                                        </div>
+                                    </div>
+                                    <Link href={`/companies/${b.publicCompanyId}`} className={pickClass("sm")}>
+                                        {t("company.open")}
+                                    </Link>
+                                    <button type="button" onClick={handleLeave} className="text-sm font-bold text-[#A3231B] hover:underline">
+                                        {t("company.leave")}
+                                    </button>
+                                </div>
+                            )
+                        })}
+
+                        {orphanShops.map((s) => (
+                            <div
+                                key={s.id}
+                                className="flex flex-wrap items-center gap-4 rounded-3xl border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] px-5 py-[18px]"
+                            >
+                                <span className="flex h-[52px] w-[52px] flex-none items-center justify-center rounded-2xl bg-[#8A9794] font-account-title text-[19px] font-bold text-white" aria-hidden="true">
+                                    {initialsOf(s.name)}
+                                </span>
+                                <div className="min-w-[200px] flex-1">
+                                    <div className="font-account-title text-[19px] font-bold tracking-[-0.01em] text-[#0A2A30]">{s.name}</div>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13.5px] text-[#5B6D6B]">
+                                        <span>{s.city}</span>
+                                        {s.roles.map((r) => (
+                                            <Badge key={r} tone="mute">{t(`company.role.${shortRoleKey([r])}`)}</Badge>
+                                        ))}
+                                        {s.status === "PENDING" && <Badge tone="warn">{t("company.pending")}</Badge>}
+                                    </div>
+                                </div>
+                                {s.status === "ACTIVE" ? (
+                                    <Link href={`/shop/${s.publicShopId}`} className={pickClass("sm")}>
+                                        {t("company.open")}
+                                    </Link>
+                                ) : (
+                                    <Badge tone="warn">{t("company.waiting")}</Badge>
+                                )}
+                                <button type="button" onClick={handleLeave} className="text-sm font-bold text-[#A3231B] hover:underline">
+                                    {t("company.leave")}
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3.5 border-t border-[#DAD4C6] pt-6">
+                    <Link href="/become-shop" className={pickClass("default")}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M15 9h.01M15 13h.01" /></svg>
+                        {t("company.create")}
+                    </Link>
+                    <span className="max-w-[44ch] text-sm leading-[1.5] text-[#5B6D6B]">
+                        {t("company.createHint")}
+                    </span>
+                </div>
+            </div>
+
+            {/* Right rail */}
+            <aside className="flex min-w-0 flex-col gap-5">
+                <InfoCard title={t("company.rolesTitle")}>
+                    <InfoRow label={t("company.role.owner")}>{t("company.roleDesc.owner")}</InfoRow>
+                    <InfoRow label={t("company.role.admin")}>{t("company.roleDesc.admin")}</InfoRow>
+                    <InfoRow label={t("company.role.manager")}>{t("company.roleDesc.manager")}</InfoRow>
+                    <InfoRow label={t("company.role.accountant")}>{t("company.roleDesc.accountant")}</InfoRow>
+                </InfoCard>
+
+                <InfoCard title={t("company.leaveTitle")}>
+                    <p className="text-sm leading-[1.6] text-[#2E4A4D]">
+                        {t("company.leaveBody")}
+                    </p>
+                </InfoCard>
+            </aside>
+        </AccountPageShell>
+    )
+}

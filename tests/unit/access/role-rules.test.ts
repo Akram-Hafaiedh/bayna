@@ -19,11 +19,11 @@ test("a role needs a name, a description is optional, keys are checked and sorte
     assert.equal(parseRoleInput(null, "SHOP").ok, false)
 })
 
-test("unknown keys are refused; business keys are only for business roles", () => {
+test("unknown keys are refused; company keys are only for company roles", () => {
     assert.equal(parseRoleInput({ ...good, permissions: ["nope.nope.nope"] }, "SHOP").ok, false)
-    assert.equal(parseRoleInput({ ...good, permissions: ["business.team.invite"] }, "SHOP").ok, false)
-    assert.equal(parseRoleInput({ ...good, permissions: ["business.team.invite"] }, "BUSINESS").ok, true)
-    assert.equal(parseRoleInput({ ...good, permissions: ["user.account.view"] }, "BUSINESS").ok, false)
+    assert.equal(parseRoleInput({ ...good, permissions: ["company.team.invite"] }, "SHOP").ok, false)
+    assert.equal(parseRoleInput({ ...good, permissions: ["company.team.invite"] }, "COMPANY").ok, true)
+    assert.equal(parseRoleInput({ ...good, permissions: ["user.account.view"] }, "COMPANY").ok, false)
     assert.equal(parseRoleInput({ ...good, permissions: [] }, "SHOP").ok, false)
     assert.equal(parseRoleInput({ ...good, permissions: "all" }, "SHOP").ok, false)
 })

@@ -14,13 +14,13 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ publi
         const invite = !isPublicId(publicInviteId) ? null : await prisma.accessInvite.findUnique({
             where: { publicInviteId: publicInviteId },
             select: {
-                id: true, scope: true, shopId: true, businessId: true, status: true, email: true,
+                id: true, scope: true, shopId: true, companyId: true, status: true, email: true,
                 role: { select: { name: true, permissions: true } },
             },
         })
         if (!invite || invite.scope === "PLATFORM") return NextResponse.json({ error: "Invitation not found" }, { status: 404 })
 
-        const guard = await guardTeam(invite.scope, "invite", req, { shopId: invite.shopId, businessId: invite.businessId })
+        const guard = await guardTeam(invite.scope, "invite", req, { shopId: invite.shopId, companyId: invite.companyId })
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
         if (invite.status !== "PENDING") {
@@ -30,7 +30,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ publi
             return NextResponse.json({ error: "You cannot cancel an invitation for a role with more access than your own." }, { status: 403 })
         }
 
-        const label = await targetLabel(prisma, invite.scope, (invite.shopId ?? invite.businessId)!)
+        const label = await targetLabel(prisma, invite.scope, (invite.shopId ?? invite.companyId)!)
         await withAudit(guard.actor, async (tx) => {
             await tx.accessInvite.update({ where: { id: invite.id }, data: { status: "REVOKED", revokedAt: new Date() } })
             await logActivity(tx, guard.actor, {

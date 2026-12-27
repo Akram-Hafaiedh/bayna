@@ -10,7 +10,7 @@ import { STORE_SURFACE, StoreShell } from "@/components/storefront/StoreFrame"
 import { STORE_WIDTH } from "@/components/storefront/width"
 import { auth } from "@/auth"
 import { loadMyShops } from "@/lib/access/shops"
-import { loadMyBusinesses } from "@/lib/access/my-businesses"
+import { loadMyCompanies } from "@/lib/access/my-companies"
 import { pickActiveShop } from "@/lib/access/active-shop"
 import { readActiveShopHint } from "@/lib/access/active-cookie"
 import { getAuthLocale } from "@/lib/i18n/server-locale"
@@ -19,15 +19,15 @@ import { getAuthLocale } from "@/lib/i18n/server-locale"
 async function dashboardHref(userId: string | undefined): Promise<string | null> {
     if (!userId) return null
     try {
-        const [shops, mine] = await Promise.all([loadMyShops(userId), loadMyBusinesses(userId)])
+        const [shops, mine] = await Promise.all([loadMyShops(userId), loadMyCompanies(userId)])
         const activeShopId = pickActiveShop(
             shops.filter((s) => s.status === "ACTIVE").map((s) => s.id),
             await readActiveShopHint()
         )
         const activeShop = activeShopId ? shops.find((s) => s.id === activeShopId) : null
         if (activeShop) return `/shop/${activeShop.publicShopId}`
-        const activeBusiness = mine?.businesses.find((b) => b.id === mine.activeId)
-        if (activeBusiness) return `/businesses/${activeBusiness.publicBusinessId}`
+        const activeCompany = mine?.companies.find((b) => b.id === mine.activeId)
+        if (activeCompany) return `/companies/${activeCompany.publicCompanyId}`
         return null
     } catch {
         return null

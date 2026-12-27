@@ -1,5 +1,5 @@
 // lib/shops/shop-list.ts
-// Search and status filter of the shops list in the Business area. Pure (unit tested).
+// Search and status filter of the shops list in the Company area. Pure (unit tested).
 import type { ShopStatusValue } from "./shop-status"
 
 export type ShopRow = {

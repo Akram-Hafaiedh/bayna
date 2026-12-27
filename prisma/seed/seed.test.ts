@@ -3,7 +3,7 @@
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { templatesFor } from "@/lib/access/role-templates"
-import { COMPANIES } from "./seeders/businesses"
+import { COMPANIES } from "./seeders/companies"
 import { ROOTS } from "./seeders/catalogue"
 import { SHOPS } from "./seeders/shops"
 import { INVITES, PEOPLE, SHOP_NAMES, COMPANY_NAMES, type Place } from "./seeders/users"
@@ -42,7 +42,7 @@ test("test users: places and roles exist", () => {
     const companies = new Set(COMPANIES.map((c) => c.name))
     for (const n of Object.values(COMPANY_NAMES)) assert.ok(companies.has(n), `no seeded company named ${n}`)
 
-    const roleNames = (scope: "PLATFORM" | "BUSINESS" | "SHOP") => new Set(templatesFor(scope).map((t) => t.name))
+    const roleNames = (scope: "PLATFORM" | "COMPANY" | "SHOP") => new Set(templatesFor(scope).map((t) => t.name))
     const check = (place: Place, role: string, who: string) =>
         assert.ok(roleNames(place.level).has(role), `${who}: no default ${place.level} role named "${role}"`)
     for (const p of PEOPLE) {

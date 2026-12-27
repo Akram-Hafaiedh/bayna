@@ -70,7 +70,7 @@ test("an active subscription applies, until its paid period ends", () => {
     assert.deepEqual(planInForce(sub({ currentPeriodEnd: day(-1) }), NOW), { key: "FREE", reason: "period_ended" })
 })
 
-test("a trial applies until it ends, then the business drops to FREE", () => {
+test("a trial applies until it ends, then the company drops to FREE", () => {
     assert.deepEqual(planInForce(sub({ status: "TRIALING", trialEndsAt: day(3) }), NOW), { key: "PRO", reason: "trial" })
     assert.deepEqual(planInForce(sub({ status: "TRIALING", trialEndsAt: day(-1) }), NOW), { key: "FREE", reason: "trial_ended" })
 })
@@ -137,11 +137,11 @@ test("every row of the comparison is a known limit or feature, once, and every k
     for (const k of FEATURE_KEYS) assert.ok(seen.includes(`feature:${k}`), k)
 })
 
-test("every default plan says something about every limit, and Business can do everything Pro can", () => {
+test("every default plan says something about every limit, and Company can do everything Pro can", () => {
     for (const p of DEFAULT_PLANS) for (const k of LIMIT_KEYS) assert.ok(k in p.limits, `${p.key} ${k}`)
     const pro = DEFAULT_PLANS[1]
-    const business = DEFAULT_PLANS[2]
-    for (const k of FEATURE_KEYS) if (pro.features[k]) assert.ok(business.features[k], k)
+    const company = DEFAULT_PLANS[2]
+    for (const k of FEATURE_KEYS) if (pro.features[k]) assert.ok(company.features[k], k)
 })
 
 test("things that are not built yet are marked Soon, things that work are not", () => {
@@ -178,9 +178,9 @@ test("a plan card lists the main limits, the first features and how many more", 
     const pro = planHighlights(DEFAULT_PLANS[1]).map((l) => l.text)
     assert.deepEqual(pro.slice(0, 3), ["Up to 3 shops", "Up to 500 products", "Up to 3 team members"])
     assert.equal(pro.length, 6) // three limits, three features, nothing left over
-    const business = planHighlights(DEFAULT_PLANS[2]).map((l) => l.text)
-    assert.equal(business[2], "Up to 10 team members")
-    assert.equal(business.at(-1), "and 4 more")
+    const company = planHighlights(DEFAULT_PLANS[2]).map((l) => l.text)
+    assert.equal(company[2], "Up to 10 team members")
+    assert.equal(company.at(-1), "and 4 more")
 })
 
 test("prices, limits and plan names are said in French and Arabic too", () => {

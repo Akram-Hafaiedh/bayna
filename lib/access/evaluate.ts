@@ -7,17 +7,17 @@
 //     per-person grants or denies: to change what someone can do, change or swap their role
 //   - only ACTIVE, unexpired assignments count (expiresAt makes access time-boxed)
 //   - every role works the same way: nothing here looks at a role's name, only at its permissions
-//   - a check that names a shop looks at that shop's own assignments and at the business-level
-//     assignments of the business the shop belongs to (a business owner is an owner in every shop of
-//     the business). A check that names only a business looks at that business's assignments. One that
-//     names neither looks only at platform assignments. Nothing ever reaches another shop or business
+//   - a check that names a shop looks at that shop's own assignments and at the company-level
+//     assignments of the company the shop belongs to (a company owner is an owner in every shop of
+//     the company). A check that names only a company looks at that company's assignments. One that
+//     names neither looks only at platform assignments. Nothing ever reaches another shop or company
 //   - nobody can hand out a key they do not hold themselves (ungrantable)
 
 export type AssignmentInput = {
-    scope: "PLATFORM" | "BUSINESS" | "SHOP"
+    scope: "PLATFORM" | "COMPANY" | "SHOP"
     shopId: string | null
-    /** The business, for BUSINESS scope. Optional so shop and platform rows need not carry it. */
-    businessId?: string | null
+    /** The company, for COMPANY scope. Optional so shop and platform rows need not carry it. */
+    companyId?: string | null
     status: "INVITED" | "ACTIVE" | "SUSPENDED"
     expiresAt: Date | null
     role: { name: string; permissions: string[] }
@@ -26,8 +26,8 @@ export type AssignmentInput = {
 export type CheckContext = {
     /** The shop the action targets. Leave out for platform-level actions. */
     shopId?: string | null
-    /** The business that shop belongs to (or the business itself for business-level actions). */
-    businessId?: string | null
+    /** The company that shop belongs to (or the company itself for company-level actions). */
+    companyId?: string | null
 }
 
 export type Effective = {
@@ -43,10 +43,10 @@ export function isLive(a: AssignmentInput, now: Date): boolean {
 export function applies(a: AssignmentInput, ctx: CheckContext): boolean {
     if (ctx.shopId) {
         if (a.scope === "SHOP" && a.shopId === ctx.shopId) return true
-        // inherited from the business, only when the context says which business the shop is in
-        return a.scope === "BUSINESS" && !!ctx.businessId && a.businessId === ctx.businessId
+        // inherited from the company, only when the context says which company the shop is in
+        return a.scope === "COMPANY" && !!ctx.companyId && a.companyId === ctx.companyId
     }
-    if (ctx.businessId) return a.scope === "BUSINESS" && a.businessId === ctx.businessId
+    if (ctx.companyId) return a.scope === "COMPANY" && a.companyId === ctx.companyId
     return a.scope === "PLATFORM"
 }
 

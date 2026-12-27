@@ -6,7 +6,7 @@ import { NO_FILTERS, accessLabel, filterRoles, isFiltered, roleModules, type Rol
 import { NO_MEMBER_FILTERS, filterMembers, initials } from "@/lib/access/team-filter"
 
 const shop = { scope: "SHOP" as const, id: "s1", name: "Tunis shop" }
-const biz = { scope: "BUSINESS" as const, id: "b1", name: "Carthage Group" }
+const company = { scope: "COMPANY" as const, id: "b1", name: "Carthage Group" }
 const role = (over: Partial<RoleListItem>): RoleListItem => ({
     id: "r", name: "Role", description: null, permissions: [], members: 0, invites: 0, editable: true, owner: shop, ...over,
 })
@@ -14,7 +14,7 @@ const ROLES: RoleListItem[] = [
     role({ id: "1", name: "Manager", description: "Runs the shop", permissions: ["product.catalogue.view", "order.request.view_all"], members: 2 }),
     role({ id: "2", name: "Owner", permissions: ["*"], members: 1 }),
     role({ id: "3", name: "Viewer", permissions: ["product.catalogue.view"], invites: 1 }),
-    role({ id: "4", name: "Accountant", permissions: ["billing.invoice.view"], owner: biz }),
+    role({ id: "4", name: "Accountant", permissions: ["billing.invoice.view"], owner: company }),
     role({ id: "5", name: "Spare", permissions: ["order.request.view_all", "order.request.update_status", "inventory.stock.view"] }),
 ]
 const ids = (r: RoleListItem[]) => r.map((x) => x.id)

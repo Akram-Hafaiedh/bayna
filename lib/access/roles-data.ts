@@ -1,5 +1,5 @@
 // lib/access/roles-data.ts
-// Reads for the roles screens: the roles of one owner (a business or a shop) with how many people
+// Reads for the roles screens: the roles of one owner (a company or a shop) with how many people
 // and waiting invitations use each, and which ones this person may change. Server only.
 import { prisma } from "@/lib/prisma"
 import { missingKeys } from "./team-rules"
@@ -16,12 +16,12 @@ export type RoleRow = {
 }
 
 /** The owner is named by its public id (what the screens know it by) */
-export type RolesOwner = { scope: "BUSINESS"; publicBusinessId: string } | { scope: "SHOP"; publicShopId: string }
+export type RolesOwner = { scope: "COMPANY"; publicCompanyId: string } | { scope: "SHOP"; publicShopId: string }
 
 export async function loadRoleRows(owner: RolesOwner, can: (key: string) => boolean, canManage: boolean): Promise<RoleRow[]> {
     const where =
-        owner.scope === "BUSINESS"
-            ? { scope: "BUSINESS" as const, business: { publicBusinessId: owner.publicBusinessId } }
+        owner.scope === "COMPANY"
+            ? { scope: "COMPANY" as const, company: { publicCompanyId: owner.publicCompanyId } }
             : { scope: "SHOP" as const, shop: { publicShopId: owner.publicShopId } }
     const roles = await prisma.accessRole.findMany({
         where,

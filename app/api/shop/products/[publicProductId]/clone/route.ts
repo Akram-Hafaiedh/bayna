@@ -24,8 +24,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicP
         if (!guard.ok) return bad(guard.error, guard.status)
         const shopId = guard.shop.id
 
-        if (guard.shop.businessId) {
-            const blocked = await limitBlock(guard.shop.businessId, "products")
+        if (guard.shop.companyId) {
+            const blocked = await limitBlock(guard.shop.companyId, "products")
             if (blocked) return bad(blocked, 403)
         }
 

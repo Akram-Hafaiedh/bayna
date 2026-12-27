@@ -39,18 +39,18 @@ export async function POST(
         // in: someone who already runs another shop keeps the company account type.
         await withAudit(guard.actor, async (tx) => {
             await tx.shop.delete({ where: { id } })
-            // A business created only for this application goes with it
-            if (shop.businessId) {
-                await tx.business.deleteMany({
-                    where: { id: shop.businessId, shops: { none: {} }, accessAssignments: { none: {} } },
+            // A company created only for this application goes with it
+            if (shop.companyId) {
+                await tx.company.deleteMany({
+                    where: { id: shop.companyId, shops: { none: {} }, accessAssignments: { none: {} } },
                 })
             }
-            // Still a company account if they work in another shop or belong to a business
+            // Still a company account if they work in another shop or belong to a company
             const otherShops = await tx.accessAssignment.count({
                 where: {
                     userId: shop.applicantId,
                     status: "ACTIVE",
-                    OR: [{ scope: "SHOP", shopId: { not: id } }, { scope: "BUSINESS" }],
+                    OR: [{ scope: "SHOP", shopId: { not: id } }, { scope: "COMPANY" }],
                 },
             })
             if (otherShops === 0) {

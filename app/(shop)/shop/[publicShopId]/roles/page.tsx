@@ -41,7 +41,7 @@ async function RolesContent({ params }: { params: Promise<{ publicShopId: string
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Roles</h1>
                 <p className="mt-1 text-sm text-zinc-500">
                     What each role in {ctx.shop.name} can do. Roles are given from the{" "}
-                    <Link href={`${ctx.shop.base}/team`} className="underline underline-offset-2 hover:text-zinc-900">Team page</Link>. Roles of the business can be given here too, but only the business changes them.
+                    <Link href={`${ctx.shop.base}/team`} className="underline underline-offset-2 hover:text-zinc-900">Team page</Link>. Roles of the company can be given here too, but only the company changes them.
                 </p>
             </div>
             <RolesList

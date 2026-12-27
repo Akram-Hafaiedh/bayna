@@ -13,7 +13,7 @@ import ShopOrderStatusPill from "@/components/orders/ShopOrderStatusPill"
 import { timeAgo } from "@/lib/shared/time-ago"
 import { NavIcon } from "@/components/shell/NavIcon"
 import type { IconName } from "@/lib/backoffice/sidebar-nav"
-import { planForBusiness } from "@/lib/plans/plan-limits"
+import { planForCompany } from "@/lib/plans/plan-limits"
 import { limitOf } from "@/lib/plans/plans"
 import { effectiveLimit } from "@/lib/billing/addons"
 import type { Prisma } from "@/app/generated/prisma/client"
@@ -106,7 +106,7 @@ async function ShopToday({ params }: { params: Params }) {
 
     const [
         pending, pendingCount, readyCount, productCount, liveProducts, lowStock, needsReview,
-        recent, weekOrders, lastWeekOrders, weekSalesAgg, lastWeekSalesAgg, business, profile,
+        recent, weekOrders, lastWeekOrders, weekSalesAgg, lastWeekSalesAgg, company, profile,
     ] = await Promise.all([
         canSeeOrders
             ? prisma.orderShop.findFirst({
@@ -152,7 +152,7 @@ async function ShopToday({ params }: { params: Params }) {
         canSeeOrders
             ? prisma.orderShop.aggregate({ _sum: { totalTtc: true }, where: { ...soldWhere, createdAt: { gte: lastWeekStart, lt: weekStart } } })
             : Promise.resolve({ _sum: { totalTtc: null } }),
-        prisma.business.findUnique({ where: { id: shop.businessId }, select: { name: true, publicBusinessId: true } }),
+        prisma.company.findUnique({ where: { id: shop.companyId }, select: { name: true, publicCompanyId: true } }),
         prisma.shop.findUnique({
             where: { id: shop.id },
             select: { description: true, phone: true, address: true, offersDelivery: true },
@@ -194,13 +194,13 @@ async function ShopToday({ params }: { params: Params }) {
               .slice(0, 4)
         : []
 
-    // Plan card: which plan the business is on and how many of its shops are in use.
-    const planInfo = business
+    // Plan card: which plan the company is on and how many of its shops are in use.
+    const planInfo = company
         ? await (async () => {
-              const bp = await planForBusiness(shop.businessId)
+              const bp = await planForCompany(shop.companyId)
               const [used, limit] = await Promise.all([
-                  prisma.shop.count({ where: { businessId: shop.businessId, deletedAt: null, status: { not: "CLOSED" } } }),
-                  effectiveLimit(shop.businessId, bp.plan.key, limitOf(bp.plan.limits, "shops"), "shops"),
+                  prisma.shop.count({ where: { companyId: shop.companyId, deletedAt: null, status: { not: "CLOSED" } } }),
+                  effectiveLimit(shop.companyId, bp.plan.key, limitOf(bp.plan.limits, "shops"), "shops"),
               ])
               return { name: bp.plan.name, used, limit }
           })()
@@ -538,14 +538,14 @@ async function ShopToday({ params }: { params: Params }) {
                     )}
 
                     {/* Plan */}
-                    {business && planInfo && (
+                    {company && planInfo && (
                         <section
                             className="flex flex-col gap-3.5 rounded-[14px] p-5 text-[#CFC8B8]"
                             style={{ background: INK }}
                             aria-label="Plan"
                         >
                             <div className="flex items-center justify-between gap-3">
-                                <h2 className="text-[17px] font-semibold text-white">{business.name}</h2>
+                                <h2 className="text-[17px] font-semibold text-white">{company.name}</h2>
                                 <span className="inline-flex h-6 items-center rounded-full bg-[#124047] px-2.5 text-xs font-semibold text-white">
                                     {planInfo.name} plan
                                 </span>
@@ -557,7 +557,7 @@ async function ShopToday({ params }: { params: Params }) {
                                 Invoices, clients and team seats are managed at company level.
                             </p>
                             <Link
-                                href={`/businesses/${business.publicBusinessId}`}
+                                href={`/companies/${company.publicCompanyId}`}
                                 className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-[10px] border border-[#2A5A61] bg-transparent px-[18px] text-sm font-semibold text-white transition hover:bg-[#12333a]"
                             >
                                 Open company

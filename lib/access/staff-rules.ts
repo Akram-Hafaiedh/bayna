@@ -2,8 +2,8 @@
 // The rules of the Staff page (the people who work for Bayna itself: Super admin, Admin, Support agent ...).
 // Pure, so every refusal is unit tested. They sit on top of the team rules (team-rules.ts): nobody gives
 // or changes access they do not hold themselves, and nobody changes their own access. On top of that:
-//   - a role given here must be a platform role (never a shop or business role);
-//   - an account that works in a shop or a business cannot also be staff (it would need two dashboards,
+//   - a role given here must be a platform role (never a shop or company role);
+//   - an account that works in a shop or a company cannot also be staff (it would need two dashboards,
 //     and the sign-in routes by one account type), so staff get their own account;
 //   - the platform always keeps one live owner (the person who can hand out access).
 import { fail, ok, type Parsed } from "@/lib/shared/parse"
@@ -26,16 +26,16 @@ export function parseStaffInvite(body: unknown): Parsed<StaffInvite> {
     return ok({ email: email.value, roleId: b.roleId })
 }
 
-/** A platform role has no business and no shop. */
-export const isPlatformRole = (role: { businessId: string | null; shopId: string | null }) =>
-    role.businessId === null && role.shopId === null
+/** A platform role has no company and no shop. */
+export const isPlatformRole = (role: { companyId: string | null; shopId: string | null }) =>
+    role.companyId === null && role.shopId === null
 
 export const STAFF_ACCOUNT_ERROR =
-    "This account works in a shop or a business, so it cannot also be platform staff. Use a separate account for staff work."
+    "This account works in a shop or a company, so it cannot also be platform staff. Use a separate account for staff work."
 
-/** May this account become staff? Not when it runs or works in a shop or business. */
-export function checkStaffAccount(input: { worksInShopOrBusiness: boolean; ownsAShop: boolean }): { ok: true } | { ok: false; error: string } {
-    return input.worksInShopOrBusiness || input.ownsAShop ? { ok: false, error: STAFF_ACCOUNT_ERROR } : { ok: true }
+/** May this account become staff? Not when it runs or works in a shop or company. */
+export function checkStaffAccount(input: { worksInShopOrCompany: boolean; ownsAShop: boolean }): { ok: true } | { ok: false; error: string } {
+    return input.worksInShopOrCompany || input.ownsAShop ? { ok: false, error: STAFF_ACCOUNT_ERROR } : { ok: true }
 }
 
 /** The permission that opens each action on the Staff page. */

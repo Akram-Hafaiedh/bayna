@@ -7,7 +7,7 @@ import { AuthTitle, StepDots } from "@/components/auth/ui"
 import { pickClass } from "@/components/account/PickButton"
 import { useAuthLocale } from "@/lib/i18n/use-auth-locale"
 
-type Choice = "buying" | "business" | "invited"
+type Choice = "buying" | "company" | "invited"
 
 const ICONS: Record<Choice, React.ReactNode> = {
     buying: (
@@ -16,7 +16,7 @@ const ICONS: Record<Choice, React.ReactNode> = {
             <path d="M9 10V6a3 3 0 0 1 6 0v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
     ),
-    business: (
+    company: (
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4 9.5 12 4l8 5.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1V9.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
@@ -36,7 +36,7 @@ export default function OnboardingTypePage() {
 
     const CHOICES: { id: Choice; titleKey: string; bodyKey: string }[] = [
         { id: "buying", titleKey: "onboarding.buyTitle", bodyKey: "onboarding.buyBody" },
-        { id: "business", titleKey: "onboarding.bizTitle", bodyKey: "onboarding.bizBody" },
+        { id: "company", titleKey: "onboarding.companyTitle", bodyKey: "onboarding.companyBody" },
         { id: "invited", titleKey: "onboarding.invTitle", bodyKey: "onboarding.invBody" },
     ]
 
@@ -47,8 +47,8 @@ export default function OnboardingTypePage() {
         try {
             sessionStorage.setItem("bayna:onboarding-intent", choice)
         } catch {}
-        if (choice === "business") router.push("/onboarding/business")
-        else if (choice === "invited") router.push("/profile/businesses")
+        if (choice === "company") router.push("/onboarding/company")
+        else if (choice === "invited") router.push("/profile/companies")
         else router.push("/dashboard")
     }
 

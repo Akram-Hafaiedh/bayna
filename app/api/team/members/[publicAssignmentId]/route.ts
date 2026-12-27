@@ -1,9 +1,9 @@
 // app/api/team/members/[publicAssignmentId]/route.ts
-// The people in a shop or business. [publicAssignmentId] is the public assignment id.
+// The people in a shop or company. [publicAssignmentId] is the public assignment id.
 //   PATCH { action: "set_role", roleId } | { action: "suspend" } | { action: "reinstate" }
 //   DELETE   remove the person
 // Rules, in order: you need the permission for that action at that level; you cannot change yourself
-// (except leave); you cannot touch or create someone with more access than you hold; and a business
+// (except leave); you cannot touch or create someone with more access than you hold; and a company
 // or shop can never be left without an owner. Every change is audited, written to the activity feed
 // in plain words, and the member is notified.
 import { NextResponse } from "next/server"
@@ -20,7 +20,7 @@ async function run(req: Request, publicAssignmentId: string, action: MemberActio
     const member = !isPublicId(publicAssignmentId) ? null : await prisma.accessAssignment.findUnique({
         where: { publicAssignmentId },
         select: {
-            id: true, userId: true, scope: true, shopId: true, businessId: true, status: true,
+            id: true, userId: true, scope: true, shopId: true, companyId: true, status: true,
             role: { select: { id: true, name: true, permissions: true } },
             user: { select: { name: true, email: true } },
         },
@@ -28,24 +28,24 @@ async function run(req: Request, publicAssignmentId: string, action: MemberActio
     if (!member || member.scope === "PLATFORM") return NextResponse.json({ error: "Person not found" }, { status: 404 })
     const scope = member.scope
 
-    const guard = await guardTeam(scope, action.type, req, { shopId: member.shopId, businessId: member.businessId })
+    const guard = await guardTeam(scope, action.type, req, { shopId: member.shopId, companyId: member.companyId })
     if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
     const roleRow =
         action.type === "set_role"
             ? !isPublicId(action.roleId) ? null : await prisma.accessRole.findUnique({
                 where: { publicRoleId: action.roleId },
-                select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
+                select: { id: true, name: true, permissions: true, companyId: true, shopId: true },
             })
             : null
-    // The new role must belong to this business, or to this shop (or its business, for a shop)
+    // The new role must belong to this company, or to this shop (or its company, for a shop)
     const newRole =
         roleRow &&
             roleUsableAt(
                 roleRow,
                 scope === "SHOP"
-                    ? { scope, shopId: member.shopId!, businessId: guard.businessId }
-                    : { scope, businessId: member.businessId! }
+                    ? { scope, shopId: member.shopId!, companyId: guard.companyId }
+                    : { scope, companyId: member.companyId! }
             )
             ? roleRow
             : null
@@ -68,13 +68,13 @@ async function run(req: Request, publicAssignmentId: string, action: MemberActio
         return NextResponse.json({ error: "That person is already suspended" }, { status: 400 })
     }
 
-    const levelId = (scope === "SHOP" ? member.shopId : member.businessId)!
+    const levelId = (scope === "SHOP" ? member.shopId : member.companyId)!
     const label = await targetLabel(prisma, scope, levelId)
     const who = member.user.name || member.user.email
     const ownerTarget =
         scope === "SHOP"
-            ? ({ scope, shopId: member.shopId!, businessId: guard.businessId } as const)
-            : ({ scope, businessId: member.businessId! } as const)
+            ? ({ scope, shopId: member.shopId!, companyId: guard.companyId } as const)
+            : ({ scope, companyId: member.companyId! } as const)
 
     await withAudit(guard.actor, async (tx) => {
         // The owner rule runs inside the transaction, on fresh data

@@ -67,7 +67,7 @@ test("the team can always move a message somewhere, never to where it already is
 test("the reply link names the topic", () => {
     const href = replyHref({ email: "a@b.tn", topic: "SHOP" })
     assert.ok(href.startsWith("mailto:a@b.tn?subject="))
-    assert.ok(decodeURIComponent(href).includes("My shop or business"))
+    assert.ok(decodeURIComponent(href).includes("My shop or company"))
 })
 
 test("the inbox opens on New, and reads the filter and page from the address", () => {

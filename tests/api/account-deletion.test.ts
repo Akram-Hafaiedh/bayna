@@ -73,7 +73,7 @@ describe("asking to delete the account", () => {
         expect((await call(deleteAccount, { body: { password: PASSWORD } })).status).toBe(400)
     })
 
-    test("the only owner of a shop or business must hand over first", async () => {
+    test("the only owner of a shop or company must hand over first", async () => {
         await signInAs("carthage@demo.bayna.test")
         const res = await call(deleteAccount, { body: { password: "demo1234" } })
         expect(res.status).toBe(400)
@@ -83,9 +83,9 @@ describe("asking to delete the account", () => {
 
     test("a shop application that is waiting must be withdrawn first", async () => {
         const u = await createPerson("applicant")
-        const business = await prisma.business.findFirstOrThrow({ select: { id: true } })
+        const company = await prisma.company.findFirstOrThrow({ select: { id: true } })
         await prisma.shop.create({
-            data: { applicantId: u.id, name: "Waiting Shop", businessId: business.id, status: "PENDING" } as never,
+            data: { applicantId: u.id, name: "Waiting Shop", companyId: company.id, status: "PENDING" } as never,
         }).catch(() => null)
         const waiting = await prisma.shop.count({ where: { applicantId: u.id, status: "PENDING" } })
         if (waiting === 0) return // the shop model needs more fields than this test sets; the rule is covered by the unit test

@@ -12,7 +12,7 @@ import { holdsKey, isKnownKey } from "./catalogue"
 import { missingKeys } from "./team-rules"
 
 export type RoleInput = { name: string; description: string | null; permissions: string[] }
-export type RoleLevel = "BUSINESS" | "SHOP"
+export type RoleLevel = "COMPANY" | "SHOP"
 
 /** Body of POST /api/roles and PATCH /api/roles/[id]. */
 export function parseRoleInput(body: unknown, level: RoleLevel): Parsed<RoleInput> {

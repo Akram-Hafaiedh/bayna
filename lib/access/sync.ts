@@ -2,17 +2,17 @@
 // Sets up roles and owners for the data that exists. Safe to run repeatedly. Used by
 // `npm run access:sync` (scripts/sync-access.ts) and by the `access` seeder (prisma/seed).
 //
-// Roles are ordinary rows owned by the platform, a business or a shop (see role-seed.ts). This only
+// Roles are ordinary rows owned by the platform, a company or a shop (see role-seed.ts). This only
 // fills in what is missing, it never rewrites a role someone has edited.
 //   1. Platform roles (Super admin, Admin, Support agent ...) are created if there are none.
 //   2. Every user with User.role = ADMIN and no platform assignment gets the platform "everything" role.
-//   3. Every business and every shop that has no roles gets its default roles.
-//   4. Every approved shop whose business has nobody gives its applicant the owner role of the business.
+//   3. Every company and every shop that has no roles gets its default roles.
+//   4. Every approved shop whose company has nobody gives its applicant the owner role of the company.
 //   5. Warns about stored roles that hold keys no longer in the catalogue.
 // Changes are written as the "Access sync" actor, so they show up in ActivityLog with source SEED.
 import type { PrismaClient } from "../../app/generated/prisma/client"
 import { validateTemplates } from "./role-templates"
-import { findOwnerRole, seedBusinessRoles, seedPlatformRoles, seedShopRoles } from "./role-seed"
+import { findOwnerRole, seedCompanyRoles, seedPlatformRoles, seedShopRoles } from "./role-seed"
 import { isKnownKey } from "./catalogue"
 import { serializeActor, systemActor } from "../audit/actor"
 
@@ -53,12 +53,12 @@ export async function syncAccess(prisma: PrismaClient, opts: { dry?: boolean } =
                 }
             }
 
-            // 3. Default roles for every business and shop that has none
-            const businesses = await tx.business.findMany({ select: { id: true, name: true } })
-            for (const b of businesses) {
-                if ((await tx.accessRole.count({ where: { scope: "BUSINESS", businessId: b.id } })) === 0) {
-                    log.push(`default roles for the business "${b.name}"`)
-                    if (!dry) await seedBusinessRoles(tx, b.id)
+            // 3. Default roles for every company and shop that has none
+            const companies = await tx.company.findMany({ select: { id: true, name: true } })
+            for (const b of companies) {
+                if ((await tx.accessRole.count({ where: { scope: "COMPANY", companyId: b.id } })) === 0) {
+                    log.push(`default roles for the company "${b.name}"`)
+                    if (!dry) await seedCompanyRoles(tx, b.id)
                 }
             }
             const shops = await tx.shop.findMany({ select: { id: true, name: true } })
@@ -69,24 +69,24 @@ export async function syncAccess(prisma: PrismaClient, opts: { dry?: boolean } =
                 }
             }
 
-            // 4. Approved shops: the business gets its owner (the applicant)
+            // 4. Approved shops: the company gets its owner (the applicant)
             const needOwner = await tx.shop.findMany({
-                where: { status: "ACTIVE", deletedAt: null, business: { accessAssignments: { none: {} } } },
-                select: { applicantId: true, name: true, businessId: true },
+                where: { status: "ACTIVE", deletedAt: null, company: { accessAssignments: { none: {} } } },
+                select: { applicantId: true, name: true, companyId: true },
             })
             const done = new Set<string>()
             for (const shop of needOwner) {
-                if (done.has(shop.businessId)) continue
-                done.add(shop.businessId)
-                const role = await findOwnerRole(tx, { businessId: shop.businessId })
+                if (done.has(shop.companyId)) continue
+                done.add(shop.companyId)
+                const role = await findOwnerRole(tx, { companyId: shop.companyId })
                 if (!role) {
-                    log.push(`WARNING no role can own the business of the shop "${shop.name}"`)
+                    log.push(`WARNING no role can own the company of the shop "${shop.name}"`)
                     continue
                 }
-                log.push(`make the applicant of the shop "${shop.name}" the owner of its business (${role.name})`)
+                log.push(`make the applicant of the shop "${shop.name}" the owner of its company (${role.name})`)
                 if (!dry) {
                     await tx.accessAssignment.create({
-                        data: { userId: shop.applicantId, roleId: role.id, scope: "BUSINESS", businessId: shop.businessId, status: "ACTIVE" },
+                        data: { userId: shop.applicantId, roleId: role.id, scope: "COMPANY", companyId: shop.companyId, status: "ACTIVE" },
                     })
                 }
             }

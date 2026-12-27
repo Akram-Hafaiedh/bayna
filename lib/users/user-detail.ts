@@ -9,17 +9,17 @@ export type SessionLike = { revokedAt: Date | null }
 export const sessionState = (s: SessionLike): "open" | "ended" => (s.revokedAt ? "ended" : "open")
 
 export type AssignmentLike = {
-    scope: "PLATFORM" | "BUSINESS" | "SHOP"
+    scope: "PLATFORM" | "COMPANY" | "SHOP"
     status: string
     expiresAt: Date | null
     shop: { name: string } | null
-    business: { name: string } | null
+    company: { name: string } | null
 }
 
-/** Where a role applies: the shop, the business, or the platform. */
-export function assignmentPlace(a: Pick<AssignmentLike, "scope" | "shop" | "business">): string {
+/** Where a role applies: the shop, the company, or the platform. */
+export function assignmentPlace(a: Pick<AssignmentLike, "scope" | "shop" | "company">): string {
     if (a.scope === "PLATFORM") return "Bayna platform"
-    if (a.scope === "BUSINESS") return a.business?.name ?? "A business"
+    if (a.scope === "COMPANY") return a.company?.name ?? "A company"
     return a.shop?.name ?? "A shop"
 }
 

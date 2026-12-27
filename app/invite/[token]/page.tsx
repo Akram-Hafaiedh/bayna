@@ -54,7 +54,7 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
                 scope: true, email: true, status: true, expiresAt: true, invitedById: true,
                 role: { select: { name: true, description: true } },
                 shop: { select: { name: true, city: true, governorate: true, status: true, deletedAt: true } },
-                business: { select: { name: true, deletedAt: true, shops: { where: { deletedAt: null }, select: { name: true } } } },
+                company: { select: { name: true, deletedAt: true, shops: { where: { deletedAt: null }, select: { name: true } } } },
             },
         })
         : null
@@ -69,12 +69,12 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
 
     const state = inviteState(invite)
     const isStaff = invite.scope === "PLATFORM"
-    const target = invite.scope === "SHOP" ? invite.shop : invite.business
-    const name = isStaff ? "the Bayna team" : invite.scope === "SHOP" ? invite.shop?.name : invite.business?.name
+    const target = invite.scope === "SHOP" ? invite.shop : invite.company
+    const name = isStaff ? "the Bayna team" : invite.scope === "SHOP" ? invite.shop?.name : invite.company?.name
     if (!isStaff && (!target || target.deletedAt || !name)) {
         return (
             <StateCard title={t("invite.stateGoneTitle")}>
-                {t("invite.stateGoneBody", { kind: t(invite.scope === "SHOP" ? "invite.kindShop" : "invite.kindBusiness") })}
+                {t("invite.stateGoneBody", { kind: t(invite.scope === "SHOP" ? "invite.kindShop" : "invite.kindCompany") })}
             </StateCard>
         )
     }
@@ -97,8 +97,8 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
     const shopNames =
         invite.scope === "SHOP" && invite.shop
             ? [invite.shop.name]
-            : invite.scope === "BUSINESS" && invite.business
-              ? invite.business.shops.map((s) => s.name)
+            : invite.scope === "COMPANY" && invite.company
+              ? invite.company.shops.map((s) => s.name)
               : []
     const place =
         invite.scope === "SHOP" && invite.shop?.city
@@ -113,7 +113,7 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
                 subtitle={
                     <>
                         <b className="text-[#0A2A30]">{inviter ? inviter.name || inviter.email || "Someone" : "Someone"}</b>{" "}
-                        {t("invite.subtitleTail", { what: t(isStaff ? "invite.whatTeam" : "invite.whatBusiness") })}
+                        {t("invite.subtitleTail", { what: t(isStaff ? "invite.whatTeam" : "invite.whatCompany") })}
                     </>
                 }
             />
@@ -126,7 +126,7 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
                     <div>
                         <div className="font-account-title text-[22px] tracking-[-0.01em]">{name}</div>
                         <div className="mt-0.5 text-sm text-[#5B6D6B]">
-                            {isStaff ? "Bayna · Platform" : invite.scope === "SHOP" ? t("invite.cardShop") : t("invite.cardBusiness")}
+                            {isStaff ? "Bayna · Platform" : invite.scope === "SHOP" ? t("invite.cardShop") : t("invite.cardCompany")}
                             {place ? ` · ${place}` : ""}
                             {verified ? (
                                 <>
@@ -144,7 +144,7 @@ async function InviteContent({ params }: { params: Promise<{ token: string }> })
                     <dd className="m-0 font-bold">{invite.role.name}</dd>
                     {shopNames.length > 0 && (
                         <>
-                            <dt className="text-[#5B6D6B]">{invite.scope === "BUSINESS" ? t("invite.shopsLabel") : t("invite.shopLabel")}</dt>
+                            <dt className="text-[#5B6D6B]">{invite.scope === "COMPANY" ? t("invite.shopsLabel") : t("invite.shopLabel")}</dt>
                             <dd className="m-0 font-bold">{shopNames.join(", ")}</dd>
                         </>
                     )}

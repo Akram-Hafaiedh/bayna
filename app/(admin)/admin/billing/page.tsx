@@ -32,7 +32,7 @@ export default function AdminBillingPage() {
         <div className="space-y-6">
             <div>
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Billing</h1>
-                <p className="mt-1 text-sm text-zinc-500">Plan-change and cancellation invoices from businesses</p>
+                <p className="mt-1 text-sm text-zinc-500">Plan-change and cancellation invoices from companies</p>
             </div>
             <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-zinc-200" />}>
                 <BillingContent />
@@ -54,7 +54,7 @@ async function BillingContent() {
         orderBy: { createdAt: "desc" },
         take: 200,
         include: {
-            business: { select: { name: true, publicBusinessId: true } },
+            company: { select: { name: true, publicCompanyId: true } },
             plan: { select: { name: true } },
             lines: { include: { addOn: { select: { name: true } } } },
         },
@@ -66,7 +66,7 @@ async function BillingContent() {
                 <thead>
                     <tr className="border-b border-zinc-200 text-left text-[11.5px] font-bold uppercase tracking-[0.07em] text-zinc-500">
                         <th className="px-4 py-3">Invoice</th>
-                        <th className="px-4 py-3">Business</th>
+                        <th className="px-4 py-3">Company</th>
                         <th className="px-4 py-3">Kind</th>
                         <th className="px-4 py-3">Plan</th>
                         <th className="px-4 py-3 text-right">Amount</th>
@@ -87,7 +87,7 @@ async function BillingContent() {
                     {invoices.map((i) => (
                         <tr key={i.id} className="border-b border-zinc-100 last:border-0">
                             <td className="px-4 py-3 font-mono text-[13px] font-medium text-zinc-900">{i.number}</td>
-                            <td className="px-4 py-3 text-zinc-800">{i.business.name}</td>
+                            <td className="px-4 py-3 text-zinc-800">{i.company.name}</td>
                             <td className="px-4 py-3">
                                 {KIND_LABEL[i.kind] ?? i.kind}
                                 {i.lines.length > 0 && (

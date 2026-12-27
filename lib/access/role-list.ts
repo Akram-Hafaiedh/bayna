@@ -13,14 +13,14 @@ export type RoleListItem = {
     invites: number
     /** this person may edit, clone or delete it */
     editable: boolean
-    /** who owns the role: a business or one shop */
-    owner: { scope: "BUSINESS" | "SHOP"; id: string; name: string }
+    /** who owns the role: a company or one shop */
+    owner: { scope: "COMPANY" | "SHOP"; id: string; name: string }
 }
 
 export type RoleFilters = {
     /** matches the name, the description and the module names */
     q: string
-    /** "all", or the id of an owner (a business or a shop) */
+    /** "all", or the id of an owner (a company or a shop) */
     owner: string
     access: "all" | "everything" | "limited"
     usage: "all" | "used" | "unused"

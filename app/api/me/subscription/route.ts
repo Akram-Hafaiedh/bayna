@@ -1,53 +1,53 @@
 // app/api/me/subscription/route.ts
-// The account "Subscription" page's data and actions for one business the signed-in person
+// The account "Subscription" page's data and actions for one company the signed-in person
 // belongs to:
-//   GET  ?businessId=  plan in force, all public plans, usage, billing fields, invoice history
-//   POST { businessId, planKey, period }  ask for a plan change: creates a PENDING invoice;
+//   GET  ?companyId=  plan in force, all public plans, usage, billing fields, invoice history
+//   POST { companyId, planKey, period }  ask for a plan change: creates a PENDING invoice;
 //        the plan only moves when the platform team confirms payment (admin billing area)
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
-import { loadMyBusinesses } from "@/lib/access/my-businesses"
-import { businessCan } from "@/lib/access/page"
+import { loadMyCompanies } from "@/lib/access/my-companies"
+import { companyCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
-import { listPlans, planForBusiness, usageAll } from "@/lib/plans/plan-limits"
+import { listPlans, planForCompany, usageAll } from "@/lib/plans/plan-limits"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 import { invoiceAmount, nextInvoiceNumber, INVOICE_DUE_DAYS, type InvoicePeriod } from "@/lib/billing/invoices"
 
-async function resolveBusiness(req: Request, businessIdParam?: string) {
+async function resolveCompany(req: Request, companyIdParam?: string) {
     const session = await auth()
     if (!session?.user?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
 
-    const mine = await loadMyBusinesses(session.user.id)
-    if (!mine) return { error: NextResponse.json({ error: "No business" }, { status: 403 }) }
+    const mine = await loadMyCompanies(session.user.id)
+    if (!mine) return { error: NextResponse.json({ error: "No company" }, { status: 403 }) }
 
-    const businessId = businessIdParam ?? new URL(req.url).searchParams.get("businessId")
-    const business = mine.businesses.find((b) => b.id === businessId) ?? mine.businesses[0]
-    if (!business) return { error: NextResponse.json({ error: "Business not found" }, { status: 404 }) }
+    const companyId = companyIdParam ?? new URL(req.url).searchParams.get("companyId")
+    const company = mine.companies.find((b) => b.id === companyId) ?? mine.companies[0]
+    if (!company) return { error: NextResponse.json({ error: "Company not found" }, { status: 404 }) }
 
-    const perms = await businessCan(business.id, ["billing.subscription.view", "billing.subscription.manage"] as const)
-    return { session, business, perms }
+    const perms = await companyCan(company.id, ["billing.subscription.view", "billing.subscription.manage"] as const)
+    return { session, company, perms }
 }
 
 export async function GET(req: Request) {
     try {
-        const r = await resolveBusiness(req)
+        const r = await resolveCompany(req)
         if ("error" in r) return r.error
-        const { business, perms } = r
+        const { company, perms } = r
         if (!perms["billing.subscription.view"]) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
         const [current, plans, used, row, invoices, addOnRows, purchases] = await Promise.all([
-            planForBusiness(business.id),
+            planForCompany(company.id),
             listPlans(),
-            usageAll(business.id),
-            prisma.business.findUnique({
-                where: { id: business.id },
+            usageAll(company.id),
+            prisma.company.findUnique({
+                where: { id: company.id },
                 select: { legalName: true, taxId: true, billingEmail: true },
             }),
             prisma.billingInvoice.findMany({
-                where: { businessId: business.id },
+                where: { companyId: company.id },
                 orderBy: { createdAt: "desc" },
                 take: 12,
                 include: {
@@ -57,7 +57,7 @@ export async function GET(req: Request) {
             }),
             prisma.addOn.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
             prisma.subscriptionAddOn.findMany({
-                where: { businessId: business.id },
+                where: { companyId: company.id },
                 include: { addOn: { select: { name: true, limitKey: true, unitQty: true } } },
             }),
         ])
@@ -84,10 +84,10 @@ export async function GET(req: Request) {
         })
 
         return NextResponse.json({
-            business: {
-                id: business.id,
-                publicBusinessId: business.publicBusinessId,
-                name: business.name,
+            company: {
+                id: company.id,
+                publicCompanyId: company.publicCompanyId,
+                name: company.name,
                 legalName: row?.legalName ?? null,
                 taxId: row?.taxId ?? null,
                 billingEmail: row?.billingEmail ?? null,
@@ -101,7 +101,7 @@ export async function GET(req: Request) {
             invoices: invoices.map(toJson),
             pendingInvoice: invoices.find((i) => i.status === "PENDING") ? toJson(invoices.find((i) => i.status === "PENDING")!) : null,
             // The add-on catalog with its raw prices Json — the page prices each one for the
-            // current plan + billing period — and what the business already bought.
+            // current plan + billing period — and what the company already bought.
             addons: addOnRows.map((a) => ({
                 id: a.id,
                 key: a.key,
@@ -127,13 +127,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
     try {
-        const body = (await req.json().catch(() => null)) as { businessId?: unknown; planKey?: unknown; period?: unknown } | null
-        const businessIdParam = typeof body?.businessId === "string" ? body.businessId : undefined
-        const r = await resolveBusiness(req, businessIdParam)
+        const body = (await req.json().catch(() => null)) as { companyId?: unknown; planKey?: unknown; period?: unknown } | null
+        const companyIdParam = typeof body?.companyId === "string" ? body.companyId : undefined
+        const r = await resolveCompany(req, companyIdParam)
         if ("error" in r) return r.error
-        const { session, business, perms } = r
+        const { session, company, perms } = r
         if (!perms["billing.subscription.manage"]) {
-            return NextResponse.json({ error: "Only the business owner can change the plan" }, { status: 403 })
+            return NextResponse.json({ error: "Only the company owner can change the plan" }, { status: 403 })
         }
 
         const planKey = typeof body?.planKey === "string" ? body.planKey : null
@@ -141,10 +141,10 @@ export async function POST(req: Request) {
         if (!planKey) return NextResponse.json({ error: "planKey is required" }, { status: 400 })
 
         const [current, plans, planRow, pending] = await Promise.all([
-            planForBusiness(business.id),
+            planForCompany(company.id),
             listPlans(),
             prisma.plan.findUnique({ where: { key: planKey } }),
-            prisma.billingInvoice.findFirst({ where: { businessId: business.id, status: "PENDING" }, select: { id: true } }),
+            prisma.billingInvoice.findFirst({ where: { companyId: company.id, status: "PENDING" }, select: { id: true } }),
         ])
 
         if (!planRow || !plans.some((p) => p.key === planKey)) {
@@ -154,7 +154,7 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "An invoice is already waiting for payment" }, { status: 409 })
         }
         if (planKey === current.plan.key) {
-            return NextResponse.json({ error: `The business is already on the ${planRow.name} plan` }, { status: 400 })
+            return NextResponse.json({ error: `The company is already on the ${planRow.name} plan` }, { status: 400 })
         }
         const amount = invoiceAmount(
             { priceMonthly: planRow.priceMonthly == null ? null : Number(planRow.priceMonthly.toString()), priceYearly: planRow.priceYearly == null ? null : Number(planRow.priceYearly.toString()) },
@@ -171,7 +171,7 @@ export async function POST(req: Request) {
             return tx.billingInvoice.create({
                 data: {
                     number,
-                    businessId: business.id,
+                    companyId: company.id,
                     kind: "PLAN_CHANGE",
                     planId: planRow.id,
                     period,

@@ -18,7 +18,7 @@ test("parseShopPath finds the shop and the section", () => {
 
 test("parseShopPath ignores everything that is not a shop page", () => {
     assert.equal(parseShopPath("/shop"), null)
-    assert.equal(parseShopPath("/business/team"), null)
+    assert.equal(parseShopPath("/company/team"), null)
     assert.equal(parseShopPath("/shops/abc"), null)
     assert.equal(parseShopPath(null), null)
 })

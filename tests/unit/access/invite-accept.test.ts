@@ -41,7 +41,7 @@ test("a closed account cannot accept, whatever else is true", () => {
     if (!r.ok) assert.equal(r.status, 403)
 })
 
-test("a deleted shop or business cannot be joined", () => {
+test("a deleted shop or company cannot be joined", () => {
     const r = checkAcceptable({ ...base, targetGone: true })
     assert.equal(r.ok, false)
     if (!r.ok) assert.equal(r.error, ACCEPT_ERRORS.gone)

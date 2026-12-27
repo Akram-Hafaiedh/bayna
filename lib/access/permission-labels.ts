@@ -3,7 +3,7 @@
 // "module.resource.action"; the editor groups them by module, then resource, then action.
 
 const MODULES: Record<string, string> = {
-    business: "Business",
+    company: "Company",
     shop: "Shop settings",
     product: "Products",
     pricing: "Pricing",

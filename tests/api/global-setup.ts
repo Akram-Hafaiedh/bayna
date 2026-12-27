@@ -18,6 +18,6 @@ export default function setup() {
     console.log("\nResetting the test database ...")
     run("npx prisma migrate reset --force")
     console.log("Seeding it ...")
-    // users needs access, businesses and shops; platform holds the staff roles; plans the plan rows
+    // users needs access, companies and shops; platform holds the staff roles; plans the plan rows
     run("npx tsx prisma/seed/index.ts platform plans users")
 }

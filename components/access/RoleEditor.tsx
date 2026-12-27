@@ -12,7 +12,7 @@ import { accessLabel, roleModules } from "@/lib/access/role-list"
 import PermissionPicker from "./PermissionPicker"
 
 export type EditorOwner = {
-    scope: "BUSINESS" | "SHOP"
+    scope: "COMPANY" | "SHOP"
     id: string
     label: string
     keys: string[]
@@ -78,7 +78,7 @@ export default function RoleEditor({
         const next = owners.find((o) => o.id === id)
         if (!next) return
         setOwnerId(id)
-        // A business and a shop offer different permissions: keep only what the new place has
+        // A company and a shop offer different permissions: keep only what the new place has
         setPermissions((p) => (p.includes("*") ? p : p.filter((k) => next.keys.includes(k))))
     }
 
@@ -162,12 +162,12 @@ export default function RoleEditor({
                                 <select className={`${inputClass} mt-1.5`} value={ownerId} onChange={(e) => chooseOwner(e.target.value)}>
                                     {owners.map((o) => (
                                         <option key={o.id} value={o.id}>
-                                            {o.scope === "BUSINESS" ? `Business: ${o.label}` : `Shop: ${o.label}`}
+                                            {o.scope === "COMPANY" ? `Company: ${o.label}` : `Shop: ${o.label}`}
                                         </option>
                                     ))}
                                 </select>
                                 <span className="mt-1 block text-xs font-normal text-zinc-500">
-                                    A business role can be given for the whole business or for one shop. A shop role only works in its own shop.
+                                    A company role can be given for the whole company or for one shop. A shop role only works in its own shop.
                                 </span>
                             </label>
                         )}
@@ -212,7 +212,7 @@ export default function RoleEditor({
                             </div>
                             <div className="flex justify-between gap-3">
                                 <dt className="text-zinc-500">Level</dt>
-                                <dd className="text-zinc-900">{owner.scope === "BUSINESS" ? "Business" : "Shop"}</dd>
+                                <dd className="text-zinc-900">{owner.scope === "COMPANY" ? "Company" : "Shop"}</dd>
                             </div>
                             <div className="flex justify-between gap-3">
                                 <dt className="text-zinc-500">Access</dt>

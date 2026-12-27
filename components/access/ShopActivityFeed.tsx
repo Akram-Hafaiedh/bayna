@@ -1,6 +1,6 @@
 // components/access/ShopActivityFeed.tsx
 // The activity list of one shop: who changed what, newest first, with a filter by kind and paging. Shared by
-// the shop's own Activity page and the shop's Activity tab in the Business area. The page decides who may see
+// the shop's own Activity page and the shop's Activity tab in the Company area. The page decides who may see
 // it (activity.log.view); this only reads and draws.
 import Link from "next/link"
 import { prisma } from "@/lib/prisma"
@@ -82,7 +82,7 @@ export default async function ShopActivityFeed({
                                 {line.detail && <p className="mt-0.5 break-words text-xs text-zinc-500">{line.detail}</p>}
                                 <p className="mt-0.5 text-xs text-zinc-400">
                                     by {who}
-                                    {r.actorRole ? ` (${r.actorRole.replace(/shop:|business:/g, "").toLowerCase()})` : ""}
+                                    {r.actorRole ? ` (${r.actorRole.replace(/shop:|company:/g, "").toLowerCase()})` : ""}
                                     {r.onBehalfOfId ? ", while viewing as this user" : ""}
                                 </p>
                             </li>

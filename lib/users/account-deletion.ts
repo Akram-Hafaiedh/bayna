@@ -7,7 +7,7 @@
 //   2. For GRACE_DAYS they can change their mind: signing in again cancels the deletion.
 //   3. After that the account is anonymised by `npm run db:purge-accounts`: the personal data goes, the row
 //      stays (shops, products and the activity log still point at it), and the log shows "Deleted user".
-//   A person who is the only owner of a shop, a business or the platform, or who has a shop application
+//   A person who is the only owner of a shop, a company or the platform, or who has a shop application
 //   waiting, has to hand over or close first, so nothing is left without an owner.
 export const GRACE_DAYS = 14
 const DAY = 24 * 60 * 60 * 1000

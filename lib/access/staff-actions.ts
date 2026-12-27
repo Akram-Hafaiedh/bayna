@@ -20,13 +20,13 @@ export async function assertStaffKeepsOwner(tx: Tx, change: StaffChange, now: Da
     return checkStaffOwnerRule(rows, change, now)
 }
 
-/** Does this account work in a shop or a business, or own a shop? Then it cannot also be staff. */
-export async function worksInShopOrBusiness(tx: Pick<Tx, "accessAssignment" | "shop">, userId: string): Promise<{ worksInShopOrBusiness: boolean; ownsAShop: boolean }> {
+/** Does this account work in a shop or a company, or own a shop? Then it cannot also be staff. */
+export async function worksInShopOrCompany(tx: Pick<Tx, "accessAssignment" | "shop">, userId: string): Promise<{ worksInShopOrCompany: boolean; ownsAShop: boolean }> {
     const [assignments, shops] = await Promise.all([
-        tx.accessAssignment.count({ where: { userId, scope: { in: ["SHOP", "BUSINESS"] } } }),
+        tx.accessAssignment.count({ where: { userId, scope: { in: ["SHOP", "COMPANY"] } } }),
         tx.shop.count({ where: { applicantId: userId, deletedAt: null } }),
     ])
-    return { worksInShopOrBusiness: assignments > 0, ownsAShop: shops > 0 }
+    return { worksInShopOrCompany: assignments > 0, ownsAShop: shops > 0 }
 }
 
 /** After a person loses their last platform role: an ADMIN account goes back to a plain client. */

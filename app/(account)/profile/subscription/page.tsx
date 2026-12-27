@@ -60,9 +60,9 @@ type AddOn = {
 type AddOnPurchase = { addOnId: string; name: string; limitKey: string; unitQty: number; quantity: number }
 
 type SubscriptionData = {
-    business: {
+    company: {
         id: string
-        publicBusinessId: string
+        publicCompanyId: string
         name: string
         legalName: string | null
         taxId: string | null
@@ -80,7 +80,7 @@ type SubscriptionData = {
     addonPurchases: AddOnPurchase[]
 }
 
-type MyBusiness = { id: string; publicBusinessId: string; name: string; shopCount: number }
+type MyCompany = { id: string; publicCompanyId: string; name: string; shopCount: number }
 type Period = "monthly" | "yearly"
 
 const USAGE_ROWS: { key: LimitKey; labelKey: string }[] = [
@@ -211,7 +211,7 @@ function PlanCard({
 export default function SubscriptionPage() {
     const toast = useToast()
     const { lang, t } = useAccountLocale()
-    const [businesses, setBusinesses] = useState<MyBusiness[]>([])
+    const [companies, setCompanies] = useState<MyCompany[]>([])
     const [selected, setSelected] = useState("")
     const [raw, setRaw] = useState<SubscriptionData | null>(null)
     const [loading, setLoading] = useState(true)
@@ -223,13 +223,13 @@ export default function SubscriptionPage() {
     useEffect(() => {
         async function load() {
             try {
-                const res = await fetch("/api/me/businesses", { cache: "no-store" })
+                const res = await fetch("/api/me/companies", { cache: "no-store" })
                 const json = await res.json()
-                const list: MyBusiness[] = Array.isArray(json.businesses) ? json.businesses : []
-                setBusinesses(list)
+                const list: MyCompany[] = Array.isArray(json.companies) ? json.companies : []
+                setCompanies(list)
                 if (list.length > 0) setSelected(list[0].id)
             } catch {
-                toast.error(t("sub.loadBizError"))
+                toast.error(t("sub.loadCompanyError"))
             } finally {
                 setLoading(false)
             }
@@ -240,7 +240,7 @@ export default function SubscriptionPage() {
     useEffect(() => {
         if (!selected) return
         let cancelled = false
-        fetch(`/api/me/subscription?businessId=${selected}`, { cache: "no-store" })
+        fetch(`/api/me/subscription?companyId=${selected}`, { cache: "no-store" })
             .then(async (r) => {
                 const json = await r.json()
                 if (!r.ok) throw new Error(json.error ?? t("sub.loadError"))
@@ -261,7 +261,7 @@ export default function SubscriptionPage() {
             const res = await fetch("/api/me/subscription", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ businessId: data.business.id, planKey, period }),
+                body: JSON.stringify({ companyId: data.company.id, planKey, period }),
             })
             const json = await res.json().catch(() => ({}))
             if (!res.ok) {
@@ -290,7 +290,7 @@ export default function SubscriptionPage() {
             const res = await fetch("/api/me/subscription/addons", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ businessId: data.business.id, period, items }),
+                body: JSON.stringify({ companyId: data.company.id, period, items }),
             })
             const json = await res.json().catch(() => ({}))
             if (!res.ok) {
@@ -316,7 +316,7 @@ export default function SubscriptionPage() {
             const res = await fetch("/api/me/subscription/cancel", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ businessId: data.business.id }),
+                body: JSON.stringify({ companyId: data.company.id }),
             })
             const json = await res.json().catch(() => ({}))
             if (!res.ok) {
@@ -343,24 +343,24 @@ export default function SubscriptionPage() {
         )
     }
 
-    // Only show data that belongs to the currently selected business — switching
+    // Only show data that belongs to the currently selected company — switching
     // the picker keeps the previous payload until the new one arrives.
-    const data = raw && raw.business.id === selected ? raw : null
+    const data = raw && raw.company.id === selected ? raw : null
 
-    if (businesses.length === 0 || !data) {
+    if (companies.length === 0 || !data) {
         return (
             <AccountPageShell>
                 <div className="min-w-0 xl:col-span-2">
                     <PageHeader title={t("sub.title")} subtitle={t("sub.subtitle")} />
                     <div className="rounded-3xl border-[1.5px] border-[#DAD4C6] bg-[#FBFAF6] p-10 text-center">
                         <p className="text-[15px] text-[#5B6D6B]">
-                            {businesses.length === 0
-                                ? t("sub.noBusiness")
+                            {companies.length === 0
+                                ? t("sub.noCompany")
                                 : t("sub.loadingSub")}
                         </p>
-                        {businesses.length === 0 && (
+                        {companies.length === 0 && (
                             <Link href="/become-shop" className={`${pickClass("sm")} mt-5`}>
-                                {t("sub.createBusiness")}
+                                {t("sub.createCompany")}
                             </Link>
                         )}
                     </div>
@@ -369,7 +369,7 @@ export default function SubscriptionPage() {
         )
     }
 
-    const { business, canManage, plan, subscription, plans, usage, invoices, pendingInvoice, addons, addonPurchases } = data
+    const { company, canManage, plan, subscription, plans, usage, invoices, pendingInvoice, addons, addonPurchases } = data
     const currentKey = subscription?.planKey ?? plan.key
     const isPaidPlan = plan.key !== "FREE"
     // Confirmed add-ons extend the plan's limits (they lapse on the free plan)
@@ -396,22 +396,22 @@ export default function SubscriptionPage() {
                     title={t("sub.title")}
                     subtitle={
                         <>
-                            {t("sub.subFor")} <b>{business.name}</b>.{" "}
+                            {t("sub.subFor")} <b>{company.name}</b>.{" "}
                             {canManage ? t("sub.subOwners") : t("sub.subView")} {t("sub.subAmounts")}
                         </>
                     }
                 />
 
-                {businesses.length > 1 && (
-                    <SettingsRow label={t("sub.business")} hint={t("sub.businessHint")}>
+                {companies.length > 1 && (
+                    <SettingsRow label={t("sub.company")} hint={t("sub.companyHint")}>
                         <div className="relative">
                             <select
                                 value={selected}
                                 onChange={(e) => setSelected(e.target.value)}
                                 className={`${accountInputClass} cursor-pointer appearance-none pe-11`}
-                                aria-label={t("sub.business")}
+                                aria-label={t("sub.company")}
                             >
-                                {businesses.map((b) => (
+                                {companies.map((b) => (
                                     <option key={b.id} value={b.id}>
                                         {b.name}
                                     </option>
@@ -513,7 +513,7 @@ export default function SubscriptionPage() {
                             </button>
                         )}
                         {!canManage && (
-                            <p className="text-sm text-[#5B6D6B]">{t("sub.askOwner", { business: business.name })}</p>
+                            <p className="text-sm text-[#5B6D6B]">{t("sub.askOwner", { company: company.name })}</p>
                         )}
                     </div>
                 </SettingsRow>
@@ -538,7 +538,7 @@ export default function SubscriptionPage() {
                             {t("sub.needPaidPlan")}
                         </p>
                     ) : !canManage ? (
-                        <p className="text-sm text-[#5B6D6B]">{t("sub.askOwnerAddons", { business: business.name })}</p>
+                        <p className="text-sm text-[#5B6D6B]">{t("sub.askOwnerAddons", { company: company.name })}</p>
                     ) : pendingInvoice ? (
                         <p className="text-sm text-[#5B6D6B]">{t("sub.waitPending")}</p>
                     ) : (
@@ -625,7 +625,7 @@ export default function SubscriptionPage() {
                     )}
                 </SettingsRow>
 
-                <SettingsRow label={t("sub.usage")} hint={t("sub.usageHint", { business: business.name, plan: plan.name })} layout="stack">
+                <SettingsRow label={t("sub.usage")} hint={t("sub.usageHint", { company: company.name, plan: plan.name })} layout="stack">
                     {USAGE_ROWS.map(({ key, labelKey }) => {
                         const limit = effectiveLimitFor(key)
                         const n = usage[key] ?? 0
@@ -672,24 +672,24 @@ export default function SubscriptionPage() {
                         <div>
                             <span className="mb-[7px] block text-sm font-bold">{t("sub.companyName")}</span>
                             <div className={`${accountInputClass} flex items-center bg-[#F7F5EF] text-[#2E4A4D]`}>
-                                {business.legalName ?? business.name}
+                                {company.legalName ?? company.name}
                             </div>
                         </div>
                         <div>
                             <span className="mb-[7px] block text-sm font-bold">{t("sub.invoicesTo")}</span>
                             <div className={`${accountInputClass} flex items-center bg-[#F7F5EF] text-[#2E4A4D]`}>
-                                {business.billingEmail ?? "—"}
+                                {company.billingEmail ?? "—"}
                             </div>
                         </div>
                         <div>
                             <span className="mb-[7px] block text-sm font-bold">{t("sub.mf")}</span>
                             <div className={`${accountInputClass} flex items-center bg-[#F7F5EF] font-account-title text-[#2E4A4D]`}>
-                                {business.taxId ?? "—"}
+                                {company.taxId ?? "—"}
                             </div>
                         </div>
                     </div>
                     <Link
-                        href={`/businesses/${business.publicBusinessId}/profile`}
+                        href={`/companies/${company.publicCompanyId}/profile`}
                         className="mt-3.5 inline-flex items-center gap-1.5 text-sm font-bold text-[#0E4F57] hover:underline"
                     >
                         {t("sub.editBilling")}
@@ -738,7 +738,7 @@ export default function SubscriptionPage() {
                                     <td className={`${accountTdClass} text-right`}>
                                         {i.status !== "VOID" && (
                                             <a
-                                                href={`/api/me/invoices/${i.publicId}/pdf?businessId=${data.business.id}`}
+                                                href={`/api/me/invoices/${i.publicId}/pdf?companyId=${data.company.id}`}
                                                 target="_blank"
                                                 rel="noreferrer"
                                                 className="inline-flex items-center gap-1.5 text-[#0D9488] hover:underline"

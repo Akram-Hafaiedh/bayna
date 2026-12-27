@@ -39,23 +39,23 @@ export async function POST(
             return NextResponse.json({ error: "Only a shop waiting for approval can be approved" }, { status: 400 })
         }
 
-        // The applicant becomes an owner of the business (which reaches every shop of it): they get the
-        // business role that holds the ownership key (there is no special "Owner" role). A shop not
-        // linked to a business keeps a shop-level owner.
-        const businessId = shop.businessId
-        const ownerScope = businessId ? "BUSINESS" : "SHOP"
+        // The applicant becomes an owner of the company (which reaches every shop of it): they get the
+        // company role that holds the ownership key (there is no special "Owner" role). A shop not
+        // linked to a company keeps a shop-level owner.
+        const companyId = shop.companyId
+        const ownerScope = companyId ? "COMPANY" : "SHOP"
         const ownerRole = await prisma.$transaction((tx) =>
-            findOwnerRole(tx, businessId ? { businessId } : { shopId: id })
+            findOwnerRole(tx, companyId ? { companyId } : { shopId: id })
         )
         if (!ownerRole) {
             return NextResponse.json(
-                { error: "This business has no role that can own it. Create one with the ownership permission, then approve again." },
+                { error: "This company has no role that can own it. Create one with the ownership permission, then approve again." },
                 { status: 500 }
             )
         }
         const alreadyOwner = await prisma.accessAssignment.findFirst({
-            where: businessId
-                ? { userId: shop.applicantId, scope: "BUSINESS", businessId } // already works in the business, whatever the role
+            where: companyId
+                ? { userId: shop.applicantId, scope: "COMPANY", companyId } // already works in the company, whatever the role
                 : { userId: shop.applicantId, scope: "SHOP", shopId: id },
             select: { id: true },
         })
@@ -78,8 +78,8 @@ export async function POST(
                         userId: shop.applicantId,
                         roleId: ownerRoleId,
                         scope: ownerScope,
-                        businessId: businessId ?? null,
-                        shopId: businessId ? null : id,
+                        companyId: companyId ?? null,
+                        shopId: companyId ? null : id,
                         status: "ACTIVE",
                         invitedById: guard.userId,
                     },

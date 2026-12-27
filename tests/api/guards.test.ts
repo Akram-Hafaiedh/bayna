@@ -104,11 +104,11 @@ describe("requireShop", () => {
         expect(await requireShop("product.listing.view", req())).toMatchObject({ ok: true, shop: { id: shopId.tunis } })
     })
 
-    test("a business-level role reaches every shop of its business", async () => {
+    test("a company-level role reaches every shop of its company", async () => {
         await signInAs(demo("operations"))
         expect(await requireShop("product.listing.view", req(publicShopId.tunis))).toMatchObject({ ok: true })
         expect(await requireShop("product.listing.view", req(publicShopId.marsa))).toMatchObject({ ok: true })
-        // ...but not the shops of another business
+        // ...but not the shops of another company
         expect(await requireShop("product.listing.view", req(publicShopId.sfax))).toMatchObject({ ok: false, status: 403 })
     })
 
@@ -141,16 +141,16 @@ describe("requireShop", () => {
     test("an applicant whose shop is still waiting is told so", async () => {
         const email = freshEmail("applicant")
         const user = await prisma.user.create({ data: { email, name: "Applicant", password: "x", role: "COMPANY" }, select: { id: true } })
-        const business = await prisma.business.create({ data: { name: "API test business" }, select: { id: true } })
-        await prisma.shop.create({ data: { applicantId: user.id, businessId: business.id, name: "API test shop", city: "Tunis", status: "PENDING" } })
+        const company = await prisma.company.create({ data: { name: "API test company" }, select: { id: true } })
+        await prisma.shop.create({ data: { applicantId: user.id, companyId: company.id, name: "API test shop", city: "Tunis", status: "PENDING" } })
         try {
             await signInAs(email)
             expect(await requireShop("product.listing.view", req())).toMatchObject({
                 ok: false, status: 403, error: "Your shop is not approved yet",
             })
         } finally {
-            await prisma.shop.deleteMany({ where: { businessId: business.id } })
-            await prisma.business.delete({ where: { id: business.id } })
+            await prisma.shop.deleteMany({ where: { companyId: company.id } })
+            await prisma.company.delete({ where: { id: company.id } })
         }
     })
 

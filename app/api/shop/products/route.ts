@@ -55,9 +55,9 @@ export async function POST(req: Request) {
         if (!guard.ok) return bad(guard.error, guard.status)
         const shopId = guard.shop.id
 
-        // The business's plan may cap how many products it can list (off until plans are switched on)
-        if (guard.shop.businessId) {
-            const blocked = await limitBlock(guard.shop.businessId, "products")
+        // The company's plan may cap how many products it can list (off until plans are switched on)
+        if (guard.shop.companyId) {
+            const blocked = await limitBlock(guard.shop.companyId, "products")
             if (blocked) return bad(blocked, 403)
         }
 

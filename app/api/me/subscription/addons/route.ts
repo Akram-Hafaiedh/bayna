@@ -1,15 +1,15 @@
 // app/api/me/subscription/addons/route.ts
-// POST { businessId, period, items: [{ addOnId, quantity }] }: buy add-ons (extra seats, shops,
+// POST { companyId, period, items: [{ addOnId, quantity }] }: buy add-ons (extra seats, shops,
 // products). Creates a PENDING ADD_ON invoice with one line per item — the add-ons activate
 // when the platform team confirms payment (admin billing area; a payment webhook later).
-// Paid plans only: the business must be on a non-FREE plan, and each item needs a price for
+// Paid plans only: the company must be on a non-FREE plan, and each item needs a price for
 // the plan and period (AddOn.prices) — otherwise it is "price on request".
 import { NextResponse } from "next/server"
 import { auth } from "@/auth"
-import { loadMyBusinesses } from "@/lib/access/my-businesses"
-import { businessCan } from "@/lib/access/page"
+import { loadMyCompanies } from "@/lib/access/my-companies"
+import { companyCan } from "@/lib/access/page"
 import { prisma } from "@/lib/prisma"
-import { planForBusiness } from "@/lib/plans/plan-limits"
+import { planForCompany } from "@/lib/plans/plan-limits"
 import { withAudit } from "@/lib/audit/run"
 import { actorFromSession, requestMeta } from "@/lib/audit/actor"
 import { addonPrice } from "@/lib/billing/addons"
@@ -25,18 +25,18 @@ export async function POST(req: Request) {
         const session = await auth()
         if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-        const mine = await loadMyBusinesses(session.user.id)
-        if (!mine) return NextResponse.json({ error: "No business" }, { status: 403 })
+        const mine = await loadMyCompanies(session.user.id)
+        if (!mine) return NextResponse.json({ error: "No company" }, { status: 403 })
 
         const body = (await req.json().catch(() => null)) as
-            | { businessId?: unknown; period?: unknown; items?: unknown }
+            | { companyId?: unknown; period?: unknown; items?: unknown }
             | null
-        const business = mine.businesses.find((b) => b.id === body?.businessId) ?? mine.businesses[0]
-        if (!business) return NextResponse.json({ error: "Business not found" }, { status: 404 })
+        const company = mine.companies.find((b) => b.id === body?.companyId) ?? mine.companies[0]
+        if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 })
 
-        const perms = await businessCan(business.id, ["billing.subscription.manage"] as const)
+        const perms = await companyCan(company.id, ["billing.subscription.manage"] as const)
         if (!perms["billing.subscription.manage"]) {
-            return NextResponse.json({ error: "Only the business owner can buy add-ons" }, { status: 403 })
+            return NextResponse.json({ error: "Only the company owner can buy add-ons" }, { status: 403 })
         }
 
         const period: InvoicePeriod = body?.period === "yearly" ? "yearly" : "monthly"
@@ -44,8 +44,8 @@ export async function POST(req: Request) {
         if (items.length === 0) return NextResponse.json({ error: "Nothing to buy" }, { status: 400 })
 
         const [current, pending, catalog] = await Promise.all([
-            planForBusiness(business.id),
-            prisma.billingInvoice.findFirst({ where: { businessId: business.id, status: "PENDING" }, select: { id: true } }),
+            planForCompany(company.id),
+            prisma.billingInvoice.findFirst({ where: { companyId: company.id, status: "PENDING" }, select: { id: true } }),
             prisma.addOn.findMany({ where: { isActive: true } }),
         ])
 
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
             return tx.billingInvoice.create({
                 data: {
                     number,
-                    businessId: business.id,
+                    companyId: company.id,
                     kind: "ADD_ON",
                     planKey: current.plan.key,
                     period,

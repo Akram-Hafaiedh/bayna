@@ -1,6 +1,6 @@
 // app/api/team/invites/route.ts
-// POST { scope: "SHOP" | "BUSINESS", email, roleId }: invite someone to the shop you are working in, or
-// to its business. Returns the link token ONCE: only its hash is stored, so a lost link is replaced
+// POST { scope: "SHOP" | "COMPANY", email, roleId }: invite someone to the shop you are working in, or
+// to its company. Returns the link token ONCE: only its hash is stored, so a lost link is replaced
 // by making a new one (which cancels the older one for the same person).
 // Rules: you need the invite permission at that level, and you can only hand out a role whose every
 // permission you hold yourself (a manager cannot invite an owner).
@@ -21,81 +21,81 @@ export async function POST(req: Request) {
         if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
         const { scope, email, roleId, targetId } = parsed.value
 
-        // A named shop or business (the Business area invites into any of its shops); otherwise the one
+        // A named shop or company (the Company area invites into any of its shops); otherwise the one
         // the person is working in. Either way they must really work there and hold the permission.
-        // The shop or business is named by its public id
+        // The shop or company is named by its public id
         const ownerId = targetId ? await ownerIdOf(scope, targetId) : null
-        if (targetId && !ownerId) return NextResponse.json({ error: "Unknown shop or business" }, { status: 404 })
+        if (targetId && !ownerId) return NextResponse.json({ error: "Unknown shop or company" }, { status: 404 })
         const guard = await guardTeam(
             scope,
             "invite",
             req,
-            scope === "SHOP" ? { shopId: ownerId } : { businessId: ownerId }
+            scope === "SHOP" ? { shopId: ownerId } : { companyId: ownerId }
         )
         if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
 
-        // The role must belong to this business, or to this shop (or its business, for a shop)
+        // The role must belong to this company, or to this shop (or its company, for a shop)
         const role = !isPublicId(roleId) ? null : await prisma.accessRole.findUnique({
             where: { publicRoleId: roleId },
-            select: { id: true, name: true, permissions: true, businessId: true, shopId: true },
+            select: { id: true, name: true, permissions: true, companyId: true, shopId: true },
         })
         const usable =
             !!role &&
             roleUsableAt(
                 role,
                 scope === "SHOP"
-                    ? { scope, shopId: guard.shopId!, businessId: guard.businessId }
-                    : { scope, businessId: guard.businessId! }
+                    ? { scope, shopId: guard.shopId!, companyId: guard.companyId }
+                    : { scope, companyId: guard.companyId! }
             )
         if (!role || !usable) return NextResponse.json({ error: "Unknown role" }, { status: 400 })
         if (missingKeys(role.permissions, guard.can).length > 0) {
             return NextResponse.json({ error: "You cannot invite someone to a role with more access than your own." }, { status: 403 })
         }
 
-        const target = scope === "SHOP" ? { scope, shopId: guard.shopId! } : { scope, businessId: guard.businessId! }
-        const targetWhere = scope === "SHOP" ? { shopId: guard.shopId! } : { businessId: guard.businessId! }
+        const target = scope === "SHOP" ? { scope, shopId: guard.shopId! } : { scope, companyId: guard.companyId! }
+        const targetWhere = scope === "SHOP" ? { shopId: guard.shopId! } : { companyId: guard.companyId! }
 
         // Who is this for? Emails are matched without regard to case (old accounts may be mixed-case).
         // Not your own address, not someone already on this team, and for a shop not someone who already
-        // reaches it through the business.
+        // reaches it through the company.
         const [actorUser, existing] = await Promise.all([
             prisma.user.findUnique({ where: { id: guard.userId }, select: { email: true } }),
             prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }),
         ])
         let member: "ACTIVE" | "SUSPENDED" | null = null
-        let viaBusiness = false
+        let viaCompany = false
         if (existing) {
             const row = await prisma.accessAssignment.findFirst({
                 where: { userId: existing.id, scope, ...targetWhere },
                 select: { status: true },
             })
             if (row) member = row.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE"
-            if (!row && scope === "SHOP" && guard.businessId) {
-                viaBusiness =
+            if (!row && scope === "SHOP" && guard.companyId) {
+                viaCompany =
                     (await prisma.accessAssignment.count({
                         where: {
                             userId: existing.id,
-                            scope: "BUSINESS",
-                            businessId: guard.businessId,
+                            scope: "COMPANY",
+                            companyId: guard.companyId,
                             status: "ACTIVE",
                             OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
                         },
                     })) > 0
             }
         }
-        const who = checkInvitee({ inviteeEmail: email, actorEmail: actorUser?.email ?? null, scope, member, viaBusiness })
+        const who = checkInvitee({ inviteeEmail: email, actorEmail: actorUser?.email ?? null, scope, member, viaCompany })
         if (!who.ok) return NextResponse.json({ error: who.error }, { status: 400 })
 
-        // A new person takes a team seat of the business's plan (someone already on its team takes none)
-        if (guard.businessId && !(existing && (await holdsSeat(guard.businessId, existing.id)))) {
-            const blocked = await limitBlock(guard.businessId, "teamSeats")
+        // A new person takes a team seat of the company's plan (someone already on its team takes none)
+        if (guard.companyId && !(existing && (await holdsSeat(guard.companyId, existing.id)))) {
+            const blocked = await limitBlock(guard.companyId, "teamSeats")
             if (blocked) return NextResponse.json({ error: blocked, code: "plan_limit" }, { status: 403 })
         }
 
         const token = newInviteToken()
         const now = new Date()
         const expiresAt = inviteExpiry(now)
-        const label = await targetLabel(prisma, scope, scope === "SHOP" ? guard.shopId! : guard.businessId!)
+        const label = await targetLabel(prisma, scope, scope === "SHOP" ? guard.shopId! : guard.companyId!)
 
         const invite = await withAudit(guard.actor, async (tx) => {
             // A new link for the same person replaces the older one

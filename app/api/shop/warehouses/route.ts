@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         const guard = await requireShop("inventory.location.manage", req)
         if (!guard.ok) return bad(guard.error, guard.status)
 
-        const blocked = guard.shop.businessId ? await limitBlock(guard.shop.businessId, "warehouses") : null
+        const blocked = guard.shop.companyId ? await limitBlock(guard.shop.companyId, "warehouses") : null
         if (blocked) return bad(blocked, 403, { code: "plan_limit" })
 
         const parsed = parseWarehouseFields(await req.json().catch(() => null), null)

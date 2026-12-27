@@ -25,7 +25,7 @@ export async function getUserDetail(publicUserId: string) {
                 id: true, scope: true, status: true, expiresAt: true, createdAt: true,
                 role: { select: { name: true } },
                 shop: { select: { name: true } },
-                business: { select: { name: true } },
+                company: { select: { name: true } },
             },
         }),
         prisma.shop.findMany({

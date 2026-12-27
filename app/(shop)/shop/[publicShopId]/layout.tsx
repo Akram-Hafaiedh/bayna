@@ -5,7 +5,7 @@ import AppShell from "@/components/shell/AppShell"
 import { UnitsProvider } from "@/components/units/UnitsProvider"
 import { getUnits } from "@/lib/catalogue/unit-store"
 import WorkspaceSwitcherLoader from "@/components/backoffice/WorkspaceSwitcherLoader"
-import { backofficeGroups, type BusinessNavPerm } from "@/lib/backoffice/sidebar-nav"
+import { backofficeGroups, type CompanyNavPerm } from "@/lib/backoffice/sidebar-nav"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { visibleSections } from "@/lib/shops/shop-sections"
 import { storePath } from "@/lib/catalogue/store-query"
@@ -65,8 +65,8 @@ async function ShopShell({ params, children }: { params: Params; children: React
     const access = session?.user?.id ? await loadAccess(session.user.id) : null
     const live = !!access && access.status === "ACTIVE"
     // One evaluation answers "what may this person do in this shop": shop assignments plus the
-    // business-level ones that reach every shop of the business.
-    const eff = access ? effective(access.assignments, { shopId: shop.id, businessId: shop.businessId }) : null
+    // company-level ones that reach every shop of the company.
+    const eff = access ? effective(access.assignments, { shopId: shop.id, companyId: shop.companyId }) : null
     const allowed = (k: ShopPermission) => live && !!eff && has(eff, k)
     const sections = visibleSections(allowed)
 
@@ -76,28 +76,28 @@ async function ShopShell({ params, children }: { params: Params; children: React
         ? await prisma.orderShop.count({ where: { shopId: shop.id, ...stillWaiting() } })
         : 0
 
-    // The business the sidebar's Business group links into, and what this person may do there.
-    // Pointed at this shop's own business, not whichever one the picker last chose.
-    const business = await prisma.business.findUnique({
-        where: { id: shop.businessId },
-        select: { name: true, publicBusinessId: true },
+    // The company the sidebar's Company group links into, and what this person may do there.
+    // Pointed at this shop's own company, not whichever one the picker last chose.
+    const company = await prisma.company.findUnique({
+        where: { id: shop.companyId },
+        select: { name: true, publicCompanyId: true },
     })
-    const biz = (k: string) => live && !!access && can(access.assignments, k, { businessId: shop.businessId })
-    const businessPerms: Record<BusinessNavPerm, boolean> = {
-        shops: biz("business.shop.create") || biz("business.shop.change_status") || biz("business.profile.view"),
-        team: biz("business.team.view"),
-        roles: biz("business.role.view"),
-        subscription: biz("billing.subscription.view"),
-        profile: biz("business.profile.view"),
-        activity: biz("activity.log.view"),
+    const ownerCompany = (k: string) => live && !!access && can(access.assignments, k, { companyId: shop.companyId })
+    const companyPerms: Record<CompanyNavPerm, boolean> = {
+        shops: ownerCompany("company.shop.create") || ownerCompany("company.shop.change_status") || ownerCompany("company.profile.view"),
+        team: ownerCompany("company.team.view"),
+        roles: ownerCompany("company.role.view"),
+        subscription: ownerCompany("billing.subscription.view"),
+        profile: ownerCompany("company.profile.view"),
+        activity: ownerCompany("activity.log.view"),
     }
 
     const groups = backofficeGroups({
         context: "shop",
         shopPublicId: publicShopId,
-        businessPublicId: business?.publicBusinessId ?? null,
+        companyPublicId: company?.publicCompanyId ?? null,
         shopSections: sections,
-        businessPerms,
+        companyPerms,
     })
 
     const navItems = groups.flatMap((g) => g.items).flatMap((i) => (i.path ? [{ href: i.path, label: i.label, exact: i.exact }] : []))
@@ -108,7 +108,7 @@ async function ShopShell({ params, children }: { params: Params; children: React
             sidebar={
                 <BackofficeSidebar
                     shopName={shop.name}
-                    companyName={business?.name ?? ""}
+                    companyName={company?.name ?? ""}
                     ordersBadge={pendingOrders}
                     basePath={`/shop/${publicShopId}`}
                     switcher={
@@ -121,7 +121,7 @@ async function ShopShell({ params, children }: { params: Params; children: React
             }
             bar={
                 <WorkspaceBar
-                    companyName={business?.name ?? ""}
+                    companyName={company?.name ?? ""}
                     shopName={shop.name}
                     userName={session?.user?.name ?? null}
                     userEmail={session?.user?.email ?? null}

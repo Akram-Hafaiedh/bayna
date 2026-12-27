@@ -39,27 +39,27 @@ export default function BecomeShopPage() {
     const [version, setVersion] = useState(0)
     const [message, setMessage] = useState("")
     const [withdrawing, setWithdrawing] = useState(false)
-    // Businesses a new shop could be added to, and which one is chosen ("new" = a separate business)
-    const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>([])
-    const [businessChoice, setBusinessChoice] = useState("")
-    // Prefill handed over by /onboarding/business (shop name, city, business name);
+    // Companies a new shop could be added to, and which one is chosen ("new" = a separate company)
+    const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
+    const [companyChoice, setCompanyChoice] = useState("")
+    // Prefill handed over by /onboarding/company (shop name, city, company name);
     // read once on mount, client-side only, then cleared so a refresh doesn't re-apply it
     const [onboarding] = useState<{
-        businessName?: string
+        companyName?: string
         shopName?: string
         city?: string
     } | null>(() => {
         if (typeof window === "undefined") return null
         try {
-            const raw = sessionStorage.getItem("bayna:onboarding-business")
+            const raw = sessionStorage.getItem("bayna:onboarding-company")
             if (!raw) return null
-            sessionStorage.removeItem("bayna:onboarding-business")
+            sessionStorage.removeItem("bayna:onboarding-company")
             return JSON.parse(raw)
         } catch {
             return null
         }
     })
-    const [newBusinessName, setNewBusinessName] = useState(onboarding?.businessName ?? "")
+    const [newCompanyName, setNewCompanyName] = useState(onboarding?.companyName ?? "")
     const handoff = onboarding?.shopName || onboarding?.city
         ? {
               ...EMPTY_PROFILE,
@@ -79,21 +79,21 @@ export default function BecomeShopPage() {
             try {
                 const res = await fetch("/api/shop/apply")
                 const data = await res.json()
-                const options: { id: string; name: string }[] = Array.isArray(data.businesses) ? data.businesses : []
-                setBusinesses(options)
-                setBusinessChoice((c) => c || options[0]?.id || "")
+                const options: { id: string; name: string }[] = Array.isArray(data.companies) ? data.companies : []
+                setCompanies(options)
+                setCompanyChoice((c) => c || options[0]?.id || "")
                 if (data.status === "pending") {
                     setApplication(toValues(data.shop))
                     setAppStatus("pending")
                 } else if (options.length > 0) {
-                    // Someone who runs a business adds a shop from the Business area, not from here —
-                    // straight to their active business's "new shop" page when it can be named
-                    const mine = await fetch("/api/me/businesses")
+                    // Someone who runs a company adds a shop from the Company area, not from here —
+                    // straight to their active company's "new shop" page when it can be named
+                    const mine = await fetch("/api/me/companies")
                         .then((r) => (r.ok ? r.json() : null))
                         .catch(() => null)
-                    const list = Array.isArray(mine?.businesses) ? mine.businesses : []
+                    const list = Array.isArray(mine?.companies) ? mine.companies : []
                     const active = list.find((b: { id: string }) => b.id === mine?.activeId) ?? list[0]
-                    router.replace(active?.publicBusinessId ? `/businesses/${active.publicBusinessId}/shops/new` : "/business/shops/new")
+                    router.replace(active?.publicCompanyId ? `/companies/${active.publicCompanyId}/shops/new` : "/company/shops/new")
                 } else setAppStatus("none")
             } catch {
                 setAppStatus("none")
@@ -126,12 +126,12 @@ export default function BecomeShopPage() {
     async function save(body: Record<string, unknown>): Promise<string | null> {
         setMessage("")
         const pending = appStatus === "pending"
-        // Only a new application picks a business (a waiting one keeps the one it has)
-        const startsBusiness = !pending && (businesses.length === 0 || businessChoice === "new")
+        // Only a new application picks a company (a waiting one keeps the one it has)
+        const startsCompany = !pending && (companies.length === 0 || companyChoice === "new")
         const payload = {
             ...body,
-            ...(!pending && businesses.length > 0 ? { businessId: businessChoice || businesses[0].id } : {}),
-            ...(startsBusiness && newBusinessName.trim() ? { newBusinessName: newBusinessName.trim() } : {}),
+            ...(!pending && companies.length > 0 ? { companyId: companyChoice || companies[0].id } : {}),
+            ...(startsCompany && newCompanyName.trim() ? { newCompanyName: newCompanyName.trim() } : {}),
         }
         const res = await fetch("/api/shop/apply", {
             method: pending ? "PATCH" : "POST",
@@ -231,21 +231,21 @@ export default function BecomeShopPage() {
                 <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">{message}</div>
             )}
 
-            {!pending && businesses.length > 0 && (
+            {!pending && companies.length > 0 && (
                 <fieldset className="rounded-2xl border border-line bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-ink">{t("become.bizQuestion")}</legend>
+                    <legend className="px-1 text-base font-semibold text-ink">{t("become.companyQuestion")}</legend>
                     <p className="mt-1 text-sm text-muted">
-                        {t("become.bizHint")}
+                        {t("become.companyHint")}
                     </p>
                     <div className="mt-3 space-y-2">
-                        {businesses.map((b) => (
+                        {companies.map((b) => (
                             <label key={b.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
                                 <input
                                     type="radio"
-                                    name="business"
+                                    name="company"
                                     value={b.id}
-                                    checked={businessChoice === b.id}
-                                    onChange={() => setBusinessChoice(b.id)}
+                                    checked={companyChoice === b.id}
+                                    onChange={() => setCompanyChoice(b.id)}
                                     className="h-4 w-4 accent-teal"
                                 />
                                 {t("become.addTo")} <span className="font-medium">{b.name}</span>
@@ -254,30 +254,30 @@ export default function BecomeShopPage() {
                         <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
                             <input
                                 type="radio"
-                                name="business"
+                                name="company"
                                 value="new"
-                                checked={businessChoice === "new"}
-                                onChange={() => setBusinessChoice("new")}
+                                checked={companyChoice === "new"}
+                                onChange={() => setCompanyChoice("new")}
                                 className="h-4 w-4 accent-teal"
                             />
-                            {t("become.separateBiz")}
+                            {t("become.separateCompany")}
                         </label>
                     </div>
                 </fieldset>
             )}
 
-            {!pending && (businesses.length === 0 || businessChoice === "new") && (
+            {!pending && (companies.length === 0 || companyChoice === "new") && (
                 <fieldset className="rounded-2xl border border-line bg-white p-6">
-                    <legend className="px-1 text-base font-semibold text-ink">{t("become.yourBiz")}</legend>
+                    <legend className="px-1 text-base font-semibold text-ink">{t("become.yourCompany")}</legend>
                     <p className="mt-1 text-sm text-muted">
-                        {t("become.yourBizHint")}
+                        {t("become.yourCompanyHint")}
                     </p>
                     <input
                         type="text"
                         maxLength={100}
-                        value={newBusinessName}
-                        onChange={(e) => setNewBusinessName(e.target.value)}
-                        placeholder={t("become.bizPlaceholder")}
+                        value={newCompanyName}
+                        onChange={(e) => setNewCompanyName(e.target.value)}
+                        placeholder={t("become.companyPlaceholder")}
                         className="mt-3 h-10 w-full rounded-lg border border-input-line bg-white px-3 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-mint"
                     />
                 </fieldset>

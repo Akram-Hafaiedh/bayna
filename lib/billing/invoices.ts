@@ -1,5 +1,5 @@
 // lib/billing/invoices.ts
-// Billing invoices: a business asks for a plan change (or cancellation), gets an invoice,
+// Billing invoices: a company asks for a plan change (or cancellation), gets an invoice,
 // and the plan only moves when the platform team confirms the payment arrived. Until a payment
 // provider is integrated, confirmation is manual (admin area); the same helpers will serve the
 // future webhook. Server only.
@@ -37,7 +37,7 @@ export function periodEnd(from: Date, period: InvoicePeriod): Date {
 export type ConfirmResult = { ok: true } | { ok: false; error: string }
 
 /**
- * Marks a PENDING invoice CONFIRMED and applies it: a PLAN_CHANGE puts the business on the
+ * Marks a PENDING invoice CONFIRMED and applies it: a PLAN_CHANGE puts the company on the
  * invoiced plan (a new ACTIVE subscription, or none at all for FREE), a CANCELLATION ends the
  * current one. The subscription's plan in force changes on the next request — nothing is cached.
  */
@@ -61,7 +61,7 @@ export async function confirmBillingInvoice(tx: Tx, publicId: string, confirmedB
     if (inv.kind === "CANCELLATION") {
         // CANCELED keeps the plan until currentPeriodEnd (see planInForce)
         await tx.subscription.updateMany({
-            where: { businessId: inv.businessId, status: { not: "CANCELED" } },
+            where: { companyId: inv.companyId, status: { not: "CANCELED" } },
             data: { status: "CANCELED", canceledAt: now },
         })
     } else if (inv.kind === "ADD_ON") {
@@ -69,13 +69,13 @@ export async function confirmBillingInvoice(tx: Tx, publicId: string, confirmedB
         // to the plan's limits on paid plans. Multiple rows per add-on are summed.
         if (inv.lines.length > 0) {
             await tx.subscriptionAddOn.createMany({
-                data: inv.lines.map((l) => ({ businessId: inv.businessId, addOnId: l.addOnId, quantity: l.quantity })),
+                data: inv.lines.map((l) => ({ companyId: inv.companyId, addOnId: l.addOnId, quantity: l.quantity })),
             })
         }
     } else if (inv.plan) {
         if (inv.plan.key === FREE_PLAN_KEY) {
             // The free plan is the absence of a subscription (same as db:set-plan)
-            await tx.subscription.deleteMany({ where: { businessId: inv.businessId } })
+            await tx.subscription.deleteMany({ where: { companyId: inv.companyId } })
         } else {
             const end = periodEnd(now, inv.period === "yearly" ? "yearly" : "monthly")
             const data = {
@@ -88,8 +88,8 @@ export async function confirmBillingInvoice(tx: Tx, publicId: string, confirmedB
                 note: `Billing invoice ${inv.number}`,
             }
             await tx.subscription.upsert({
-                where: { businessId: inv.businessId },
-                create: { businessId: inv.businessId, ...data },
+                where: { companyId: inv.companyId },
+                create: { companyId: inv.companyId, ...data },
                 update: data,
             })
         }

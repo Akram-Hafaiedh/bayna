@@ -5,7 +5,7 @@ import { parseEmail } from "../auth/email-input"
 
 export const CONTACT_TOPICS = [
     { value: "ACCOUNT", label: "Help with my account" },
-    { value: "SHOP", label: "My shop or business" },
+    { value: "SHOP", label: "My shop or company" },
     { value: "LISTING", label: "A wrong price, address or listing" },
     { value: "PRIVACY", label: "My personal information" },
     { value: "PARTNER", label: "Partnership or press" },

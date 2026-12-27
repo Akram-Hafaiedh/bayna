@@ -32,9 +32,9 @@ SELECT set_config('app.audit', '{"actorId":"audit_test_admin","actorName":"Test 
 INSERT INTO "User" (id, "publicUserId", email, name, password, role, "updatedAt")
 VALUES ('audit_test_owner', 'audit_test_owner_public', 'owner@audit.test', 'Owner', 'secret-hash', 'COMPANY', now());
 INSERT INTO "Category" (id, name, slug, "updatedAt") VALUES ('audit_test_cat', 'Audit Cat', 'audit-cat', now());
-INSERT INTO "Business" (id, "publicBusinessId", name, "updatedAt")
-VALUES ('audit_test_biz', 'audit_test_biz_pub', 'Audit Business', now());
-INSERT INTO "Shop" (id, "publicShopId", "applicantId", "businessId", name, city, "updatedAt")
+INSERT INTO "Company" (id, "publicCompanyId", name, "updatedAt")
+VALUES ('audit_test_biz', 'audit_test_biz_pub', 'Audit Company', now());
+INSERT INTO "Shop" (id, "publicShopId", "applicantId", "companyId", name, city, "updatedAt")
 VALUES ('audit_test_prov', 'audit_test_prov_pub', 'audit_test_owner', 'audit_test_biz', 'Audit Shop', 'Tunis', now());
 INSERT INTO "Product" (id, "shopId", name, price, images, "updatedAt")
 VALUES ('audit_test_p1', 'audit_test_prov', 'P1', 12.500, '{}', now()),

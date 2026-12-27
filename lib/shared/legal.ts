@@ -27,7 +27,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         list: [
             "Your account: your name, your email address, your phone number if you give one, and your password. We never store the password itself, only a scrambled version that cannot be turned back into it.",
             "If you run a shop: the shop's name, description, phone and WhatsApp numbers, street address, city, governorate and the position of its pin on the map, plus its products and prices.",
-            "If you run a business: its company name and, if you fill them in, its legal name, tax number, trade registry number and billing contact.",
+            "If you run a company: its company name and, if you fill them in, its legal name, tax number, trade registry number and billing contact.",
             "Your team: the people you invite, the role each one has, and the invitations you send.",
             "Sign-in information: when and from which device, browser and IP address you signed in, so you can see and end your own sessions and so we can spot misuse.",
             "An activity log: who changed what and when (for example a price, a role or a shop address), kept to protect accounts and to settle disagreements.",
@@ -39,7 +39,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         title: "What is public and what is not",
         paragraphs: [
             "Once a shop is approved, what you enter about it is meant to be seen by customers: its name, description, phone and WhatsApp numbers, address, map pin, and its products and prices.",
-            "Your email address, your password and your sign-in information are never shown to customers. People in your business or shop team see each other according to their roles.",
+            "Your email address, your password and your sign-in information are never shown to customers. People in your company or shop team see each other according to their roles.",
         ],
     },
     {
@@ -67,7 +67,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         id: "cookies",
         title: "Cookies",
         paragraphs: [
-            "We use only the cookies the service needs to work: one that keeps you signed in, and small ones that remember which shop or business you were working in. We do not use advertising or tracking cookies today. If that changes we will update this page and ask you first where the law requires it.",
+            "We use only the cookies the service needs to work: one that keeps you signed in, and small ones that remember which shop or company you were working in. We do not use advertising or tracking cookies today. If that changes we will update this page and ask you first where the law requires it.",
         ],
     },
     {
@@ -133,7 +133,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
             "A new shop is reviewed by us before it goes live, and we may refuse it or ask for changes.",
             "What you publish must be true: your address, your map pin, your products and your prices. Keep them up to date.",
             "You may only list things you are allowed to sell under Tunisian law.",
-            "A business is responsible for its team: what the people you invite do in your business and your shops is your responsibility.",
+            "A company is responsible for its team: what the people you invite do in your company and your shops is your responsibility.",
             "We may block a product, or suspend a shop, that breaks these terms or the law, or that puts customers at risk. We will tell you why.",
         ],
     },
@@ -141,8 +141,8 @@ export const TERMS_SECTIONS: LegalSection[] = [
         id: "plans",
         title: "Plans and payment",
         paragraphs: [
-            `${NAME} has a free plan and paid plans. A plan belongs to a business and sets limits, such as how many shops, products and team members it can have. Prices are in Tunisian dinars (TND) and are shown on the Plans page.`,
-            "Paid plans are set up with us for now. If a limit is reached you keep everything you already have, but cannot add more until you change plan or free some room. If a paid period ends, the business returns to the free plan and keeps its shops and products.",
+            `${NAME} has a free plan and paid plans. A plan belongs to a company and sets limits, such as how many shops, products and team members it can have. Prices are in Tunisian dinars (TND) and are shown on the Plans page.`,
+            "Paid plans are set up with us for now. If a limit is reached you keep everything you already have, but cannot add more until you change plan or free some room. If a paid period ends, the company returns to the free plan and keeps its shops and products.",
             "We may change plans and prices. A change applies from your next period, and we will tell you before it does.",
         ],
     },

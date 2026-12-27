@@ -1,7 +1,7 @@
 "use client"
 // components/access/TeamSection.tsx
 // One team list: the people, the pending invitations, and the invite form, for one level (a shop or
-// its business). The server page decides what this person may do and passes it in; the routes check
+// its company). The server page decides what this person may do and passes it in; the routes check
 // everything again. Black and white like the rest of the site; ask with useConfirm, report with useToast.
 import { useMemo, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
@@ -75,7 +75,7 @@ export default function TeamSection({
     hideInviteForm,
     footer,
 }: {
-    scope: "SHOP" | "BUSINESS"
+    scope: "SHOP" | "COMPANY"
     title: string
     subtitle: string
     members: TeamMemberView[]
@@ -83,11 +83,11 @@ export default function TeamSection({
     /** roles this person may hand out (the same list is used for invitations and role changes) */
     roles: RoleChoice[]
     can: TeamCan
-    /** the shop or business this list is about; leave out for "the one I am working in" */
+    /** the shop or company this list is about; leave out for "the one I am working in" */
     targetId?: string
-    /** hide this list's own invite form (the Business team page has one form for every place) */
+    /** hide this list's own invite form (the Company team page has one form for every place) */
     hideInviteForm?: boolean
-    /** shown under the list, in the same column (the shop page puts "Through the business" here) */
+    /** shown under the list, in the same column (the shop page puts "Through the company" here) */
     footer?: ReactNode
 }) {
     const router = useRouter()
@@ -234,7 +234,7 @@ export default function TeamSection({
     }
 
     // The link that was just made, or the error: next to the invite form when this list has one, otherwise
-    // (the Business page has one form for every place) at the top of the list
+    // (the Company page has one form for every place) at the top of the list
     const feedback = (
         <>
             {error && (

@@ -8,19 +8,19 @@ export type MemberAssignment = AssignmentInput & { userId: string }
 
 /**
  * Pure: the distinct people who hold `key` in `shopId`, from a list of assignments. Pass the
- * shop's `businessId` so business-level members (an owner, an accountant) count too.
+ * shop's `companyId` so company-level members (an owner, an accountant) count too.
  */
 export function membersWithPermission(
     rows: readonly MemberAssignment[],
     shopId: string,
     key: ShopPermission,
     now: Date = new Date(),
-    businessId: string | null = null
+    companyId: string | null = null
 ): string[] {
     const byUser = new Map<string, AssignmentInput[]>()
     for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r])
     return [...byUser.entries()]
-        .filter(([, list]) => can(list, key, { shopId, businessId }, now))
+        .filter(([, list]) => can(list, key, { shopId, companyId }, now))
         .map(([userId]) => userId)
 }
 
@@ -34,9 +34,9 @@ export async function loadShopMembersWith(
     const out = new Map<string, string[]>()
     if (shopIds.length === 0) return out
 
-    const shops = await tx.shop.findMany({ where: { id: { in: shopIds } }, select: { id: true, businessId: true } })
-    const businessOf = new Map(shops.map((s) => [s.id, s.businessId]))
-    const businessIds = [...new Set(shops.flatMap((s) => (s.businessId ? [s.businessId] : [])))]
+    const shops = await tx.shop.findMany({ where: { id: { in: shopIds } }, select: { id: true, companyId: true } })
+    const companyOf = new Map(shops.map((s) => [s.id, s.companyId]))
+    const companyIds = [...new Set(shops.flatMap((s) => (s.companyId ? [s.companyId] : [])))]
 
     const rows = await tx.accessAssignment.findMany({
         where: {
@@ -44,21 +44,21 @@ export async function loadShopMembersWith(
             user: { status: "ACTIVE", deletedAt: null },
             OR: [
                 { scope: "SHOP", shopId: { in: shopIds } },
-                { scope: "BUSINESS", businessId: { in: businessIds } },
+                { scope: "COMPANY", companyId: { in: companyIds } },
             ],
         },
         select: {
             userId: true,
             scope: true,
             shopId: true,
-            businessId: true,
+            companyId: true,
             status: true,
             expiresAt: true,
             role: { select: { name: true, permissions: true } },
         },
     })
     for (const id of shopIds) {
-        out.set(id, membersWithPermission(rows, id, key, now, businessOf.get(id) ?? null))
+        out.set(id, membersWithPermission(rows, id, key, now, companyOf.get(id) ?? null))
     }
     return out
 }

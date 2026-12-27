@@ -1,6 +1,6 @@
 "use client"
 // components/shell/BackofficeSidebar.tsx
-// The single left navigation of the back office, shared by the shop and business
+// The single left navigation of the back office, shared by the shop and company
 // areas: identity block (the workspace switcher trigger), grouped links and a
 // small footer. Groups arrive already resolved and permission-filtered
 // (lib/backoffice/sidebar-nav.ts); this only draws them. `active` marks the

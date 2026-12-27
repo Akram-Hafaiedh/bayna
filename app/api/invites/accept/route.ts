@@ -11,9 +11,9 @@ import { withAudit, logActivity } from "@/lib/audit/run"
 import { hashInviteToken, inviteState, isPlausibleToken } from "@/lib/access/invite-token"
 import { ACCEPT_ERRORS, checkAcceptable } from "@/lib/access/invite-accept"
 import { assertTeamKeepsOwner, targetLabel, TeamError } from "@/lib/access/team-actions"
-import { notifications, notify, shopPublicIds, businessPublicIds } from "@/lib/notifications"
+import { notifications, notify, shopPublicIds, companyPublicIds } from "@/lib/notifications"
 import { checkStaffAccount } from "@/lib/access/staff-rules"
-import { STAFF_PLACE, assertStaffKeepsOwner, worksInShopOrBusiness } from "@/lib/access/staff-actions"
+import { STAFF_PLACE, assertStaffKeepsOwner, worksInShopOrCompany } from "@/lib/access/staff-actions"
 
 export async function POST(req: Request) {
     try {
@@ -33,10 +33,10 @@ export async function POST(req: Request) {
         const invite = await prisma.accessInvite.findUnique({
             where: { tokenHash: hashInviteToken(token) },
             select: {
-                id: true, scope: true, shopId: true, businessId: true, email: true, status: true, expiresAt: true, invitedById: true,
-                role: { select: { id: true, name: true, permissions: true, businessId: true, shopId: true } },
-                shop: { select: { id: true, businessId: true, deletedAt: true } },
-                business: { select: { id: true, deletedAt: true } },
+                id: true, scope: true, shopId: true, companyId: true, email: true, status: true, expiresAt: true, invitedById: true,
+                role: { select: { id: true, name: true, permissions: true, companyId: true, shopId: true } },
+                shop: { select: { id: true, companyId: true, deletedAt: true } },
+                company: { select: { id: true, deletedAt: true } },
             },
         })
         if (!invite) return NextResponse.json({ error: "This invitation link is not valid" }, { status: 404 })
@@ -51,9 +51,9 @@ export async function POST(req: Request) {
                 accountActive: user.status === "ACTIVE" && !user.deletedAt,
             })
             if (!verdict.ok) return NextResponse.json({ error: verdict.error }, { status: verdict.status })
-            const account = checkStaffAccount(await worksInShopOrBusiness(prisma, user.id))
+            const account = checkStaffAccount(await worksInShopOrCompany(prisma, user.id))
             if (!account.ok) return NextResponse.json({ error: account.error }, { status: 403 })
-            if (invite.role.businessId || invite.role.shopId) return NextResponse.json({ error: "This invitation link is not valid" }, { status: 404 })
+            if (invite.role.companyId || invite.role.shopId) return NextResponse.json({ error: "This invitation link is not valid" }, { status: 404 })
 
             const staffActor: AuditActor = {
                 actorId: user.id,
@@ -104,12 +104,12 @@ export async function POST(req: Request) {
             state: inviteState(invite),
             inviteEmail: invite.email,
             userEmail: user.email,
-            targetGone: scope === "SHOP" ? !invite.shop || !!invite.shop.deletedAt : !invite.business || !!invite.business.deletedAt,
+            targetGone: scope === "SHOP" ? !invite.shop || !!invite.shop.deletedAt : !invite.company || !!invite.company.deletedAt,
             accountActive: user.status === "ACTIVE" && !user.deletedAt,
         })
         if (!verdict.ok) return NextResponse.json({ error: verdict.error }, { status: verdict.status })
 
-        const levelId = (scope === "SHOP" ? invite.shopId : invite.businessId)!
+        const levelId = (scope === "SHOP" ? invite.shopId : invite.companyId)!
         const label = await targetLabel(prisma, scope, levelId)
         const actor: AuditActor = {
             actorId: user.id,
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
             if (claimed.count === 0) throw new TeamError(ACCEPT_ERRORS.accepted, 409)
 
             const existing = await tx.accessAssignment.findFirst({
-                where: scope === "SHOP" ? { userId: user.id, scope, shopId: levelId } : { userId: user.id, scope, businessId: levelId },
+                where: scope === "SHOP" ? { userId: user.id, scope, shopId: levelId } : { userId: user.id, scope, companyId: levelId },
                 select: { id: true },
             })
             if (existing) {
@@ -137,8 +137,8 @@ export async function POST(req: Request) {
                 const owner = await assertTeamKeepsOwner(
                     tx,
                     scope === "SHOP"
-                        ? { scope, shopId: levelId, businessId: invite.shop?.businessId ?? null }
-                        : { scope, businessId: levelId },
+                        ? { scope, shopId: levelId, companyId: invite.shop?.companyId ?? null }
+                        : { scope, companyId: levelId },
                     { type: "set_role", assignmentId: existing.id, newPermissions: invite.role.permissions }
                 )
                 if (!owner.ok) throw new TeamError(owner.error, 409)
@@ -150,7 +150,7 @@ export async function POST(req: Request) {
                         roleId: invite.role.id,
                         scope,
                         shopId: scope === "SHOP" ? levelId : null,
-                        businessId: scope === "BUSINESS" ? levelId : null,
+                        companyId: scope === "COMPANY" ? levelId : null,
                         status: "ACTIVE",
                         invitedById: invite.invitedById,
                     },
@@ -174,17 +174,17 @@ export async function POST(req: Request) {
                     where: label,
                     role: invite.role.name,
                     shop: scope === "SHOP" ? (await shopPublicIds(tx, [levelId])).get(levelId) ?? null : null,
-                    business: scope === "BUSINESS" ? (await businessPublicIds(tx, [levelId])).get(levelId) ?? null : null,
+                    company: scope === "COMPANY" ? (await companyPublicIds(tx, [levelId])).get(levelId) ?? null : null,
                 }))
             }
         })
 
-        // Which shop to open: the shop itself, or the first live shop of the business
+        // Which shop to open: the shop itself, or the first live shop of the company
         const shop =
             scope === "SHOP"
                 ? await prisma.shop.findFirst({ where: { id: levelId, status: "ACTIVE", deletedAt: null }, select: { id: true } })
                 : await prisma.shop.findFirst({
-                    where: { businessId: levelId, status: "ACTIVE", deletedAt: null },
+                    where: { companyId: levelId, status: "ACTIVE", deletedAt: null },
                     orderBy: { id: "asc" },
                     select: { id: true },
                 })

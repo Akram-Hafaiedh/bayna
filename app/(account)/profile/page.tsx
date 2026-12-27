@@ -64,7 +64,7 @@ export default function ProfilePage() {
     const shownLang: Language = lang
 
     const [data, setData] = useState<ProfileData | null>(null)
-    const [businesses, setBusinesses] = useState<{ id: string; name: string; shopCount: number }[]>([])
+    const [companies, setCompanies] = useState<{ id: string; name: string; shopCount: number }[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
 
@@ -82,9 +82,9 @@ export default function ProfilePage() {
     useEffect(() => {
         async function load() {
             try {
-                const [profileRes, bizRes] = await Promise.all([fetch("/api/profile", { cache: "no-store" }), fetch("/api/me/businesses", { cache: "no-store" })])
+                const [profileRes, companyRes] = await Promise.all([fetch("/api/profile", { cache: "no-store" }), fetch("/api/me/companies", { cache: "no-store" })])
                 const profileJson = await profileRes.json()
-                const bizJson = await bizRes.json()
+                const companyJson = await companyRes.json()
 
                 if (profileJson.user) {
                     const u = profileJson.user as ProfileData & { preferences?: { priceDisplay?: string; dateFormat?: string } | null }
@@ -104,7 +104,7 @@ export default function ProfilePage() {
                     setTimezone(tz)
                     setSaved({ name: u.name ?? "", phone: phoneLocal, language: lang, priceDisplay: pd, dateFormat: df, timezone: tz })
                 }
-                if (Array.isArray(bizJson.businesses)) setBusinesses(bizJson.businesses)
+                if (Array.isArray(companyJson.companies)) setCompanies(companyJson.companies)
             } catch {
                 toast.error(t("profile.loadError"))
             } finally {
@@ -340,7 +340,7 @@ export default function ProfilePage() {
             <aside className="flex min-w-0 flex-col gap-5">
                 <InfoCard title={t("profile.atAGlance")}>
                     <InfoRow label={t("profile.memberSince")}>{memberSince}</InfoRow>
-                    <InfoRow label={t("profile.businesses")}>{businesses.length}</InfoRow>
+                    <InfoRow label={t("profile.companies")}>{companies.length}</InfoRow>
                     <InfoRow label={t("profile.lastSignIn")}>{lastLogin}</InfoRow>
                 </InfoCard>
 
