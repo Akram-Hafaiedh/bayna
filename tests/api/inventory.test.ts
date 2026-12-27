@@ -20,7 +20,7 @@ import { getProductStats, listProducts } from "@/lib/shops/shop-products"
 import { parseProductFilters } from "@/lib/products/product-filters"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, purgeTestWarehouses, signInAs, signOut } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, purgeTestWarehouses, signInAs, signOut, plainQty } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let marsa = { id: "", publicShopId: "" }
@@ -63,8 +63,8 @@ async function aProduct(stock = 10) {
 
 // Ids in these tests are public ids, as the routes give and take them; the database ids stay in here
 const level = async (productId: string, warehouseId: string) =>
-    (await prisma.stockLevel.findFirst({ where: { product: { publicProductId: productId }, warehouse: { publicWarehouseId: warehouseId } } }))?.quantity ?? 0
-const total = async (productId: string) => (await prisma.product.findUniqueOrThrow({ where: { publicProductId: productId } })).stock
+    Number((await prisma.stockLevel.findFirst({ where: { product: { publicProductId: productId }, warehouse: { publicWarehouseId: warehouseId } } }))?.quantity ?? 0)
+const total = async (productId: string) => Number((await prisma.product.findUniqueOrThrow({ where: { publicProductId: productId } })).stock)
 
 describe("warehouses", () => {
     test("the list needs someone who works in the shop; a viewer may read it", async () => {
@@ -84,7 +84,7 @@ describe("warehouses", () => {
         expect((await call(createWarehouse, { headers: asMarsa(), body: place() })).status).toBe(403)
         const id = await aWarehouse()
         const row = await prisma.warehouse.findUniqueOrThrow({ where: { publicWarehouseId: id } })
-        expect(row).toMatchObject({ shopId: marsa.id, isDefault: false, archivedAt: null })
+        expect(plainQty(row)).toMatchObject({ shopId: marsa.id, isDefault: false, archivedAt: null })
         expect(row.latitude).not.toBeNull() // the governorate centre
         expect(await prisma.activityLog.count({ where: { entityType: "Warehouse", entityId: row.id, action: "CREATE" } })).toBe(1)
     })
@@ -171,7 +171,7 @@ describe("manual movements", () => {
         expect(await total(p)).toBe(20)
 
         const rows = await prisma.stockMovement.findMany({ where: { product: { publicProductId: p } }, orderBy: { createdAt: "asc" } })
-        expect(rows.map((r) => [r.type, r.quantity, r.balanceAfter])).toEqual([
+        expect(rows.map((r) => [r.type, Number(r.quantity), Number(r.balanceAfter)])).toEqual([
             ["RECEIVED", 10, 10], ["RECEIVED", 5, 15], ["ADJUSTED", -3, 12], ["COUNTED", 8, 20],
         ])
         expect(rows[1].reason).toBe("Delivery")
@@ -192,7 +192,7 @@ describe("manual movements", () => {
         expect(res.status).toBe(201)
         expect(await level(p, main.publicWarehouseId)).toBe(7)
         const row = await prisma.stockMovement.findFirstOrThrow({ where: { product: { publicProductId: p }, type: "RETURNED" } })
-        expect(row).toMatchObject({ quantity: 2, balanceAfter: 7, reasonCode: "CUSTOMER_RETURN", reason: "Wrong size", orderId: null })
+        expect(plainQty(row)).toMatchObject({ quantity: 2, balanceAfter: 7, reasonCode: "CUSTOMER_RETURN", reason: "Wrong size", orderId: null })
     })
 
     test("the reason is required, must fit the change, and Other needs a note", async () => {
@@ -282,7 +282,7 @@ describe("transfers", () => {
         const toRow = await prisma.warehouse.findUniqueOrThrow({ where: { publicWarehouseId: to }, select: { id: true } })
         const transferId = (res.json?.transfer as { transferId: string }).transferId
         const rows = await prisma.stockMovement.findMany({ where: { transferId }, orderBy: { quantity: "asc" } })
-        expect(rows.map((r) => [r.type, r.warehouseId, r.quantity, r.balanceAfter])).toEqual([
+        expect(rows.map((r) => [r.type, r.warehouseId, Number(r.quantity), Number(r.balanceAfter)])).toEqual([
             ["TRANSFER_OUT", main.id, -4, 6], ["TRANSFER_IN", toRow.id, 4, 4],
         ])
     })
@@ -373,7 +373,7 @@ describe("products and the ledger", () => {
         expect(await level(p, main.publicWarehouseId)).toBe(7)
         const rows = await prisma.stockMovement.findMany({ where: { product: { publicProductId: p } } })
         expect(rows).toHaveLength(1)
-        expect(rows[0]).toMatchObject({ type: "RECEIVED", quantity: 7, balanceAfter: 7, reasonCode: "OPENING_STOCK", reason: null })
+        expect(plainQty(rows[0])).toMatchObject({ type: "RECEIVED", quantity: 7, balanceAfter: 7, reasonCode: "OPENING_STOCK", reason: null })
         // no stock, no row
         await signInAs(OWNER)
         const res = await call(createProduct, { headers: asMarsa(), body: { name: uniq(), price: 5, stock: 0 } })
@@ -388,7 +388,7 @@ describe("products and the ledger", () => {
         expect(await level(p, main.publicWarehouseId)).toBe(12)
         expect(await total(p)).toBe(12)
         const last = await prisma.stockMovement.findFirstOrThrow({ where: { product: { publicProductId: p } }, orderBy: { createdAt: "desc" } })
-        expect(last).toMatchObject({ type: "COUNTED", quantity: 5, balanceAfter: 12, reasonCode: "PRODUCT_EDIT" })
+        expect(plainQty(last)).toMatchObject({ type: "COUNTED", quantity: 5, balanceAfter: 12, reasonCode: "PRODUCT_EDIT" })
     })
 
     test("with several warehouses the product form cannot set the stock: 409, nothing changes", async () => {
@@ -411,7 +411,7 @@ describe("reorder point and the stock view", () => {
         const p = await aProduct(10)
         const body = (reorderPoint: unknown) => ({ productId: p, warehouseId: main.publicWarehouseId, reorderPoint })
         expect((await call(setReorder, { method: "PATCH", headers: asMarsa(), body: body(4) })).status).toBe(200)
-        expect((await prisma.stockLevel.findFirstOrThrow({ where: { product: { publicProductId: p }, warehouseId: main.id } })).reorderPoint).toBe(4)
+        expect(Number((await prisma.stockLevel.findFirstOrThrow({ where: { product: { publicProductId: p }, warehouseId: main.id } })).reorderPoint)).toBe(4)
         expect((await call(setReorder, { method: "PATCH", headers: asMarsa(), body: body(null) })).status).toBe(200)
         expect((await prisma.stockLevel.findFirstOrThrow({ where: { product: { publicProductId: p }, warehouseId: main.id } })).reorderPoint).toBeNull()
         expect((await call(setReorder, { method: "PATCH", headers: asMarsa(), body: body(-1) })).status).toBe(400)

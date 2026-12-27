@@ -61,7 +61,7 @@ async function order(products: { publicProductId: string }[], quantity = 10) {
 
 const act = (shop: TestShop, slice: string, action: string) => call(shopMove, { method: "PATCH", headers: at(shop), params: { publicOrderShopId: slice }, body: { action } })
 const cancel = (id: string, slice?: string) => call(buyerMove, { method: "PATCH", params: { publicOrderId: id }, body: { action: "cancel", slice } })
-const stockOf = async (id: string) => (await prisma.product.findUniqueOrThrow({ where: { id }, select: { stock: true } })).stock
+const stockOf = async (id: string) => Number((await prisma.product.findUniqueOrThrow({ where: { id }, select: { stock: true } })).stock)
 const sliceOf = (id: string) => prisma.orderShop.findUniqueOrThrow({ where: { id }, select: { status: true, history: { orderBy: { createdAt: "asc" }, select: { toStatus: true, actor: true } } } })
 const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id }, select: { status: true } })).status
 const makeLate = (id: string) => prisma.orderShop.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 60_000) } })

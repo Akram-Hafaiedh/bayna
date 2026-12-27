@@ -9,7 +9,7 @@ import { GET as getProduct, PATCH as updateProduct, DELETE as deleteProduct } fr
 import { POST as restoreProduct } from "@/app/api/shop/products/[publicProductId]/restore/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut, plainQty } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let tunis = { id: "", publicShopId: "" }
@@ -75,7 +75,7 @@ describe("creating", () => {
         expect(res.status).toBe(201)
         const id = (res.json?.product as { id: string }).id
         const row = await prisma.product.findUniqueOrThrow({ where: { publicProductId: id } })
-        expect(row).toMatchObject({ shopId: tunis.id, name: body.name, status: "ACTIVE", stock: 3 })
+        expect(plainQty(row)).toMatchObject({ shopId: tunis.id, name: body.name, status: "ACTIVE", stock: 3 })
         expect(Number(row.price)).toBe(12.5)
         // the audit trigger logged the creation
         expect(await prisma.activityLog.count({ where: { entityType: "Product", entityId: row.id, action: "CREATE" } })).toBe(1)
@@ -120,7 +120,7 @@ describe("editing", () => {
         const stock = await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: p.publicProductId }, body: { stock: 42 } })
         expect(stock.status).toBe(200)
         const row = await prisma.product.findUniqueOrThrow({ where: { id: p.id } })
-        expect(row.stock).toBe(42)
+        expect(Number(row.stock)).toBe(42)
         expect(Number(row.price)).toBe(10)
     })
 
@@ -136,7 +136,7 @@ describe("editing", () => {
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: other.publicProductId }, body: { stock: 1 } })).status).toBe(404)
         expect((await call(getProduct, { method: "GET", headers: asTunis(), params: { publicProductId: other.publicProductId } })).status).toBe(404)
         expect((await call(updateProduct, { method: "PATCH", headers: asTunis(), params: { publicProductId: "nope" }, body: { stock: 1 } })).status).toBe(404)
-        expect((await prisma.product.findUniqueOrThrow({ where: { id: other.id } })).stock).toBe(5)
+        expect(Number((await prisma.product.findUniqueOrThrow({ where: { id: other.id } })).stock)).toBe(5)
     })
 
     test("a shop cannot block, or unblock, its own product", async () => {

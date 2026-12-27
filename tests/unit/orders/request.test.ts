@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { feeTo, groupByShop, lineProblem, requestTotals, type RequestLine } from "@/lib/orders/request"
+import { feeTo, groupByShop, lineAmount, lineKey, lineProblem, requestTotals, type RequestLine } from "@/lib/orders/request"
 import { shownStatus, stepsAhead } from "@/lib/orders/order-status"
 
 const line = (o: Partial<RequestLine> = {}): RequestLine => ({
-    productId: "p1", name: "Cement", nameAr: null, unit: "BAG", image: null, shopName: "A", shopPublicId: "a", pickupAddress: "Tunis",
-    deliveryFees: { Tunis: 0, Sfax: 90 }, priceHt: 10, priceTtc: 12.519, stock: 100, minOrderQty: 10, quantity: 20, buyable: true, unavailableReason: null, ...o,
+    productId: "p1", name: "Cement", nameAr: null, pack: null, sold: { unit: "BAG", contentQty: 50, contentUnit: "KILOGRAM" }, decimals: 0, image: null, shopName: "A", shopPublicId: "a", pickupAddress: "Tunis",
+    deliveryFees: { Tunis: 0, Sfax: 90 }, priceHt: 10, priceTtc: 12.519, stock: 100, min: 10, quantity: 20, buyable: true, unavailableReason: null, ...o,
 })
 
 describe("send request", () => {
@@ -31,6 +31,15 @@ describe("send request", () => {
         const shops = groupByShop([line(), line({ productId: "p2", buyable: false })])
         expect(requestTotals(shops, {}, "Sfax")).toEqual({ ht: 200, tax: 50.38, delivery: 0, total: 250.38 })
         expect(requestTotals(shops, { a: "DELIVERY" }, "Sfax")).toEqual({ ht: 200, tax: 50.38, delivery: 90, total: 340.38 })
+    })
+
+    it("rounds a decimal quantity to the millime, like the order", () => {
+        expect(lineAmount(12.519, 2.5)).toBe(31.298)
+        expect(lineAmount(null, 3)).toBe(0)
+    })
+
+    it("keeps single units and packs of one product apart", () => {
+        expect(lineKey("p1", null)).not.toBe(lineKey("p1", "k1"))
     })
 })
 

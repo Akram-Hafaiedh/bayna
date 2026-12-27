@@ -5,8 +5,8 @@ import assert from "node:assert/strict"
 import { countAffected, describeCounts, priceEffect, unitChangeReason } from "@/lib/products/price-review"
 
 test("the reason names both units", () => {
-    assert.equal(unitChangeReason("PIECE", "BAG"), "Unit changed from Piece to Bag")
-    assert.equal(unitChangeReason("SQUARE_METER", "ROLL"), "Unit changed from Square meter (m²) to Roll")
+    assert.equal(unitChangeReason("Piece", "Bag"), "Unit changed from Piece to Bag")
+    assert.equal(unitChangeReason("Square meter (m²)", "Roll"), "Unit changed from Square meter (m²) to Roll")
 })
 
 test("countAffected counts distinct products and shops", () => {

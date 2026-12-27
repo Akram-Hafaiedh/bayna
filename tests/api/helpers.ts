@@ -121,3 +121,7 @@ export async function cleanUp() {
     await prisma.user.deleteMany({ where: { email: { endsWith: `@${TEST_MAIL_DOMAIN}` } } })
     await prisma.accessRole.deleteMany({ where: { scope: "PLATFORM", name: { startsWith: "api-test-" } } })
 }
+
+/** Quantities are decimals in the database; `expect(row).toMatchObject(...)` compares plain numbers. */
+export const plainQty = <T extends object>(row: T) =>
+    Object.fromEntries(Object.entries(row).map(([k, v]) => [k, ["stock", "quantity", "balanceAfter", "minOrderQty"].includes(k) && v !== null ? Number(v) : v]))

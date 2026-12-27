@@ -10,7 +10,7 @@ import { PATCH as updateProduct } from "@/app/api/shop/products/[publicProductId
 import { POST as cloneProduct } from "@/app/api/shop/products/[publicProductId]/clone/route"
 import { SHOP_NAMES } from "@/prisma/seed/seeders/users"
 import { SHOP_HEADER } from "@/lib/shops/shop-paths"
-import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut } from "./helpers"
+import { call, cleanUp, demo, prisma, purgeTestProducts, signInAs, signOut, plainQty } from "./helpers"
 
 const OWNER = "carthage@demo.bayna.test"
 let marsa = { id: "", publicShopId: "" }
@@ -54,7 +54,7 @@ describe("make a copy", () => {
         const copy = await copyOf(source)
         const row = await prisma.product.findUniqueOrThrow({ where: { publicProductId: copy.id } })
         expect(copy.name).toBe(`${before.name} (copy)`)
-        expect(row).toMatchObject({
+        expect(plainQty(row)).toMatchObject({
             shopId: marsa.id, status: "DRAFT", brand: "Acme", description: "Grey", minOrderQty: 5, unit: before.unit,
             categoryId: before.categoryId, stock: 0, sku: null, catalogItemId: null, deletedAt: null,
         })
@@ -62,7 +62,7 @@ describe("make a copy", () => {
         expect(row.priceUpdatedAt).not.toBeNull()
         // the original is untouched
         const after = await prisma.product.findUniqueOrThrow({ where: { publicProductId: source } })
-        expect(after).toMatchObject({ stock: 7, sku: "REF-1", status: before.status })
+        expect(plainQty(after)).toMatchObject({ stock: 7, sku: "REF-1", status: before.status })
         // no stock history for the copy
         expect(await prisma.stockMovement.count({ where: { product: { publicProductId: copy.id } } })).toBe(0)
     })
