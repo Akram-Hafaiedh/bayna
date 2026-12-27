@@ -17,14 +17,17 @@ export default function TaxFields({
     onChange,
     price,
     canEdit,
+    lockedNote = "Taxes are shared by your company's shops. You can see them here but not change them.",
 }: {
-    /** Every tax of the shop, in the order they apply */
+    /** Every tax of the company, in the order they apply */
     taxes: TaxRow[]
     value: TaxFormValue
     onChange: (next: TaxFormValue) => void
     /** The price before tax, as typed in the form */
     price: string
     canEdit: boolean
+    /** Why the taxes are read only */
+    lockedNote?: string
 }) {
     const shopHref = useShopHref()
     const chosen = taxes.filter((t) => t.isActive && value.taxIds.includes(t.id))
@@ -47,7 +50,7 @@ export default function TaxFields({
     return (
         <Section title="Taxes" description="The price above is before tax. Choose the taxes this product carries, or mark it exempt.">
             {!canEdit && (
-                <p className="rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">You can see the taxes of this product but not change them.</p>
+                <p className="rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">{lockedNote}</p>
             )}
 
             <label className="flex items-start gap-2.5 text-sm text-zinc-700">
@@ -67,8 +70,8 @@ export default function TaxFields({
             {!value.taxExempt && (
                 taxes.length === 0 ? (
                     <p className="text-sm text-zinc-500">
-                        You have no taxes yet.{" "}
-                        <Link href={shopHref("taxes")} className="font-medium text-zinc-900 underline">Add your taxes</Link>
+                        Your company has no taxes yet.{" "}
+                        {canEdit && <Link href={shopHref("taxes")} className="font-medium text-zinc-900 underline">Add your taxes</Link>}
                     </p>
                 ) : (
                     <ul className="space-y-2" aria-label="Taxes">

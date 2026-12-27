@@ -1,6 +1,6 @@
 "use client"
 // components/pricing/TaxesManager.tsx
-// The shop's taxes: add, edit, switch on or off, reorder, delete. The order is the order they apply in, so
+// The company's taxes: add, edit, switch on or off, reorder, delete. The order is the order they apply in, so
 // it is shown, and a worked example (a price of 100) shows what the taxes add up to.
 import { useState } from "react"
 import Link from "next/link"
@@ -94,6 +94,10 @@ export default function TaxesManager({
                     </button>
                 )}
             </TaxesHeader>
+
+            {!canManage && (
+                <p className="rounded-lg bg-zinc-50 px-4 py-3 text-sm text-zinc-600">Only people with a company role can change taxes.</p>
+            )}
 
             {toSetCount > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

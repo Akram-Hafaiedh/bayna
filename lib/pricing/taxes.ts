@@ -1,5 +1,5 @@
 // lib/pricing/taxes.ts
-// Reads for the tax screens and API: the shop's taxes in the order they apply, with how many products carry each.
+// Reads for the tax screens and API: the company's taxes in the order they apply, with how many products carry each.
 // Writes are in price-actions.ts.
 import { prisma } from "@/lib/prisma"
 import { publicIds } from "@/lib/shared/public-id"
@@ -17,9 +17,9 @@ export type TaxRow = {
     productCount: number
 }
 
-export async function listTaxes(shopId: string): Promise<TaxRow[]> {
+export async function listTaxes(companyId: string): Promise<TaxRow[]> {
     const rows = await prisma.taxRate.findMany({
-        where: { shopId },
+        where: { companyId },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         include: { _count: { select: { products: true } } },
     })
@@ -31,13 +31,13 @@ export async function listTaxes(shopId: string): Promise<TaxRow[]> {
 
 /**
  * The internal ids of the taxes a request names by public id. Null when one is malformed or is not one of this
- * shop's taxes, so a product can never carry another shop's tax.
+ * company's taxes, so a product can never carry another company's tax.
  */
-export async function resolveTaxIds(shopId: string, asked: string[]): Promise<string[] | null> {
+export async function resolveTaxIds(companyId: string, asked: string[]): Promise<string[] | null> {
     const ids = publicIds(asked)
     if (ids.length !== asked.length) return null
     if (ids.length === 0) return []
-    const rows = await prisma.taxRate.findMany({ where: { publicTaxId: { in: ids }, shopId }, select: { id: true } })
+    const rows = await prisma.taxRate.findMany({ where: { publicTaxId: { in: ids }, companyId }, select: { id: true } })
     return rows.length === new Set(ids).size ? rows.map((r) => r.id) : null
 }
 

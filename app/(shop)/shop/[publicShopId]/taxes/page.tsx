@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import { requireShopPage } from "@/lib/shops/shop-auth"
 import { shopPath } from "@/lib/shops/shop-paths"
-import { shopCan } from "@/lib/access/page"
+import { companyCan } from "@/lib/access/page"
 import { listTaxes } from "@/lib/pricing/taxes"
 import { countTaxToSet } from "@/lib/shops/shop-products"
 import TaxesManager from "@/components/pricing/TaxesManager"
@@ -41,9 +41,9 @@ async function Content({ params }: { params: Params }) {
         )
     }
     const [taxes, toSetCount, perms] = await Promise.all([
-        listTaxes(shop.id),
+        listTaxes(shop.companyId),
         countTaxToSet(shop.id),
-        shopCan(shop.id, ["pricing.tax.manage"] as const),
+        companyCan(shop.companyId, ["pricing.tax.manage"] as const),
     ])
     return (
         <TaxesManager

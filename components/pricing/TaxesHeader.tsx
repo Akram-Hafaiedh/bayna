@@ -6,7 +6,7 @@ export default function TaxesHeader({ children }: { children?: React.ReactNode }
             <div>
                 <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Taxes</h1>
                 <p className="mt-1 text-sm text-zinc-500">
-                    You enter the price before tax. Each product carries the taxes you choose, and buyers see the price with tax.
+                    You enter the price before tax. Each product carries the taxes you choose, and buyers see the price with tax. Taxes are shared by all your company&apos;s shops.
                 </p>
             </div>
             {children}
