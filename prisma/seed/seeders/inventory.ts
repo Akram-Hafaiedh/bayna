@@ -39,7 +39,7 @@ export const inventory: Seeder = {
     async run({ prisma, log }) {
         const shops = await prisma.shop.findMany({
             where: { deletedAt: null, status: "ACTIVE", name: { startsWith: "Demo - " } },
-            select: { id: true, name: true, address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true },
+            select: { id: true, companyId: true, name: true, address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true },
             orderBy: { name: "asc" },
         })
         if (shops.length === 0) throw new SeedError("There are no demo shops. Run: npm run seed shops,products")
@@ -48,11 +48,11 @@ export const inventory: Seeder = {
         let levels = 0
         let transfers = 0
         for (const shop of shops) {
-            let main = await prisma.warehouse.findFirst({ where: { shopId: shop.id, isDefault: true, archivedAt: null }, select: { id: true } })
+            let main = await prisma.warehouse.findFirst({ where: { archivedAt: null, shops: { some: { shopId: shop.id, isDefault: true } } }, select: { id: true } })
             if (!main) {
                 main = await prisma.warehouse.create({
                     data: {
-                        shopId: shop.id, name: "Main warehouse", isDefault: true,
+                        companyId: shop.companyId, name: "Main warehouse", shops: { create: { shopId: shop.id, isDefault: true } },
                         address: shop.address, city: shop.city, governorate: shop.governorate,
                         latitude: shop.latitude, longitude: shop.longitude, locationSource: shop.locationSource,
                     },
@@ -62,19 +62,19 @@ export const inventory: Seeder = {
             }
 
             // Products that have no level in the main warehouse yet: their current stock becomes the opening stock
-            const products = await prisma.product.findMany({
-                where: { shopId: shop.id, deletedAt: null, stockLevels: { none: { warehouseId: main.id } } },
-                select: { id: true, stock: true },
+            const products = await prisma.shopListing.findMany({
+                where: { shopId: shop.id, deletedAt: null, product: { stockLevels: { none: { warehouseId: main.id } } } },
+                select: { productId: true, stock: true },
             })
             if (products.length > 0) {
                 await prisma.stockLevel.createMany({
-                    data: products.map((p) => ({ productId: p.id, warehouseId: main!.id, quantity: p.stock })),
+                    data: products.map((p) => ({ productId: p.productId, warehouseId: main!.id, quantity: p.stock })),
                 })
                 await prisma.stockMovement.createMany({
                     data: products
                         .filter((p) => Number(p.stock) > 0)
                         .map((p) => ({
-                            shopId: shop.id, warehouseId: main!.id, productId: p.id, type: "RECEIVED" as const,
+                            shopId: shop.id, warehouseId: main!.id, productId: p.productId, type: "RECEIVED" as const,
                             quantity: p.stock, balanceAfter: p.stock, reasonCode: "OPENING_STOCK",
                         })),
                 })
@@ -82,11 +82,11 @@ export const inventory: Seeder = {
             }
 
             if (shop.name !== SECOND_WAREHOUSE.shop) continue
-            const exists = await prisma.warehouse.findFirst({ where: { shopId: shop.id, name: SECOND_WAREHOUSE.name }, select: { id: true } })
+            const exists = await prisma.warehouse.findFirst({ where: { companyId: shop.companyId, name: SECOND_WAREHOUSE.name }, select: { id: true } })
             if (exists) continue
             const second = await prisma.warehouse.create({
                 data: {
-                    shopId: shop.id, name: SECOND_WAREHOUSE.name, isDefault: false,
+                    companyId: shop.companyId, name: SECOND_WAREHOUSE.name, shops: { create: { shopId: shop.id } },
                     address: SECOND_WAREHOUSE.address, city: SECOND_WAREHOUSE.city, governorate: SECOND_WAREHOUSE.governorate,
                     latitude: SECOND_WAREHOUSE.latitude, longitude: SECOND_WAREHOUSE.longitude, locationSource: "IMPORTED",
                 },
@@ -96,7 +96,7 @@ export const inventory: Seeder = {
 
             // Move part of the stock of the first products that have enough, as linked OUT / IN rows
             const movable = await prisma.stockLevel.findMany({
-                where: { warehouseId: main.id, quantity: { gte: 10 }, product: { shopId: shop.id, deletedAt: null } },
+                where: { warehouseId: main.id, quantity: { gte: 10 }, product: { listings: { some: { shopId: shop.id, deletedAt: null } } } },
                 orderBy: { productId: "asc" },
                 take: TRANSFERRED_PRODUCTS,
                 select: { productId: true, quantity: true },
@@ -124,7 +124,7 @@ export const inventory: Seeder = {
         // Reorder points for about 1 level in 5, so the "min" columns and the low-stock states have
         // something to show. Only fills levels that have none yet; deterministic on the product id.
         const open = await prisma.stockLevel.findMany({
-            where: { reorderPoint: null, warehouse: { shop: { name: { startsWith: "Demo - " } }, archivedAt: null } },
+            where: { reorderPoint: null, warehouse: { shops: { some: { shop: { name: { startsWith: "Demo - " } } } }, archivedAt: null } },
             select: { id: true, productId: true, quantity: true },
         })
         const picked = open.filter((l) => hash(`rp:${l.productId}`) % 5 === 0)

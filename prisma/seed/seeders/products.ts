@@ -1,7 +1,8 @@
 // prisma/seed/seeders/products.ts
 // The demo offers: each shop lists a share of the catalogue at its own price level, plus one product that is
-// not in the catalogue. Prices are INVENTED (the price model below), never market data. Offers are matched by
-// (shop, catalogue item), so running twice updates in place and the ids stay stable.
+// not in the catalogue. The product itself belongs to the company, so the two Carthage shops list the same one, each at
+// its own price. Prices are INVENTED (the price model below), never market data. Products are matched by (company,
+// catalogue item), so running twice updates in place and the ids stay stable.
 import { ProductStatus } from "../../../app/generated/prisma/enums"
 import { recomputeProducts } from "../../../lib/pricing/price-actions"
 import { SeedError, Unit, type Seeder } from "../core"
@@ -118,11 +119,13 @@ export const products: Seeder = {
 
         const offersPerItem = new Map<string, number>()
         let totalOffers = 0
+        // The first shop of a company to list an item sets what they share: its cost and SKU
+        const setBy = new Set<string>()
 
         for (const p of SHOPS) {
             const shop = await prisma.shop.findFirst({
                 where: { name: p.name, applicant: { email: p.ownerEmail }, deletedAt: null },
-                select: { id: true },
+                select: { id: true, companyId: true },
             })
             if (!shop) throw new SeedError(`Shop "${p.name}" is missing. Run: npm run seed shops`)
 
@@ -153,50 +156,56 @@ export const products: Seeder = {
             })
             for (const o of offers) offersPerItem.set(o.catalogItemId, (offersPerItem.get(o.catalogItemId) ?? 0) + 1)
 
+            const { id: shopId, companyId } = shop
+            /** Lists the product in this shop, or refreshes its offer. Stock is not rewritten: it is the total of the warehouses (npm run seed inventory) */
+            const list = async (productId: string, o: { price: string; minOrderQty: number | null; stock: number; status: ProductStatus }) => {
+                const { stock, ...offer } = o
+                await prisma.shopListing.upsert({
+                    where: { shopId_productId: { shopId, productId } },
+                    // No taxes yet, so the price with tax is the price (the taxes seeder works it out when it adds some)
+                    create: { shopId, productId, ...offer, stock, priceTtc: offer.price, priceUpdatedAt: new Date() },
+                    update: offer,
+                })
+            }
+
             const existing = await prisma.product.findMany({
-                where: { shopId: shop.id, catalogItemId: { not: null } },
+                where: { companyId, catalogItemId: { not: null } },
+                orderBy: { createdAt: "desc" }, // an item sold in two contents: the oldest wins below
                 select: { id: true, catalogItemId: true },
             })
-            const existingByItem = new Map(existing.map((e) => [e.catalogItemId, e.id]))
-            const toCreate = offers.filter((o) => !existingByItem.has(o.catalogItemId))
-            const toUpdate = offers.filter((o) => existingByItem.has(o.catalogItemId))
-
-            if (toCreate.length > 0) {
-                // No taxes yet, so the price with tax is the price (the taxes seeder works it out when it adds some)
-                await prisma.product.createMany({ data: toCreate.map((o) => ({ shopId: shop.id, ...o, priceTtc: o.price, priceUpdatedAt: new Date() })) })
+            const productOf = new Map(existing.map((e) => [e.catalogItemId!, e.id]))
+            const sharedOf = (o: (typeof offers)[number]) => ({ name: o.name, unit: o.unit, categoryId: o.categoryId, costPrice: o.costPrice, sku: o.sku })
+            for (const o of offers) {
+                const key = `${companyId}:${o.catalogItemId}`
+                const known = productOf.get(o.catalogItemId)
+                if (known && !setBy.has(key)) await prisma.product.update({ where: { id: known }, data: sharedOf(o) })
+                setBy.add(key)
             }
-            // Stock is not rewritten on a re-run: it is the total of the warehouses (npm run seed inventory)
-            for (const { stock: _stock, ...o } of toUpdate) {
-                void _stock
-                await prisma.product.update({ where: { id: existingByItem.get(o.catalogItemId)! }, data: o })
-            }
+            const made = await prisma.product.createManyAndReturn({
+                data: offers.filter((o) => !productOf.has(o.catalogItemId)).map((o) => ({ companyId, catalogItemId: o.catalogItemId, ...sharedOf(o) })),
+                select: { id: true, catalogItemId: true },
+            })
+            for (const m of made) productOf.set(m.catalogItemId!, m.id)
+            for (const o of offers) await list(productOf.get(o.catalogItemId)!, { price: o.price, minOrderQty: o.minOrderQty, stock: o.stock, status: o.status })
 
             // One free-form product (no catalogue link) to exercise the optional relation
             const firstRoot = Object.keys(p.coverage)[0]
             const customCategory = categories.find((c) => c.parentId && catById.get(c.parentId)?.slug === firstRoot)
-            const customName = "Non-catalogue product (demo)"
             const custom = {
-                name: customName,
+                name: "Non-catalogue product (demo)",
                 description: "Example of a shop product that is not linked to the catalogue.",
                 unit: Unit.PIECE,
-                price: "25.000",
                 costPrice: "18.000",
-                stock: 10,
-                status: ProductStatus.ACTIVE,
                 categoryId: customCategory?.id ?? null,
             }
-            const existingCustom = await prisma.product.findFirst({
-                where: { shopId: shop.id, catalogItemId: null, name: customName },
-                select: { id: true },
-            })
-            if (existingCustom) {
-                const { stock: _customStock, ...rest } = custom
-                void _customStock
-                await prisma.product.update({ where: { id: existingCustom.id }, data: rest })
-            }
-            else await prisma.product.create({ data: { shopId: shop.id, ...custom, priceTtc: custom.price, priceUpdatedAt: new Date() } })
+            const same = { companyId, catalogItemId: null, name: custom.name }
+            const customProduct =
+                (await prisma.product.findFirst({ where: { ...same, listings: { some: { shopId } } }, select: { id: true } })) ??
+                (await prisma.product.findFirst({ where: same, orderBy: { createdAt: "asc" }, select: { id: true } })) ??
+                (await prisma.product.create({ data: { companyId, ...custom }, select: { id: true } }))
+            await list(customProduct.id, { price: "25.000", minOrderQty: null, stock: 10, status: ProductStatus.ACTIVE })
             // A price that was changed by hand and put back by this run must not leave the price with tax behind
-            await prisma.$transaction((tx) => recomputeProducts(tx, shop.id), { timeout: 120_000 })
+            await prisma.$transaction((tx) => recomputeProducts(tx, companyId), { timeout: 120_000 })
 
             totalOffers += offers.length
             log(`${p.name}: ${offers.length} catalogue offers + 1 free-form`)

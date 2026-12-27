@@ -11,32 +11,32 @@ import { prisma } from "../lib/prisma"
 async function main() {
     const shops = await prisma.shop.findMany({
         where: { deletedAt: null },
-        select: { id: true, name: true, address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true },
+        select: { id: true, companyId: true, name: true, address: true, city: true, governorate: true, latitude: true, longitude: true, locationSource: true },
     })
     let warehouses = 0
     let levels = 0
     for (const shop of shops) {
-        let main = await prisma.warehouse.findFirst({ where: { shopId: shop.id, isDefault: true, archivedAt: null }, select: { id: true } })
+        let main = await prisma.warehouse.findFirst({ where: { archivedAt: null, shops: { some: { shopId: shop.id, isDefault: true } } }, select: { id: true } })
         if (!main) {
             main = await prisma.warehouse.create({
                 data: {
-                    shopId: shop.id, name: "Main warehouse", isDefault: true, address: shop.address, city: shop.city, governorate: shop.governorate,
+                    companyId: shop.companyId, name: "Main warehouse", shops: { create: { shopId: shop.id, isDefault: true } }, address: shop.address, city: shop.city, governorate: shop.governorate,
                     latitude: shop.latitude, longitude: shop.longitude, locationSource: shop.locationSource,
                 },
                 select: { id: true },
             })
             warehouses++
         }
-        const products = await prisma.product.findMany({
-            where: { shopId: shop.id, stockLevels: { none: { warehouseId: main.id } } },
-            select: { id: true, stock: true },
+        const products = await prisma.shopListing.findMany({
+            where: { shopId: shop.id, product: { stockLevels: { none: { warehouseId: main.id } } } },
+            select: { productId: true, stock: true },
         })
         if (products.length === 0) continue
         const warehouseId = main.id
-        await prisma.stockLevel.createMany({ data: products.map((p) => ({ productId: p.id, warehouseId, quantity: p.stock })) })
+        await prisma.stockLevel.createMany({ data: products.map((p) => ({ productId: p.productId, warehouseId, quantity: p.stock })) })
         await prisma.stockMovement.createMany({
             data: products.filter((p) => Number(p.stock) > 0).map((p) => ({
-                shopId: shop.id, warehouseId, productId: p.id, type: "RECEIVED" as const, quantity: p.stock, balanceAfter: p.stock, reasonCode: "OPENING_STOCK",
+                shopId: shop.id, warehouseId, productId: p.productId, type: "RECEIVED" as const, quantity: p.stock, balanceAfter: p.stock, reasonCode: "OPENING_STOCK",
             })),
         })
         levels += products.length
