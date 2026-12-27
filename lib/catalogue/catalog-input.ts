@@ -1,20 +1,23 @@
 // lib/catalogue/catalog-input.ts
 // Validation of catalogue item fields coming from admin API request bodies.
 import { prisma } from "@/lib/prisma"
-import type { Unit } from "@/app/generated/prisma/enums"
-import { parseText, parseUnit, type Parsed } from "@/lib/products/product-input"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { convert, findUnit, parseUnit } from "@/lib/catalogue/units"
+import { isBlank, parseText, type Parsed } from "@/lib/shared/parse"
 
 export type CatalogFields = {
     name: string
     nameAr: string | null
     brand: string | null
     description: string | null
-    unit: Unit
+    unit: string
+    /** Compare shops in this unit (kg) instead of the one sold (bag) */
+    compareUnit: string | null
     categoryId: string
 }
 
 /** Full set of fields for a new catalogue item. Name, unit and category are required. */
-export async function parseCatalogFields(body: Record<string, unknown>): Promise<Parsed<CatalogFields>> {
+export async function parseCatalogFields(body: Record<string, unknown>, current?: { unit: string; compareUnit: string | null }): Promise<Parsed<CatalogFields>> {
     const name = parseText(body.name, "Name", 200)
     const nameAr = parseText(body.nameAr, "Arabic name", 200)
     const brand = parseText(body.brand, "Brand", 100)
@@ -24,8 +27,19 @@ export async function parseCatalogFields(body: Record<string, unknown>): Promise
     }
     if (!name.ok || !name.value) return { ok: false, error: "Name is required" }
 
-    const unit = parseUnit(body.unit)
+    const units = await getUnits()
+    const unit = parseUnit(body.unit, units, current?.unit)
     if (!unit.ok) return { ok: false, error: unit.error }
+    let compareUnit: string | null = null
+    if (!isBlank(body.compareUnit)) {
+        const u = parseUnit(body.compareUnit, units, current?.compareUnit ?? undefined)
+        if (!u.ok) return { ok: false, error: u.error }
+        // A measure (a ton) can only be compared in a unit of the same kind; a package (a bag) in what it holds
+        if (findUnit(units, unit.value)?.kind !== "COUNT" && convert(units, unit.value, u.value) === null) {
+            return { ok: false, error: "These two units cannot be compared" }
+        }
+        if (u.value !== unit.value) compareUnit = u.value
+    }
 
     const categoryId = typeof body.categoryId === "string" ? body.categoryId : ""
     if (!categoryId) return { ok: false, error: "Choose a category" }
@@ -40,6 +54,7 @@ export async function parseCatalogFields(body: Record<string, unknown>): Promise
             brand: brand.ok ? brand.value : null,
             description: description.ok ? description.value : null,
             unit: unit.value,
+            compareUnit,
             categoryId,
         },
     }

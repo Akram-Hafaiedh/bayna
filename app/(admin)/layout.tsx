@@ -1,6 +1,8 @@
 import { Suspense } from "react"
 import Navbar from "@/components/Navbar"
 import AppSidebar from "@/components/shell/AppSidebar"
+import { UnitsProvider } from "@/components/units/UnitsProvider"
+import { getUnits } from "@/lib/catalogue/unit-store"
 import { platformCan } from "@/lib/access/page"
 import type { SidebarGroup } from "@/components/shell/AppSidebar"
 import type { PlatformPermission } from "@/lib/access/catalogue"
@@ -59,6 +61,7 @@ const ADMIN_LINKS: { title: string | null; links: AdminLink[] }[] = [
             { href: "/admin/catalogue", label: "Catalogue", anyOf: ["catalog.item.view"] },
             { href: "/admin/catalogue-requests", label: "Catalogue requests", anyOf: ["catalog.suggestion.view"] },
             { href: "/admin/categories", label: "Categories", anyOf: ["catalog.category.view"] },
+            { href: "/admin/units", label: "Units", anyOf: ["catalog.category.view"] },
         ],
     },
     {
@@ -84,10 +87,10 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
     return (
         <>
             <Navbar />
-            <div className="flex">
+            <div className="md:flex">
                 <AppSidebar groups={groups} footer={[{ href: "/", label: "Back to the marketplace" }]} />
                 <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">
-                    <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)]">{children}</div>
+                    <div className="mx-auto w-full max-w-5xl min-[98rem]:ml-[calc(50vw_-_49rem)]"><UnitsProvider units={await getUnits()}>{children}</UnitsProvider></div>
                 </main>
             </div>
         </>

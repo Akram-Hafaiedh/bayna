@@ -62,6 +62,7 @@ export async function GET(req: Request) {
                     brand: true,
                     description: true,
                     unit: true,
+                    compareUnit: true,
                     isActive: true,
                     images: true,
                     category: { select: { id: true, name: true } },

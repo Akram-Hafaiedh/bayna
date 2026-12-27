@@ -14,7 +14,9 @@ import { withAudit } from "@/lib/audit/run"
 import { CATALOGUE_FOLDER, parsePhotos } from "@/lib/photos/photo-rules"
 import { deleteUnused } from "@/lib/photos/photos"
 import { parseCatalogFields } from "@/lib/catalogue/catalog-input"
-import { countAffected, describeCounts, unitChangeReason, unitName } from "@/lib/products/price-review"
+import { countAffected, describeCounts, unitChangeReason } from "@/lib/products/price-review"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitName } from "@/lib/catalogue/units"
 import { loadShopMembersWith } from "@/lib/access/members"
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
 
@@ -49,9 +51,11 @@ export async function PATCH(
             brand: current.brand,
             description: current.description,
             unit: current.unit,
+            // What a package is compared in belongs to its unit: it does not survive a change of unit
+            compareUnit: body.unit === undefined || body.unit === current.unit ? current.compareUnit : null,
             categoryId: current.categoryId,
             ...body,
-        })
+        }, current)
         if (!fields.ok) return bad(fields.error)
         const photos = parsePhotos(body.images ?? current.images, CATALOGUE_FOLDER, current.images)
         if (!photos.ok) return bad(photos.error)
@@ -64,6 +68,7 @@ export async function PATCH(
                 select: { id: true, shopId: true, deletedAt: true },
             })
             : []
+        const units = await getUnits()
         const live = linked.filter((p) => !p.deletedAt)
         if (unitChanged && live.length > 0 && body.confirmUnitChange !== true) {
             const counts = countAffected(live)
@@ -75,7 +80,7 @@ export async function PATCH(
                     from: current.unit,
                     to: fields.value.unit,
                     message:
-                        `Changing the unit from ${unitName(current.unit)} to ${unitName(fields.value.unit)} will flag ` +
+                        `Changing the unit from ${unitName(units, current.unit)} to ${unitName(units, fields.value.unit)} will flag ` +
                         `${describeCounts(counts)} for a price review. Their shops are notified and the products stay out of ` +
                         `comparison until the price is confirmed. Continue?`,
                 },
@@ -92,7 +97,7 @@ export async function PATCH(
                     ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
                 },
             })
-            const reason = unitChangeReason(current.unit, fields.value.unit)
+            const reason = unitChangeReason(unitName(units, current.unit), unitName(units, fields.value.unit))
             await tx.product.updateMany({
                 where: { catalogItemId: id },
                 data: {

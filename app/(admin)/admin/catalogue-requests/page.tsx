@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/ui/Toast"
-import type { Unit } from "@/app/generated/prisma/enums"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { unitLabel } from "@/lib/catalogue/units"
 import { CatalogItemForm, useAdminCategories } from "@/components/admin/catalog-shared"
 
 type Similar = { id: string; name: string; brand: string | null; unit: string }
@@ -11,7 +12,7 @@ type Suggestion = {
     name: string
     nameAr: string | null
     brand: string | null
-    unit: Unit
+    unit: string
     categoryId: string
     note: string | null
     status: "PENDING" | "APPROVED" | "REJECTED"
@@ -26,6 +27,7 @@ type Suggestion = {
 const FILTERS = ["pending", "approved", "rejected"] as const
 
 export default function CatalogueRequestsPage() {
+    const units = useUnits()
     const { categories } = useAdminCategories()
     const [reviewing, setReviewing] = useState<string | null>(null)
     const [items, setItems] = useState<Suggestion[]>([])
@@ -138,7 +140,7 @@ export default function CatalogueRequestsPage() {
                                     <p className="font-medium text-zinc-900">{s.name}</p>
                                     {s.nameAr && <p className="text-sm text-zinc-500" dir="rtl">{s.nameAr}</p>}
                                     <p className="mt-1 text-sm text-zinc-500">
-                                        {[s.brand, s.category.name, s.unit.toLowerCase().replace("_", " ")]
+                                        {[s.brand, s.category.name, unitLabel(units, s.unit)]
                                             .filter(Boolean)
                                             .join(" · ")}
                                     </p>
@@ -198,7 +200,8 @@ export default function CatalogueRequestsPage() {
                                                     nameAr: s.nameAr ?? "",
                                                     brand: s.brand ?? "",
                                                     description: "",
-                                                    unit: s.unit,
+                                                      unit: s.unit,
+                                                    compareUnit: "",
                                                     categoryId: s.categoryId,
                                                 }}
                                                 submitLabel="Add to catalogue"

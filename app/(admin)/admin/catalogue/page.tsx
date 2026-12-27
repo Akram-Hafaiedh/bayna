@@ -1,8 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import type { Unit } from "@/app/generated/prisma/enums"
-import { UNIT_LABELS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { unitLabel } from "@/lib/catalogue/units"
 import { useConfirm } from "@/components/ui/ConfirmDialog"
 import { useToast } from "@/components/ui/Toast"
 import {
@@ -20,7 +20,8 @@ type Item = {
     nameAr: string | null
     brand: string | null
     description: string | null
-    unit: Unit
+    unit: string
+    compareUnit: string | null
     isActive: boolean
     category: { id: string; name: string }
     productCount: number
@@ -30,6 +31,7 @@ type Item = {
 const NO_PHOTOS: Item["photos"] = []
 
 export default function AdminCataloguePage() {
+    const units = useUnits()
     const { categories, error: catError } = useAdminCategories()
     const [items, setItems] = useState<Item[]>([])
     const [q, setQ] = useState("")
@@ -125,6 +127,7 @@ export default function AdminCataloguePage() {
         brand: i.brand ?? "",
         description: i.description ?? "",
         unit: i.unit,
+        compareUnit: i.compareUnit ?? "",
         categoryId: i.category.id,
     })
 
@@ -227,7 +230,7 @@ export default function AdminCataloguePage() {
                                             )}
                                         </p>
                                         <p className="text-xs text-zinc-400">
-                                            {[i.brand, i.category.name, UNIT_LABELS[i.unit]].filter(Boolean).join(" · ")}
+                                            {[i.brand, i.category.name, i.compareUnit ? `${unitLabel(units, i.unit)}, compared by ${unitLabel(units, i.compareUnit)}` : unitLabel(units, i.unit)].filter(Boolean).join(" · ")}
                                             {" · "}
                                             {i.productCount} {i.productCount === 1 ? "product" : "products"}
                                         </p>

@@ -3,9 +3,9 @@
 // Shared pieces for the admin catalogue screens: category loading, a grouped category
 // select, and one form used to create, edit and approve catalogue items.
 import { useEffect, useState } from "react"
-import type { Unit } from "@/app/generated/prisma/enums"
 import PhotosField, { sendPhotos, type PhotoDraft } from "@/components/photos/PhotosField"
-import { UNIT_OPTIONS } from "@/lib/catalogue/units"
+import { useUnits } from "@/components/units/UnitsProvider"
+import { convert, findUnit, unitOptions } from "@/lib/catalogue/units"
 
 export type AdminCategory = {
     id: string
@@ -93,7 +93,9 @@ export type ItemValues = {
     nameAr: string
     brand: string
     description: string
-    unit: Unit
+    unit: string
+    /** "" = compare in the unit sold */
+    compareUnit: string
     categoryId: string
 }
 
@@ -103,6 +105,7 @@ export const EMPTY_ITEM: ItemValues = {
     brand: "",
     description: "",
     unit: "PIECE",
+    compareUnit: "",
     categoryId: "",
 }
 
@@ -136,6 +139,9 @@ export function CatalogItemForm({
 }) {
     const [v, setV] = useState<ItemValues>(initial)
     const [photos, setPhotos] = useState(startPhotos ?? [])
+    const units = useUnits()
+    // A package (bag) can be compared in any measure it may hold; a ton only in another weight
+    const comparable = units.filter((u) => u.code !== v.unit && (u.isActive || u.code === v.compareUnit) && (findUnit(units, v.unit)?.kind === "COUNT" || convert(units, v.unit, u.code) !== null))
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
     const set = <K extends keyof ItemValues>(k: K, val: ItemValues[K]) => setV((x) => ({ ...x, [k]: val }))
@@ -167,10 +173,20 @@ export function CatalogItemForm({
                     <CategorySelect categories={categories} value={v.categoryId} onChange={(x) => set("categoryId", x)} />
                 </L>
                 <L label="Sold by *">
-                    <select value={v.unit} onChange={(e) => set("unit", e.target.value as Unit)} className={inputClass}>
-                        {UNIT_OPTIONS.map((u) => (
+                    <select value={v.unit} onChange={(e) => setV((x) => ({ ...x, unit: e.target.value, compareUnit: "" }))} className={inputClass}>
+                        {unitOptions(units, v.unit).map((u) => (
                             <option key={u.value} value={u.value}>
                                 {u.label}
+                            </option>
+                        ))}
+                    </select>
+                </L>
+                <L label="Compare shops by">
+                    <select value={v.compareUnit} onChange={(e) => set("compareUnit", e.target.value)} className={inputClass}>
+                        <option value="">The unit sold</option>
+                        {comparable.map((u) => (
+                            <option key={u.code} value={u.code}>
+                                {u.name}
                             </option>
                         ))}
                     </select>

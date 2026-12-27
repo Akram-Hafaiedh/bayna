@@ -11,6 +11,8 @@ import { withAudit } from "@/lib/audit/run"
 import { slugify } from "@/lib/shared/slug"
 import { parseCatalogFields, uniqueCatalogSlug } from "@/lib/catalogue/catalog-input"
 import { unitChangeReason } from "@/lib/products/price-review"
+import { getUnits } from "@/lib/catalogue/unit-store"
+import { unitName } from "@/lib/catalogue/units"
 import { loadShopMembersWith } from "@/lib/access/members"
 import { notifications, notify, shopPublicIds } from "@/lib/notifications"
 
@@ -68,7 +70,7 @@ export async function POST(
                 unit: suggestion.unit,
                 categoryId: suggestion.categoryId,
                 ...body,
-            })
+            }, { unit: suggestion.unit, compareUnit: null })
             if (!fields.ok) return bad(fields.error)
 
             const category = await prisma.category.findUnique({
@@ -93,6 +95,8 @@ export async function POST(
                 select: { unit: true, shopId: true, deletedAt: true },
             })
             : null
+        const units = await getUnits()
+        const unitReason = (from: string) => unitChangeReason(unitName(units, from), unitName(units, approved.unit))
         const unitDiffers = !!product && product.unit !== approved.unit
         await withAudit(guard.actor, async (tx) => {
             await tx.catalogSuggestion.update({
@@ -108,7 +112,7 @@ export async function POST(
                         unit: approved.unit,
                         categoryId: approved.categoryId,
                         ...(unitDiffers && product
-                            ? { needsPriceReview: true, priceReviewReason: unitChangeReason(product.unit, approved.unit) }
+                            ? { needsPriceReview: true, priceReviewReason: unitReason(product.unit) }
                             : {}),
                     },
                 })
@@ -121,7 +125,7 @@ export async function POST(
                         notifications.priceReviewNeeded({
                             shop: publicIds.get(product.shopId)!,
                             itemName: approved.name,
-                            reason: unitChangeReason(product.unit, approved.unit),
+                            reason: unitReason(product.unit),
                             count: 1,
                             from: product.unit,
                             to: approved.unit,
