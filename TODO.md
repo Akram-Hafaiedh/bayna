@@ -68,7 +68,7 @@ Never expose admin promotion in the public UI.
 - [x] Roles, Shop, Product, Category, location fields
 - [x] LoginSession model (device/session tracking)
 - [x] passwordChangedAt on User
-- [x] Unit enum (piece, bag, m, m², m³, ton, roll, liter, other)
+- [x] Unit list, first an enum and now the table `Unit` (piece, bag, m, m², m³, ton, roll, liter, other)
 - [x] CatalogItem model (shared catalogue, optional link from Product)
 - [x] Category improvements (parent/child, sortOrder, description)
 - [x] Seed: construction (16 categories) + auto parts (12 categories) with catalogue items
@@ -124,7 +124,8 @@ Never expose admin promotion in the public UI.
 - [ ] Bulk edit, CSV import / export, quick-add from the catalogue
 - [ ] Price history. **Done 17 Oct 2026:** the "price last confirmed" date (`priceUpdatedAt`, shown in the products table; null means unknown for older products). The history of past prices is R3
 - [ ] **Custom taxes per shop. Decided 16 Oct 2026** (see “Decisions of 16 Oct 2026”, 2): the shop enters the price before tax (HT), applies one or several of his own taxes (percentage or fixed, calculated on the base or on the running total), buyers always see the tax-inclusive price (TTC); tax changes never need a developer
-- [ ] Quantity price tiers (by pallet / ton) and delivery fee
+- [x] **Units and packs (built 27 Dec 2026):** the unit list is a table run by the platform team (`/admin/units`), quantities can have decimals (2,5 ton), a package can say what it holds (bag of 50 kg) and shops are then compared by kg, and a product can have up to 5 packs (a pallet of 40) at their own price, drawing on the same stock. Another content (25 kg, 50 kg) is its own product. The comparison ignores packs. Still to do: state the content of the demo catalogue's bags and rolls, choose "Compare shops by" for each catalogue item, weight to volume (sand)
+- [x] Delivery fee (per governorate, 26 Dec 2026)
 
 ### 3c – Orders & operations (marketplace core for the shop)
 - [ ] Shop order inbox (only their OrderShop slice)
